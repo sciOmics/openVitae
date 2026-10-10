@@ -49,7 +49,8 @@ def install_middleware(app: FastAPI) -> None:
         headers.setdefault("X-Content-Type-Options", "nosniff")
         headers.setdefault("X-Frame-Options", "DENY")
         headers.setdefault("Referrer-Policy", "no-referrer")
-        headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        # The camera is for scanning barcodes in the app itself.
+        headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
         if not request.url.path.startswith(CSP_EXEMPT_PREFIXES):
             headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         return response

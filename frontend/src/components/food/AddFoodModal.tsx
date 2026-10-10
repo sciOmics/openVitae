@@ -12,10 +12,13 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { useState } from "react";
+import { IconBarcode } from "@tabler/icons-react";
+import { useCallback, useState } from "react";
 import type { Food } from "../../api/client";
-import { useCreateEntry, useCreateFood, useFoods, useRecentFoods } from "../../api/food";
+import { useBarcodeLookup, useCreateEntry, useCreateFood, useFoods, useRecentFoods } from "../../api/food";
+import { canScan } from "../../lib/barcode";
 import { amount, MEALS, type Meal } from "../../lib/food";
+import { BarcodeScanner } from "./BarcodeScanner";
 
 type Mode = "recent" | "search" | "new" | "quick";
 
@@ -136,8 +139,43 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
     carbs: "" as number | string,
     fat: "" as number | string,
     fiber: "" as number | string,
+    servingG: null as number | null,
+    barcode: "",
+    source: "manual" as "manual" | "openfoodfacts",
   });
-  const error = create.error ?? createFood.error;
+  const lookup = useBarcodeLookup();
+  const [scanning, setScanning] = useState(false);
+  const error = create.error ?? createFood.error ?? lookup.error;
+
+  // One of your foods goes straight to its servings; one from Open Food Facts fills the form.
+  const lookUp = useCallback(
+    (barcode: string) => {
+      setScanning(false);
+      setDraft((d) => ({ ...d, barcode }));
+      lookup.mutate(barcode, {
+        onSuccess: ({ food, found }) => {
+          if (food) {
+            setPicked({ food, servings: 1 });
+          } else if (found) {
+            setDraft({
+              name: found.name,
+              brand: found.brand ?? "",
+              serving: found.serving,
+              calories: found.calories,
+              protein: found.protein_g ?? "",
+              carbs: found.carbs_g ?? "",
+              fat: found.fat_g ?? "",
+              fiber: found.fiber_g ?? "",
+              servingG: found.serving_g ?? null,
+              barcode,
+              source: "openfoodfacts",
+            });
+          }
+        },
+      });
+    },
+    [lookup],
+  );
 
   function log(foodId: string, servings: number) {
     create.mutate({ date, meal, food_id: foodId, servings, id: crypto.randomUUID() }, { onSuccess: onDone });
@@ -163,7 +201,10 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
         name: draft.name.trim(),
         brand: draft.brand.trim() || null,
         serving: draft.serving.trim() || "1 serving",
+        serving_g: draft.servingG,
         ...numbers,
+        barcode: /^\d{6,14}$/.test(draft.barcode) ? draft.barcode : null,
+        source: draft.source,
         archived: false,
       },
       { onSuccess: (food) => log(food.id, 1) },
@@ -186,7 +227,7 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
   // The value is read in the handler: the event is gone by the time React applies the update.
   const text = (key: "name" | "brand" | "serving", value: string) =>
     setDraft((d) => ({ ...d, [key]: value }));
-  const field = (key: keyof typeof draft) => ({
+  const field = (key: "calories" | "protein" | "carbs" | "fat" | "fiber") => ({
     value: draft[key],
     onChange: (value: number | string) => setDraft((d) => ({ ...d, [key]: value })),
   });
@@ -249,6 +290,39 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
       )}
       {(mode === "new" || mode === "quick") && (
         <Stack gap="xs">
+          {mode === "new" && (
+            <Group gap="xs" align="flex-end" wrap="nowrap">
+              <TextInput
+                label="Barcode"
+                description="Looked up in your foods, then Open Food Facts"
+                inputMode="numeric"
+                value={draft.barcode}
+                onChange={(e) => {
+                  const value = e.currentTarget.value.replace(/\D/g, "");
+                  setDraft((d) => ({ ...d, barcode: value }));
+                }}
+                style={{ flex: 1 }}
+              />
+              <Button
+                variant="default"
+                loading={lookup.isPending}
+                disabled={!/^\d{6,14}$/.test(draft.barcode)}
+                onClick={() => lookUp(draft.barcode)}
+              >
+                Look up
+              </Button>
+              {canScan() && (
+                <Button variant="default" leftSection={<IconBarcode size={16} />} onClick={() => setScanning(true)}>
+                  Scan
+                </Button>
+              )}
+            </Group>
+          )}
+          {mode === "new" && draft.source === "openfoodfacts" && (
+            <Text size="xs" c="dimmed">
+              From Open Food Facts: check the numbers against the packet before saving.
+            </Text>
+          )}
           <TextInput
             label="Name"
             value={draft.name}
@@ -292,6 +366,7 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
           </Group>
         </Stack>
       )}
+      <BarcodeScanner opened={scanning} onCode={lookUp} onClose={() => setScanning(false)} />
     </Stack>
   );
 }

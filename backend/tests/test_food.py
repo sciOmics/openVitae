@@ -162,3 +162,90 @@ def test_daily_totals_count_shakes_and_show_targets(client: TestClient):
     cleared = c.patch("/api/v1/profile", json={"calorie_target": None}).json()
     assert cleared["calorie_target"] is None
     assert c.patch("/api/v1/profile", json={"calorie_target": 50}).status_code == 422
+
+
+BAR = "4006381333931"
+OFF_BAR = {
+    "status": 1,
+    "product": {
+        "code": BAR,
+        "product_name": "Granola bar",
+        "brands": "Hillside, Other Brand",
+        "serving_size": "1 bar (40 g)",
+        "serving_quantity": "40",
+        "nutriments": {
+            "energy-kcal_serving": 180,
+            "proteins_serving": 3.2,
+            "carbohydrates_serving": 27,
+            "fat_serving": 6.4,
+            "fiber_serving": 2.1,
+            "energy-kcal_100g": 450,
+        },
+    },
+}
+
+
+class FakeLookup:
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.urls: list[str] = []
+
+    def __call__(self, url: str):
+        from openvitae.services.food_lookup import LookupFailed
+
+        self.urls.append(url)
+        answer = self.answers.pop(0)
+        if isinstance(answer, LookupFailed):
+            raise answer
+        return answer
+
+
+def test_a_barcode_is_looked_up_then_kept_as_your_food(client: TestClient):
+    c = client
+    lookup = FakeLookup(OFF_BAR)
+    c.app.state.food_lookup_get = lookup
+    result = c.get(f"/api/v1/foods/barcode/{BAR}").json()
+    assert result["food"] is None
+    found = result["found"]
+    assert (found["name"], found["brand"], found["serving"], found["serving_g"]) == (
+        "Granola bar",
+        "Hillside",
+        "1 bar (40 g)",
+        40,
+    )
+    assert (found["calories"], found["protein_g"], found["fat_g"]) == (180, 3.2, 6.4)
+    assert (found["barcode"], found["source"]) == (BAR, "openfoodfacts")
+    assert lookup.urls[0].startswith(f"https://world.openfoodfacts.org/api/v2/product/{BAR}.json")
+
+    saved = food(c, **found)
+    assert saved["source"] == "openfoodfacts"
+    again = c.get(f"/api/v1/foods/barcode/{BAR}").json()
+    assert again["food"]["id"] == saved["id"] and len(lookup.urls) == 1  # yours: not asked again
+
+
+def test_barcodes_known_per_100_g_unknown_or_unreachable(client: TestClient):
+    from openvitae.services.food_lookup import LookupFailed
+
+    c = client
+    per_100 = {
+        "status": 1,
+        "product": {
+            "product_name": "Rice",
+            "nutriments": {"energy-kcal_100g": 360, "carbohydrates_100g": 79},
+        },
+    }
+    c.app.state.food_lookup_get = FakeLookup(
+        per_100, {"status": 0}, None, LookupFailed("Open Food Facts couldn't be reached")
+    )
+    rice = c.get("/api/v1/foods/barcode/0012345678905").json()["found"]
+    assert (rice["serving"], rice["serving_g"], rice["calories"], rice["carbs_g"]) == (
+        "100 g",
+        100,
+        360,
+        79,
+    )
+    assert c.get("/api/v1/foods/barcode/0012345678912").status_code == 404
+    assert c.get("/api/v1/foods/barcode/0012345678929").status_code == 404
+    unreachable = c.get("/api/v1/foods/barcode/0012345678936")
+    assert unreachable.status_code == 502 and "couldn't be reached" in unreachable.json()["detail"]
+    assert c.get("/api/v1/foods/barcode/12ab").status_code == 422

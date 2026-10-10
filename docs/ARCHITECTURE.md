@@ -247,7 +247,9 @@ A race can keep a fueling plan's settings (products from the fuel library in tur
 
 Energy balance puts each day's intake beside the watch's estimate of energy burned (Garmin's daily total, stored as the "energy_out" metric) and the smoothed weight trend, up to yesterday, since today isn't over. Its estimate of what's actually burned uses the last 28 days: the average intake over the days logged, minus the least-squares slope of the weigh-ins times 7,700 kcal per kilogram; it waits for 21 logged days and weigh-ins on 4 days, and says which is missing.
 
-Camera scanning reads barcodes and nutrition or supplement labels in the browser, and always shows the result for confirmation before saving. The server's Permissions-Policy currently blocks the camera (`camera=()`); this feature changes it to `camera=(self)`.
+Camera scanning reads barcodes and nutrition or supplement labels in the browser, and always shows the result for confirmation before saving. The server's Permissions-Policy allows the camera for the app itself only (`camera=(self)`).
+
+So far, barcodes: typed, or scanned with the browser's barcode reader where it has one (Chromium on Android; Safari doesn't yet). A barcode is matched against your own foods first; otherwise only the barcode is sent to Open Food Facts (its address is a setting, so tests point it at a closed port), and what comes back fills the new-food form, per serving when the product says what a serving is and per 100 g otherwise, to check before saving. Foods record whether they came from there.
 
 ## 7. API
 

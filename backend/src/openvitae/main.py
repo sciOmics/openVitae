@@ -16,6 +16,7 @@ from openvitae.db import create_db_engine
 from openvitae.middleware import install_middleware
 from openvitae.scheduler import start_scheduler
 from openvitae.security import LoginThrottle, TwoFactorChallenges
+from openvitae.services.food_lookup import get_json as food_lookup_get
 from openvitae.services.garmin import GarminLogins, open_session
 from openvitae.services.notify import send as send_notification
 from openvitae.web import mount_web_app
@@ -72,6 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.notify_sender = send_notification
     # How the coach reaches its model (tests swap in a fake).
     app.state.coach_post = coach_post
+    # How barcodes are looked up (tests swap in a fake).
+    app.state.food_lookup_get = food_lookup_get
 
     install_middleware(app)
     app.include_router(api_router, prefix="/api")

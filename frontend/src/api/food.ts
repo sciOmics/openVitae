@@ -82,3 +82,11 @@ export function useEnergyBalance(start: string, end: string) {
     queryFn: () => unwrap(api.GET("/api/v1/nutrition/energy", { params: { query: { start, end } } })),
   });
 }
+
+/** One of your foods with this barcode, or else what Open Food Facts knows, to confirm. */
+export function useBarcodeLookup() {
+  return useMutation({
+    mutationFn: (barcode: string) =>
+      unwrap(api.GET("/api/v1/foods/barcode/{barcode}", { params: { path: { barcode } } })),
+  });
+}

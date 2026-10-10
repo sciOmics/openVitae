@@ -6,17 +6,18 @@ import uuid
 from collections import defaultdict
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from fastapi import APIRouter, HTTPException, Path, Query, Request, status
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import func, or_, select
 
 from openvitae.analysis import adaptive_expenditure, exponential_trend, slope_per_day
 from openvitae.api.common import changed_fields, get_owned
-from openvitae.api.deps import CurrentUser, DbSession
+from openvitae.api.deps import AppSettings, CurrentUser, DbSession
 from openvitae.api.measurements import _day_position
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
 from openvitae.models import Activity, Food, FoodEntry, FuelTaken, Measurement, SupplementIntake
+from openvitae.services.food_lookup import LookupFailed, look_up
 
 router = APIRouter(tags=["food"])
 
@@ -47,6 +48,8 @@ class FoodIn(BaseModel):
     barcode: Barcode | None = None
     notes: Annotated[str, Field(max_length=2000)] | None = None
     archived: bool = False
+    # Typed in, or found in Open Food Facts by its barcode.
+    source: Literal["manual", "openfoodfacts"] = "manual"
 
 
 class FoodUpdate(BaseModel):
@@ -70,8 +73,12 @@ class FoodOut(FoodIn):
     )
 
     id: uuid.UUID
-    # manual, or where it was looked up.
-    source: str
+
+
+class BarcodeResult(BaseModel):
+    # One of your foods with that barcode; or else what Open Food Facts knows, to confirm.
+    food: FoodOut | None
+    found: FoodIn | None
 
 
 class RecentFood(BaseModel):
@@ -253,6 +260,38 @@ def recent_foods(user: CurrentUser, db: DbSession) -> list[RecentFood]:
         )
         for f in ordered[:20]
     ]
+
+
+@router.get("/foods/barcode/{barcode}")
+def food_by_barcode(
+    barcode: Annotated[str, Path(pattern=r"^\d{6,14}$")],
+    request: Request,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+) -> BarcodeResult:
+    """One of your foods with this barcode, or else the product as Open Food Facts knows it, to
+    confirm and save as a new food. Only the barcode is sent there."""
+    mine = db.scalar(
+        select(Food)
+        .where(Food.user_id == user.id, Food.barcode == barcode, Food.archived.is_(False))
+        .limit(1)
+    )
+    if mine is not None:
+        return BarcodeResult(food=FoodOut.model_validate(mine), found=None)
+    try:
+        found = look_up(settings.food_lookup_url, barcode, request.app.state.food_lookup_get)
+    except LookupFailed as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(error)) from None
+    try:
+        food = FoodIn.model_validate(found) if found else None
+    except ValidationError:
+        food = None
+    if food is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail="Open Food Facts doesn't know that barcode"
+        )
+    return BarcodeResult(food=None, found=food)
 
 
 @router.post("/foods", status_code=status.HTTP_201_CREATED)
