@@ -196,3 +196,40 @@ def test_every_tool_is_in_one_category(client: TestClient):
     tools = asyncio.run(client.app.state.assistant.list_tools())
     listed = [tool for c in CATEGORIES.values() for tool in c.tools]
     assert sorted(listed) == sorted(t.name for t in tools)
+
+
+def test_odd_answers_from_a_model_dont_break_the_conversation(client: TestClient):
+    c = client
+    c.put("/api/v1/coach/settings", json={**OPENAI, "shared": ["profile"]})
+    odd_call = {
+        "id": "c",
+        "type": "function",
+        "function": {"name": "get_profile", "arguments": "[1, 2]"},
+    }
+    model(c, says(None, odd_call, "not a call"), says("Done."))
+    reply = c.post("/api/v1/coach/messages", json={"text": "Hi"}).json()["answer"]
+    assert reply["tools"][0]["arguments"] == {}  # not an object: dropped
+    assert c.get("/api/v1/coach/messages").status_code == 200
+    model(c, {"choices": [{"message": None}]})
+    assert c.post("/api/v1/coach/messages", json={"text": "Hi"}).status_code == 502
+
+
+def test_a_model_that_never_answers_runs_out_of_time(client: TestClient, monkeypatch):
+    import time
+
+    import openvitae.coach as coach
+
+    monkeypatch.setattr(coach, "DEADLINE_S", 0.2)
+    c = client
+    c.put("/api/v1/coach/settings", json=OPENAI)
+
+    def slow(url, headers, body):
+        time.sleep(1)
+        return says("Too late.")
+
+    c.app.state.coach_post = slow
+    started = time.monotonic()
+    late = c.post("/api/v1/coach/messages", json={"text": "Hello?"})
+    assert late.status_code == 502 and "no answer within" in late.json()["detail"]
+    assert time.monotonic() - started < 0.9  # didn't wait for the model
+    assert c.get("/api/v1/coach/messages").json() == []

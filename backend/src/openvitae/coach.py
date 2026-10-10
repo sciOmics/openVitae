@@ -33,7 +33,9 @@ ANTHROPIC_VERSION = "2023-06-01"
 MAX_ROUNDS = 6
 # A tool's answer is cut short past this, to keep the model's context in bounds.
 MAX_RESULT_CHARS = 20_000
+# One request to the model, and a whole answer with its lookups.
 TIMEOUT_S = 180
+DEADLINE_S = 300
 
 
 @dataclass(frozen=True)
@@ -199,7 +201,8 @@ def _tool_runner(server: MCPServer, allowed: set[str]) -> RunTool:
 
 
 async def _post(post: Post, url: str, headers: dict[str, str], body: dict[str, Any]) -> Any:
-    return await anyio.to_thread.run_sync(post, url, headers, body)
+    # Abandoned (left to finish on its own) when the deadline passes.
+    return await anyio.to_thread.run_sync(post, url, headers, body, abandon_on_cancel=True)
 
 
 async def _openai(
@@ -236,20 +239,20 @@ async def _openai(
             message = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as error:
             raise CoachFailed("the model's answer wasn't understood") from error
-        calls = message.get("tool_calls") or []
+        if not isinstance(message, dict):
+            raise CoachFailed("the model's answer wasn't understood")
+        calls = [call for call in message.get("tool_calls") or [] if isinstance(call, dict)]
         if not calls or round_ == MAX_ROUNDS:
-            return Reply(message.get("content") or "", used)
+            return Reply(str(message.get("content") or ""), used)
         messages.append(
             {"role": "assistant", "content": message.get("content"), "tool_calls": calls}
         )
         for call in calls:
             function = call.get("function") or {}
-            try:
-                arguments = json.loads(function.get("arguments") or "{}")
-            except ValueError:
-                arguments = {}
-            result = await run_tool(function.get("name", ""), arguments)
-            used.append(ToolUse(function.get("name", ""), arguments, result))
+            arguments = _arguments(function.get("arguments") or "{}") or {}
+            name = str(function.get("name", ""))
+            result = await run_tool(name, arguments)
+            used.append(ToolUse(name, arguments, result))
             messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
     raise AssertionError("unreachable")
 
@@ -285,16 +288,18 @@ async def _anthropic(
         content = data.get("content") if isinstance(data, dict) else None
         if not isinstance(content, list):
             raise CoachFailed("the model's answer wasn't understood")
-        text = "".join(block.get("text", "") for block in content if block.get("type") == "text")
-        calls = [block for block in content if block.get("type") == "tool_use"]
+        blocks = [block for block in content if isinstance(block, dict)]
+        text = "".join(str(b.get("text", "")) for b in blocks if b.get("type") == "text")
+        calls = [block for block in blocks if block.get("type") == "tool_use"]
         if not calls or round_ == MAX_ROUNDS:
             return Reply(text, used)
         messages.append({"role": "assistant", "content": content})
         results = []
         for call in calls:
-            arguments = call.get("input") or {}
-            result = await run_tool(call.get("name", ""), arguments)
-            used.append(ToolUse(call.get("name", ""), arguments, result))
+            arguments = _arguments(call.get("input")) or {}
+            name = str(call.get("name", ""))
+            result = await run_tool(name, arguments)
+            used.append(ToolUse(name, arguments, result))
             results.append(
                 {"type": "tool_result", "tool_use_id": call.get("id", ""), "content": result}
             )
@@ -317,7 +322,10 @@ async def ask(
     token = ACTING_USER.set(user_id)
     try:
         talk = _anthropic if model.provider == "anthropic" else _openai
-        return await talk(model, post, system, history, tools, _tool_runner(server, allowed))
+        with anyio.fail_after(DEADLINE_S):
+            return await talk(model, post, system, history, tools, _tool_runner(server, allowed))
+    except TimeoutError as error:
+        raise CoachFailed(f"no answer within {DEADLINE_S // 60} minutes") from error
     finally:
         ACTING_USER.reset(token)
 
@@ -346,6 +354,22 @@ async def fill_in(
 ) -> dict[str, Any]:
     """Have the model read ``text`` into the arguments of one tool, which isn't run: its
     arguments are the answer (a form filled in from a note, say)."""
+    try:
+        with anyio.fail_after(DEADLINE_S):
+            return await _fill_in(model, post, system, text, tool, description, schema)
+    except TimeoutError as error:
+        raise CoachFailed(f"no answer within {DEADLINE_S // 60} minutes") from error
+
+
+async def _fill_in(
+    model: Model,
+    post: Post,
+    system: str,
+    text: str,
+    tool: str,
+    description: str,
+    schema: dict[str, Any],
+) -> dict[str, Any]:
     if model.provider == "anthropic":
         url = f"{(model.base_url or ANTHROPIC_URL).rstrip('/')}/messages"
         headers = {"x-api-key": model.api_key or "", "anthropic-version": ANTHROPIC_VERSION}
