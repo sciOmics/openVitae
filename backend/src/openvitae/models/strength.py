@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey
@@ -30,6 +30,12 @@ class Exercise(UUIDPrimaryKey, Timestamps, Base):
     implements: Mapped[int] = mapped_column(default=1)
     # kg | lb for this exercise's weights; None follows the profile's lifting unit.
     default_unit: Mapped[str | None] = mapped_column(String(2))
+    # What it trains (keys from openvitae.api.strength_fields.Muscle): the main muscles, and
+    # those that help, for which a set counts half.
+    muscles: Mapped[list[str]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
+    secondary_muscles: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'")
+    )
     notes: Mapped[str | None] = mapped_column(Text)
     archived: Mapped[bool] = mapped_column(default=False)
 

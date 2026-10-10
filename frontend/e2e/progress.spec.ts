@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { listExercises, logWorkout } from "./support/api";
+import { createExercise, listExercises, logWorkout } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { openMore } from "./support/ui";
+import { openMore, selectOption } from "./support/ui";
 
 const LB = 0.45359237;
 
@@ -71,10 +71,55 @@ test("strength trends: sets per week by kind, weeks in a row and new bests", asy
   await page.getByRole("link", { name: "Trends" }).click();
   await expect(page.getByRole("heading", { name: "Strength trends" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Strength sets per week" })).toBeVisible();
-  const kinds = page.getByRole("table");
+  const kinds = page.locator(".mantine-Card-root", { hasText: "Sets per week" }).getByRole("table");
   await expect(kinds.getByRole("row", { name: /^Push/ })).toContainText("1");
+  // This week's bench set counts for the chest, and half for the muscles that help.
+  const muscles = page.locator(".mantine-Card-root", { hasText: "Sets per muscle" });
+  await expect(muscles.getByRole("row", { name: /^Chest/ }).getByRole("cell").nth(1)).toHaveText("1");
+  await expect(muscles.getByRole("row", { name: /^Triceps/ }).getByRole("cell").nth(1)).toHaveText("0.5");
+  await expect(muscles.getByRole("row", { name: /^Abs/ }).getByRole("cell").nth(1)).toHaveText("1");
   const bests = page.locator(".mantine-Card-root", { hasText: "New bests" });
   await expect(bests.getByText("Heaviest 50 lb (was 45 lb)")).toBeVisible();
   await expect(bests.getByText("Longest hold 0:50 (was 0:40)")).toBeVisible();
 });
 
+
+test("exercise muscles: saying what an exercise trains counts its sets per muscle", async ({ page }) => {
+  const sled = await createExercise(page.request, {
+    name: "Sled push",
+    category: "legs",
+    load: "none",
+    counts: "distance",
+  });
+  await logWorkout(page.request, {
+    id: randomUUID(),
+    type: "strength",
+    title: "Conditioning",
+    date: localDate(0),
+    sets: [
+      { exercise_id: sled.id, distance_m: 20, per_side: false },
+      { exercise_id: sled.id, distance_m: 20, per_side: false },
+    ],
+  });
+
+  await page.goto("/workouts");
+  await page.getByRole("link", { name: "Trends" }).click();
+  const muscles = page.locator(".mantine-Card-root", { hasText: "Sets per muscle" });
+  await expect(muscles).toContainText("2 sets come from exercises that don't say what they train");
+  await muscles.getByRole("link", { name: "exercise library" }).click();
+  await page.getByRole("link", { name: /^Sled push/ }).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit exercise" });
+  await selectOption(page, dialog.getByRole("combobox", { name: "Main muscles" }), "Quads");
+  await page.keyboard.press("Escape"); // close the list, not the dialog
+  await selectOption(page, dialog.getByRole("combobox", { name: "Also works" }), "Glutes");
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.goto("/workouts");
+  await page.getByRole("link", { name: "Trends" }).click();
+  await expect(muscles.getByRole("row", { name: /^Quads/ }).getByRole("cell").nth(1)).toHaveText("2");
+  await expect(muscles.getByRole("row", { name: /^Glutes/ }).getByRole("cell").nth(1)).toHaveText("1");
+  await expect(muscles).not.toContainText("don't say what they train");
+});

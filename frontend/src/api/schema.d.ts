@@ -2076,6 +2076,16 @@ export interface components {
             implements: number;
             /** Default Unit */
             default_unit?: ("kg" | "lb") | null;
+            /**
+             * Muscles
+             * @default []
+             */
+            muscles: ("chest" | "front_delts" | "side_delts" | "rear_delts" | "triceps" | "biceps" | "forearms" | "lats" | "upper_back" | "traps" | "lower_back" | "abs" | "obliques" | "glutes" | "hip_abductors" | "adductors" | "quads" | "hamstrings" | "calves" | "shins" | "ankles_feet")[];
+            /**
+             * Secondary Muscles
+             * @default []
+             */
+            secondary_muscles: ("chest" | "front_delts" | "side_delts" | "rear_delts" | "triceps" | "biceps" | "forearms" | "lats" | "upper_back" | "traps" | "lower_back" | "abs" | "obliques" | "glutes" | "hip_abductors" | "adductors" | "quads" | "hamstrings" | "calves" | "shins" | "ankles_feet")[];
             /** Notes */
             notes?: string | null;
             /**
@@ -2119,6 +2129,10 @@ export interface components {
             implements: number;
             /** Default Unit */
             default_unit: ("kg" | "lb") | null;
+            /** Muscles */
+            muscles: ("chest" | "front_delts" | "side_delts" | "rear_delts" | "triceps" | "biceps" | "forearms" | "lats" | "upper_back" | "traps" | "lower_back" | "abs" | "obliques" | "glutes" | "hip_abductors" | "adductors" | "quads" | "hamstrings" | "calves" | "shins" | "ankles_feet")[];
+            /** Secondary Muscles */
+            secondary_muscles: ("chest" | "front_delts" | "side_delts" | "rear_delts" | "triceps" | "biceps" | "forearms" | "lats" | "upper_back" | "traps" | "lower_back" | "abs" | "obliques" | "glutes" | "hip_abductors" | "adductors" | "quads" | "hamstrings" | "calves" | "shins" | "ankles_feet")[];
             /** Notes */
             notes: string | null;
             /** Archived */
@@ -2152,6 +2166,10 @@ export interface components {
             implements?: number | null;
             /** Default Unit */
             default_unit?: ("kg" | "lb") | null;
+            /** Muscles */
+            muscles?: ("chest" | "front_delts" | "side_delts" | "rear_delts" | "triceps" | "biceps" | "forearms" | "lats" | "upper_back" | "traps" | "lower_back" | "abs" | "obliques" | "glutes" | "hip_abductors" | "adductors" | "quads" | "hamstrings" | "calves" | "shins" | "ankles_feet")[] | null;
+            /** Secondary Muscles */
+            secondary_muscles?: ("chest" | "front_delts" | "side_delts" | "rear_delts" | "triceps" | "biceps" | "forearms" | "lats" | "upper_back" | "traps" | "lower_back" | "abs" | "obliques" | "glutes" | "hip_abductors" | "adductors" | "quads" | "hamstrings" | "calves" | "shins" | "ankles_feet")[] | null;
             /** Notes */
             notes?: string | null;
             /** Archived */
@@ -4006,6 +4024,8 @@ export interface components {
         StrengthTrends: {
             /** Weeks */
             weeks: components["schemas"]["StrengthWeek"][];
+            /** Unmapped Sets */
+            unmapped_sets: number;
             /** Records */
             records: components["schemas"]["StrengthRecord"][];
             /** Weeks In A Row */
@@ -4024,6 +4044,10 @@ export interface components {
             sets: number;
             /** By Category */
             by_category: {
+                [key: string]: number;
+            };
+            /** By Muscle */
+            by_muscle: {
                 [key: string]: number;
             };
         };

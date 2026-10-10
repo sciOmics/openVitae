@@ -12,6 +12,8 @@ const bench: Exercise = {
   per_side: false,
   implements: 2,
   default_unit: null,
+  muscles: ["chest"],
+  secondary_muscles: ["front_delts", "triceps"],
   notes: null,
   archived: false,
 };

@@ -78,6 +78,14 @@ export function listExercises(request: APIRequestContext) {
   return call<Schemas["ExerciseOut"][]>(request, "GET", "/api/v1/exercises");
 }
 
+/** A new exercise; what's left out takes the server's defaults. */
+export function createExercise(
+  request: APIRequestContext,
+  exercise: Pick<Schemas["ExerciseIn"], "name"> & Partial<Schemas["ExerciseIn"]>,
+) {
+  return call<Schemas["ExerciseOut"]>(request, "POST", "/api/v1/exercises", exercise);
+}
+
 export function createTemplate(request: APIRequestContext, template: Schemas["TemplateIn"]) {
   return call<Schemas["TemplateOut"]>(request, "POST", "/api/v1/templates", template);
 }
