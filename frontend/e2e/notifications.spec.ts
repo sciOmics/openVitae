@@ -44,3 +44,20 @@ test("notifications: a weigh-in reminder and load alerts, kept after a reload", 
   await expect(saved.getByLabel("After how many days")).toHaveValue("10");
   await expect(saved.getByRole("switch", { name: "Training load jumps" })).toBeChecked();
 });
+
+test("notifications: another service through Apprise, its address kept secret", async ({ page }) => {
+  await page.goto("/");
+  await openMore(page, "Settings");
+  const card = page.locator(".mantine-Card-root", { hasText: "Weekly summary" });
+  await card.getByText("Another service", { exact: true }).click();
+  // A webhook on a closed port of this computer: nothing leaves the machine.
+  await card.getByLabel("Apprise address").fill("json://127.0.0.1:9/made-up-hook");
+  await card.getByRole("button", { name: "Save notifications" }).click();
+  await expectToast(page, "Notifications saved");
+  await expect(card.getByText(/Saved \(encrypted\): sends to JSON/)).toBeVisible();
+  await expect(card.getByLabel("Apprise address")).toHaveValue("");
+
+  await card.getByRole("button", { name: "Send a test" }).click();
+  await expect(card.getByText(/^Not sent:/)).toBeVisible();
+  await expect(card.getByText(/made-up-hook/)).toHaveCount(0);
+});

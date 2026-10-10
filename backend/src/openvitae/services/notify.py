@@ -1,15 +1,20 @@
-"""Notifications through ntfy (https://ntfy.sh, or a server you run): a summary of each week,
-a word when shoes pass the distance you planned to retire them at, and if you ask for them, a
-reminder to weigh in and a word when your training load jumps. Off until a topic is set in
-Settings; what's sent is short and goes only to that topic."""
+"""Notifications through ntfy (https://ntfy.sh, or a server you run) or, through Apprise, one
+of the many services it supports: a summary of each week, a word when shoes pass the distance
+you planned to retire them at, and if you ask for them, a reminder to weigh in and a word when
+your training load jumps. Off until a destination is set in Settings; what's sent is short and
+goes only there."""
 
 import datetime as dt
+import functools
 import logging
+import re
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
+import apprise
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -35,15 +40,25 @@ JUMP_RATIO = 1.5
 USUAL_RATIO = 1.3
 METRES_PER_MILE = 1609.344
 
-Sender = Callable[[str, str, str, str | None], None]
-
 
 class NotifyFailed(Exception):
     """The notification server couldn't be reached or refused the message."""
 
 
-def send(url: str, title: str, message: str, token: str | None = None) -> None:
-    """Publish one message to an ntfy topic URL."""
+@dataclass(frozen=True)
+class Destination:
+    """Where a message goes: an ntfy topic URL (with its token, if protected), or an Apprise
+    address, which may list several services."""
+
+    channel: str  # ntfy | apprise
+    address: str
+    token: str | None = None
+
+
+Sender = Callable[[Destination, str, str], None]
+
+
+def _send_ntfy(url: str, title: str, message: str, token: str | None) -> None:
     headers = {"Title": title.encode("utf-8"), "User-Agent": f"openVitae/{__version__}"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -53,6 +68,53 @@ def send(url: str, title: str, message: str, token: str | None = None) -> None:
             response.read()
     except (urllib.error.URLError, OSError, ValueError) as error:
         raise NotifyFailed(str(error)) from error
+
+
+def _without_secrets(text: str, address: str) -> str:
+    """Apprise's message, without any part of the address (which holds the credentials)."""
+    for part in sorted(set(re.split(r"[/:@?&=,\s]+", address)), key=len, reverse=True):
+        if len(part) >= 4:
+            text = text.replace(part, "…")
+    return text
+
+
+def _send_apprise(address: str, title: str, message: str) -> None:
+    services = apprise.Apprise()
+    if not services.add(address):
+        raise NotifyFailed("Apprise doesn't recognise that address")
+    with apprise.LogCapture(level=logging.WARNING, fmt="%(message)s") as captured:
+        sent = services.notify(title=title, body=message)
+    if not sent:
+        last = (captured.getvalue().strip().splitlines() or [""])[-1]
+        raise NotifyFailed(_without_secrets(last, address) or "the service refused the message")
+
+
+def send(to: Destination, title: str, message: str) -> None:
+    """Send one message to an ntfy topic, or through Apprise."""
+    if to.channel == "apprise":
+        _send_apprise(to.address, title, message)
+    else:
+        _send_ntfy(to.address, title, message, to.token)
+
+
+def valid_apprise_address(address: str) -> bool:
+    """Whether Apprise knows every service in the address."""
+    return apprise.Apprise().add(address)
+
+
+@functools.cache
+def _service_names() -> dict[str, str]:
+    names: dict[str, str] = {}
+    for schema in apprise.Apprise().details()["schemas"]:
+        for protocol in [*(schema.get("protocols") or []), *(schema.get("secure_protocols") or [])]:
+            names[protocol.lower()] = schema["service_name"]
+    return names
+
+
+def apprise_services(address: str) -> list[str]:
+    """The services an Apprise address sends to, by name ("Telegram"), without credentials."""
+    schemes = [p.split("://", 1)[0].lower() for p in re.split(r"[\s,]+", address) if "://" in p]
+    return list(dict.fromkeys(_service_names().get(s, s) for s in schemes))
 
 
 def _distance(metres: float, unit: str) -> str:
@@ -114,6 +176,12 @@ def token_of(settings: Settings, entry: NotificationSettings) -> str | None:
     return decrypt(settings.secrets_dir, entry.token_encrypted) if entry.token_encrypted else None
 
 
+def destination_of(settings: Settings, entry: NotificationSettings) -> Destination:
+    if entry.channel == "apprise" and entry.apprise_encrypted:
+        return Destination("apprise", decrypt(settings.secrets_dir, entry.apprise_encrypted))
+    return Destination("ntfy", entry.url, token_of(settings, entry))
+
+
 def _weekly(
     db: Session,
     user: User,
@@ -132,7 +200,7 @@ def _weekly(
         return
     report = week_report(user, db, this_week - dt.timedelta(days=7))
     title, body = summary_text(report, profile.distance_unit)
-    sender(entry.url, title, body, token_of(settings, entry))
+    sender(destination_of(settings, entry), title, body)
     entry.last_summary_week = this_week
 
 
@@ -148,11 +216,10 @@ def _gear(
         total = gear.initial_distance_m + (usage.get(gear.id, (0, 0, None))[0] or 0)
         if total >= gear.retire_at_m:
             sender(
-                entry.url,
+                destination_of(settings, entry),
                 f"{gear.name} are due for retirement",
                 f"They've done {_distance(total, unit)}, past the "
                 f"{_distance(gear.retire_at_m, unit)} you planned to retire them at.",
-                token_of(settings, entry),
             )
             alerted.add(str(gear.id))
     entry.gear_alerted = sorted(alerted)
@@ -178,10 +245,9 @@ def _weigh_in(
     if days < (entry.weigh_in_days or 0) or not SUMMARY_HOUR <= local.hour < QUIET_FROM:
         return
     sender(
-        entry.url,
+        destination_of(settings, entry),
         "Time to weigh in",
         f"Your last weigh-in was {days} days ago, on {last.strftime('%a %b %-d')}.",
-        token_of(settings, entry),
     )
     entry.weigh_in_reminded_for = last
 
@@ -206,12 +272,11 @@ def _load(
         return
     if ratio > JUMP_RATIO and SUMMARY_HOUR <= local.hour < QUIET_FROM:
         sender(
-            entry.url,
+            destination_of(settings, entry),
             "Your training load jumped",
             f"Your load over the last week is {ratio:.2f} times your usual (the 28-day "
             "average). Sharp rises like this go with more injuries; Load and recovery has "
             "the details.",
-            token_of(settings, entry),
         )
         entry.load_alerted = True
 

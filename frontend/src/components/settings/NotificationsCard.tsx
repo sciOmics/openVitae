@@ -1,10 +1,13 @@
 import {
   Alert,
+  Anchor,
   Button,
   Card,
   Group,
+  Input,
   NumberInput,
   PasswordInput,
+  SegmentedControl,
   Skeleton,
   Stack,
   Switch,
@@ -28,8 +31,10 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
   const form = useForm({
     mode: "controlled",
     initialValues: {
+      channel: current.channel,
       url: current.url ?? "",
       token: "",
+      apprise_url: "",
       weekly_summary: current.weekly_summary,
       gear_alerts: current.gear_alerts,
       weigh_in: current.weigh_in_days != null,
@@ -37,8 +42,14 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
       load_alerts: current.load_alerts,
     },
     validate: {
-      url: (value) =>
-        /^https?:\/\/\S{4,}$/.test(value.trim()) ? null : "The full address, e.g. https://ntfy.sh/your-topic",
+      url: (value, all) =>
+        all.channel !== "ntfy" || /^https?:\/\/\S{4,}$/.test(value.trim())
+          ? null
+          : "The full address, e.g. https://ntfy.sh/your-topic",
+      apprise_url: (value, all) =>
+        all.channel !== "apprise" || value.trim() || current.apprise_services.length
+          ? null
+          : "The address Apprise uses for the service",
       weigh_in_days: (value, all) =>
         !all.weigh_in || (Number.isInteger(value) && value >= 1 && value <= 60) ? null : "1 to 60 days",
     },
@@ -50,9 +61,11 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
       onSubmit={form.onSubmit((values) =>
         save.mutate(
           {
-            url: values.url.trim(),
-            // Blank keeps the saved token; there's a separate way to remove it.
+            channel: values.channel,
+            url: values.channel === "ntfy" ? values.url.trim() : null,
+            // Blank keeps the saved token or address; there's a separate way to remove a token.
             token: values.token.trim() ? values.token.trim() : null,
+            apprise_url: values.apprise_url.trim() ? values.apprise_url.trim() : null,
             weekly_summary: values.weekly_summary,
             gear_alerts: values.gear_alerts,
             weigh_in_days: values.weigh_in ? values.weigh_in_days : null,
@@ -61,6 +74,7 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
           {
             onSuccess: () => {
               form.setFieldValue("token", "");
+              form.setFieldValue("apprise_url", "");
               notifications.show({ message: "Notifications saved" });
             },
           },
@@ -69,21 +83,55 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
     >
       <Stack gap="sm">
         {error && <Alert color="red">{error.message}</Alert>}
-        <TextInput
-          label="ntfy topic"
-          placeholder="https://ntfy.sh/your-hard-to-guess-topic"
-          {...form.getInputProps("url")}
-        />
-        <PasswordInput
-          label="Access token"
-          description={
-            current.has_token
-              ? "Saved (encrypted). Type a new one to replace it."
-              : "Only for a protected topic on your own server"
-          }
-          autoComplete="off"
-          {...form.getInputProps("token")}
-        />
+        <Input.Wrapper label="Send through">
+          <SegmentedControl
+            fullWidth
+            data={[
+              { value: "ntfy", label: "ntfy" },
+              { value: "apprise", label: "Another service" },
+            ]}
+            {...form.getInputProps("channel")}
+          />
+        </Input.Wrapper>
+        {form.values.channel === "ntfy" ? (
+          <>
+            <TextInput
+              label="ntfy topic"
+              placeholder="https://ntfy.sh/your-hard-to-guess-topic"
+              {...form.getInputProps("url")}
+            />
+            <PasswordInput
+              label="Access token"
+              description={
+                current.has_token
+                  ? "Saved (encrypted). Type a new one to replace it."
+                  : "Only for a protected topic on your own server"
+              }
+              autoComplete="off"
+              {...form.getInputProps("token")}
+            />
+          </>
+        ) : (
+          <PasswordInput
+            label="Apprise address"
+            description={
+              current.channel === "apprise" && current.apprise_services.length ? (
+                `Saved (encrypted): sends to ${current.apprise_services.join(", ")}. Type a new one to replace it.`
+              ) : (
+                <>
+                  Telegram, Pushover, Signal, email and many more, e.g. tgram://bot-token/chat-id;
+                  see{" "}
+                  <Anchor href="https://github.com/caronc/apprise/wiki" target="_blank" rel="noreferrer" inherit>
+                    Apprise's list
+                  </Anchor>
+                  . Several can go in, separated by spaces.
+                </>
+              )
+            }
+            autoComplete="off"
+            {...form.getInputProps("apprise_url")}
+          />
+        )}
         <Switch
           label="Weekly summary"
           description="Monday morning (or Sunday, if your weeks start then): last week against the four before"
@@ -144,7 +192,7 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
   );
 }
 
-/** Weekly summaries, gear alerts, weigh-in reminders and load alerts through ntfy. */
+/** Weekly summaries, gear alerts, weigh-in reminders and load alerts through ntfy or Apprise. */
 export function NotificationsCard() {
   const current = useNotifications();
   return (
@@ -152,9 +200,10 @@ export function NotificationsCard() {
       <Stack gap="sm">
         <Text fw={500}>Notifications</Text>
         <Text size="sm" c="dimmed">
-          A summary of your week and the alerts you choose, through ntfy: an app for iPhone and
-          Android (it works without Google services too). Use your own ntfy server, or
-          a hard-to-guess topic on ntfy.sh: anyone who knows a public topic can read it.
+          A summary of your week and the alerts you choose, through ntfy (an app for iPhone and
+          Android that works without Google services too) or, through Apprise, a service such as
+          Telegram, Signal or email. With ntfy, use your own server or a hard-to-guess topic on
+          ntfy.sh: anyone who knows a public topic can read it.
         </Text>
         {current.data ? (
           <NotificationsForm key={String(current.data.enabled)} current={current.data} />

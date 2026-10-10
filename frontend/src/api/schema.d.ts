@@ -1645,7 +1645,8 @@ export interface paths {
         get: operations["read_notifications_api_v1_notifications_get"];
         /**
          * Save Notifications
-         * @description Send notifications to an ntfy topic. The token is stored encrypted.
+         * @description Send notifications to an ntfy topic, or through Apprise. Tokens and Apprise addresses
+         *     are stored encrypted; switching channel forgets the other one's.
          */
         put: operations["save_notifications_api_v1_notifications_put"];
         post?: never;
@@ -1667,7 +1668,7 @@ export interface paths {
         put?: never;
         /**
          * Send Test
-         * @description Send a test message to the topic that's saved.
+         * @description Send a test message to where notifications go.
          */
         post: operations["send_test_api_v1_notifications_test_post"];
         delete?: never;
@@ -3290,10 +3291,18 @@ export interface components {
         };
         /** NotificationsIn */
         NotificationsIn: {
+            /**
+             * Channel
+             * @default ntfy
+             * @enum {string}
+             */
+            channel: "ntfy" | "apprise";
             /** Url */
-            url: string;
+            url?: string | null;
             /** Token */
             token?: string | null;
+            /** Apprise Url */
+            apprise_url?: string | null;
             /**
              * Weekly Summary
              * @default true
@@ -3316,10 +3325,17 @@ export interface components {
         NotificationsOut: {
             /** Enabled */
             enabled: boolean;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "ntfy" | "apprise";
             /** Url */
             url: string | null;
             /** Has Token */
             has_token: boolean;
+            /** Apprise Services */
+            apprise_services: string[];
             /** Weekly Summary */
             weekly_summary: boolean;
             /** Gear Alerts */
