@@ -21,6 +21,7 @@ import { EChart, type ChartOption } from "../components/charts/EChart";
 import { useChartTheme } from "../hooks/useChartTheme";
 import { useUnits } from "../hooks/useUnits";
 import { formatDayLabel } from "../lib/dates";
+import { muscleLabel } from "../lib/exercises";
 import { categoryName, describeRecord } from "../lib/strength";
 
 function weekLabel(iso: string): string {
@@ -88,7 +89,64 @@ function WeeklySetsChart({ weeks }: { weeks: StrengthWeek[] }) {
   return <EChart option={option} height={180} label="Strength sets per week" />;
 }
 
-/** Strength over the last 12 weeks: consistency, sets by kind of exercise, and new bests. */
+/** Sets per muscle this week and on average, the most trained first. */
+function MuscleSets({ weeks, unmapped }: { weeks: StrengthWeek[]; unmapped: number }) {
+  const thisWeek = weeks[weeks.length - 1];
+  const rows = [...new Set(weeks.flatMap((w) => Object.keys(w.by_muscle)))]
+    .map((muscle) => ({
+      muscle,
+      thisWeek: thisWeek?.by_muscle[muscle] ?? 0,
+      average: weeks.reduce((sum, w) => sum + (w.by_muscle[muscle] ?? 0), 0) / weeks.length,
+    }))
+    .sort((a, b) => b.average - a.average || muscleLabel(a.muscle).localeCompare(muscleLabel(b.muscle)));
+  const sets = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
+  return (
+    <Card withBorder padding="sm">
+      <Text fw={600}>Sets per muscle</Text>
+      <Text size="xs" c="dimmed" mb={4}>
+        A set counts once for its exercise's main muscles and half for those that help. For
+        building muscle, about 10–20 sets a week per muscle is a common target.
+      </Text>
+      {rows.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          None of these weeks' exercises say what they train yet.
+        </Text>
+      ) : (
+        <Table verticalSpacing={4} fz="sm" style={{ fontVariantNumeric: "tabular-nums" }}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>Muscle</Table.Th>
+              <Table.Th ta="right">This week</Table.Th>
+              <Table.Th ta="right">Weekly average</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((row) => (
+              <Table.Tr key={row.muscle}>
+                <Table.Td>{muscleLabel(row.muscle)}</Table.Td>
+                <Table.Td ta="right">{sets(row.thisWeek)}</Table.Td>
+                <Table.Td ta="right">{row.average.toFixed(1)}</Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      )}
+      {unmapped > 0 && (
+        <Text size="xs" c="dimmed" mt={4}>
+          {unmapped} {unmapped === 1 ? "set comes" : "sets come"} from exercises that don't say
+          what they train; set their muscles in the{" "}
+          <Anchor component={Link} to="/workouts/exercises" inherit>
+            exercise library
+          </Anchor>
+          .
+        </Text>
+      )}
+    </Card>
+  );
+}
+
+/** Strength over the last 12 weeks: consistency, sets by kind of exercise and by muscle, and
+ * new bests. */
 export function StrengthTrendsPage() {
   const trends = useStrengthTrends();
   const units = useUnits();
@@ -174,6 +232,8 @@ export function StrengthTrendsPage() {
                 </Table.Tbody>
               </Table>
             </Card>
+
+            <MuscleSets weeks={weeks} unmapped={trends.data.unmapped_sets} />
 
             <Card withBorder padding="sm">
               <Text fw={600} mb={4}>

@@ -4,6 +4,7 @@ import {
   Group,
   Input,
   Modal,
+  MultiSelect,
   SegmentedControl,
   Select,
   SimpleGrid,
@@ -17,7 +18,7 @@ import { useForm } from "@mantine/form";
 import { useState } from "react";
 import type { Exercise, ExerciseInput } from "../../api/client";
 import { useCreateExercise, useDeleteExercise, useUpdateExercise } from "../../api/strength";
-import { CATEGORIES, EQUIPMENT } from "../../lib/exercises";
+import { CATEGORIES, EQUIPMENT, MUSCLE_GROUPS } from "../../lib/exercises";
 import type { MassUnit } from "../../lib/units";
 
 type Values = Omit<ExerciseInput, "default_unit"> & {
@@ -35,6 +36,8 @@ function initial(exercise: Exercise | null, name: string): Values {
     per_side: exercise?.per_side ?? false,
     implements: exercise?.implements ?? 1,
     default_unit: exercise?.default_unit ?? "profile",
+    muscles: exercise?.muscles ?? [],
+    secondary_muscles: exercise?.secondary_muscles ?? [],
     notes: exercise?.notes ?? "",
     archived: exercise?.archived ?? false,
   };
@@ -116,6 +119,33 @@ function ExerciseForm({
           <Select label="Category" data={CATEGORIES} allowDeselect={false} {...form.getInputProps("category")} />
           <Select label="Equipment" data={EQUIPMENT} allowDeselect={false} {...form.getInputProps("equipment")} />
         </SimpleGrid>
+        <MultiSelect
+          label="Main muscles"
+          description="What it trains, for sets per muscle in Strength trends"
+          placeholder={values.muscles.length ? undefined : "None"}
+          data={MUSCLE_GROUPS}
+          searchable
+          {...form.getInputProps("muscles")}
+          onChange={(muscles) => {
+            form.setFieldValue("muscles", muscles as Values["muscles"]);
+            // A muscle is main or helping, not both.
+            form.setFieldValue(
+              "secondary_muscles",
+              values.secondary_muscles.filter((m) => !muscles.includes(m)),
+            );
+          }}
+        />
+        <MultiSelect
+          label="Also works"
+          description="Muscles that help: a set counts half for them"
+          placeholder={values.secondary_muscles.length ? undefined : "None"}
+          data={MUSCLE_GROUPS.map((g) => ({
+            group: g.group,
+            items: g.items.filter((m) => !values.muscles.includes(m.value as Values["muscles"][number])),
+          }))}
+          searchable
+          {...form.getInputProps("secondary_muscles")}
+        />
         <Input.Wrapper label="Each set counts">
           <SegmentedControl
             fullWidth

@@ -6823,6 +6823,70 @@
             ],
             "title": "Default Unit"
           },
+          "muscles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "chest",
+                "front_delts",
+                "side_delts",
+                "rear_delts",
+                "triceps",
+                "biceps",
+                "forearms",
+                "lats",
+                "upper_back",
+                "traps",
+                "lower_back",
+                "abs",
+                "obliques",
+                "glutes",
+                "hip_abductors",
+                "adductors",
+                "quads",
+                "hamstrings",
+                "calves",
+                "shins",
+                "ankles_feet"
+              ]
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Muscles",
+            "default": []
+          },
+          "secondary_muscles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "chest",
+                "front_delts",
+                "side_delts",
+                "rear_delts",
+                "triceps",
+                "biceps",
+                "forearms",
+                "lats",
+                "upper_back",
+                "traps",
+                "lower_back",
+                "abs",
+                "obliques",
+                "glutes",
+                "hip_abductors",
+                "adductors",
+                "quads",
+                "hamstrings",
+                "calves",
+                "shins",
+                "ankles_feet"
+              ]
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Secondary Muscles",
+            "default": []
+          },
           "notes": {
             "anyOf": [
               {
@@ -6927,6 +6991,66 @@
             ],
             "title": "Default Unit"
           },
+          "muscles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "chest",
+                "front_delts",
+                "side_delts",
+                "rear_delts",
+                "triceps",
+                "biceps",
+                "forearms",
+                "lats",
+                "upper_back",
+                "traps",
+                "lower_back",
+                "abs",
+                "obliques",
+                "glutes",
+                "hip_abductors",
+                "adductors",
+                "quads",
+                "hamstrings",
+                "calves",
+                "shins",
+                "ankles_feet"
+              ]
+            },
+            "type": "array",
+            "title": "Muscles"
+          },
+          "secondary_muscles": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "chest",
+                "front_delts",
+                "side_delts",
+                "rear_delts",
+                "triceps",
+                "biceps",
+                "forearms",
+                "lats",
+                "upper_back",
+                "traps",
+                "lower_back",
+                "abs",
+                "obliques",
+                "glutes",
+                "hip_abductors",
+                "adductors",
+                "quads",
+                "hamstrings",
+                "calves",
+                "shins",
+                "ankles_feet"
+              ]
+            },
+            "type": "array",
+            "title": "Secondary Muscles"
+          },
           "notes": {
             "anyOf": [
               {
@@ -6954,6 +7078,8 @@
           "per_side",
           "implements",
           "default_unit",
+          "muscles",
+          "secondary_muscles",
           "notes",
           "archived"
         ],
@@ -7150,6 +7276,82 @@
               }
             ],
             "title": "Default Unit"
+          },
+          "muscles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "chest",
+                    "front_delts",
+                    "side_delts",
+                    "rear_delts",
+                    "triceps",
+                    "biceps",
+                    "forearms",
+                    "lats",
+                    "upper_back",
+                    "traps",
+                    "lower_back",
+                    "abs",
+                    "obliques",
+                    "glutes",
+                    "hip_abductors",
+                    "adductors",
+                    "quads",
+                    "hamstrings",
+                    "calves",
+                    "shins",
+                    "ankles_feet"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscles"
+          },
+          "secondary_muscles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "chest",
+                    "front_delts",
+                    "side_delts",
+                    "rear_delts",
+                    "triceps",
+                    "biceps",
+                    "forearms",
+                    "lats",
+                    "upper_back",
+                    "traps",
+                    "lower_back",
+                    "abs",
+                    "obliques",
+                    "glutes",
+                    "hip_abductors",
+                    "adductors",
+                    "quads",
+                    "hamstrings",
+                    "calves",
+                    "shins",
+                    "ankles_feet"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secondary Muscles"
           },
           "notes": {
             "anyOf": [
@@ -13812,6 +14014,10 @@
             "type": "array",
             "title": "Weeks"
           },
+          "unmapped_sets": {
+            "type": "integer",
+            "title": "Unmapped Sets"
+          },
           "records": {
             "items": {
               "$ref": "#/components/schemas/StrengthRecord"
@@ -13827,6 +14033,7 @@
         "type": "object",
         "required": [
           "weeks",
+          "unmapped_sets",
           "records",
           "weeks_in_a_row"
         ],
@@ -13853,6 +14060,13 @@
             },
             "type": "object",
             "title": "By Category"
+          },
+          "by_muscle": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "By Muscle"
           }
         },
         "type": "object",
@@ -13860,7 +14074,8 @@
           "week_start",
           "sessions",
           "sets",
-          "by_category"
+          "by_category",
+          "by_muscle"
         ],
         "title": "StrengthWeek"
       },

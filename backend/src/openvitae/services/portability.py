@@ -78,7 +78,8 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
   resting_hr bpm, hrv ms, sleep_duration hours, vo2max ml/kg/min, steps a count; scores
   (sleep_score, training_readiness, body_battery, stress) are out of 100.
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
-- List and detail columns (default_for, aliases, extra, tags) hold JSON.
+- List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles)
+  hold JSON.
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
 
 To restore or move your data, import this .zip (or any single .csv from it) in
@@ -955,7 +956,7 @@ TABLES = [
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
 ]
 TABLE_FILES = {table.file: table for table in TABLES}
-JSON_COLUMNS = {"default_for", "aliases", "extra", "tags"}
+JSON_COLUMNS = {"default_for", "aliases", "extra", "tags", "muscles", "secondary_muscles"}
 
 
 def write_zip(files: dict[str, bytes]) -> bytes:

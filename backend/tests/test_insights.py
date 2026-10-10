@@ -215,7 +215,18 @@ def test_strength_trends_count_sets_and_spot_new_bests(client: TestClient):
         "sessions": 1,
         "sets": 3,
         "by_category": {"push": 1, "pull": 2},
+        # Bench press, upright row and dead hang: their main muscles count 1, the others half.
+        "by_muscle": {
+            "chest": 1,
+            "front_delts": 0.5,
+            "triceps": 0.5,
+            "side_delts": 1,
+            "traps": 0.5,
+            "forearms": 1,
+            "lats": 0.5,
+        },
     }
+    assert trends["unmapped_sets"] == 0
     assert len(trends["weeks"]) == 12 and trends["weeks_in_a_row"] == 3
     kinds = {(r["exercise"], r["kind"], r["date"]) for r in trends["records"]}
     assert ("Dumbbell bench press", "heaviest", "2026-09-28") in kinds
@@ -223,6 +234,39 @@ def test_strength_trends_count_sets_and_spot_new_bests(client: TestClient):
     assert ("Dead hang", "longest_hold", "2026-09-28") in kinds
     latest = trends["records"][0]
     assert latest["date"] == "2026-09-28" and latest["value"] > latest["previous"]
+
+
+def test_sets_per_muscle_follow_the_library(client: TestClient):
+    from .test_strength import exercises, log_workout, make_template, sets_from
+
+    library = exercises(client)
+    pigeon = library["Pigeon pose"]  # a stretch: nothing to count, and not missing either
+    sled = {"name": "Sled push", "category": "legs", "load": "none", "counts": "distance"}
+    own = client.post("/api/v1/exercises", json=sled).json()
+    assert own["muscles"] == [] and own["secondary_muscles"] == []
+    refused = client.patch(f"/api/v1/exercises/{own['id']}", json={"muscles": ["wings"]})
+    assert refused.status_code == 422
+    template = make_template(
+        client,
+        "Legs",
+        [
+            ("Sled push", {"distance_m": 20}),
+            ("Sled push", {"distance_m": 20}),
+            (pigeon["name"], {"duration_s": 60}),
+        ],
+    )
+    log_workout(client, template, sets_from(template), date="2026-09-29")
+    params = {"end": "2026-10-01"}
+    trends = client.get("/api/v1/insights/strength", params=params).json()
+    assert trends["unmapped_sets"] == 2 and trends["weeks"][-1]["by_muscle"] == {}
+
+    # Saying what it trains (repeats are dropped) counts its sets from then on.
+    body = {"muscles": ["quads", "glutes", "quads"], "secondary_muscles": ["calves"]}
+    updated = client.patch(f"/api/v1/exercises/{own['id']}", json=body).json()
+    assert updated["muscles"] == ["quads", "glutes"]
+    trends = client.get("/api/v1/insights/strength", params=params).json()
+    assert trends["unmapped_sets"] == 0
+    assert trends["weeks"][-1]["by_muscle"] == {"quads": 2, "glutes": 2, "calves": 1}
 
 
 def test_running_predictions_volume_and_efficiency(client: TestClient):

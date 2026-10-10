@@ -637,6 +637,8 @@ class StrengthWeek(BaseModel):
     sessions: int
     sets: int
     by_category: dict[str, int]
+    # Sets per muscle: a set counts once for its exercise's main muscles, half for the others.
+    by_muscle: dict[str, float]
 
 
 class StrengthRecord(BaseModel):
@@ -656,6 +658,9 @@ class StrengthRecord(BaseModel):
 
 class StrengthTrends(BaseModel):
     weeks: list[StrengthWeek]
+    # Sets in the period from exercises without muscles (stretches and cardio aside): the
+    # library can say what they train.
+    unmapped_sets: int
     # Bests beaten during the period, newest first.
     records: list[StrengthRecord]
     # Weeks in a row, up to now, with at least one workout (this week counts once it has one).
@@ -683,9 +688,10 @@ def strength_trends(
     weeks: dict[dt.date, StrengthWeek] = {}
     day = _week_start(start, week_start)
     while day <= end:
-        weeks[day] = StrengthWeek(week_start=day, sessions=0, sets=0, by_category={})
+        weeks[day] = StrengthWeek(week_start=day, sessions=0, sets=0, by_category={}, by_muscle={})
         day += dt.timedelta(days=7)
     sessions_by_week: dict[dt.date, set[uuid.UUID]] = defaultdict(set)
+    unmapped = 0
     all_session_weeks: set[dt.date] = set()
     # Per exercise, per workout: its sets, in order.
     grouped: dict[uuid.UUID, dict[uuid.UUID, tuple[Activity, list[StrengthSet]]]] = defaultdict(
@@ -702,6 +708,14 @@ def strength_trends(
             sessions_by_week[week_key].add(activity.id)
             week.sets += 1
             week.by_category[exercise.category] = week.by_category.get(exercise.category, 0) + 1
+            for muscles, share in ((exercise.muscles, 1.0), (exercise.secondary_muscles, 0.5)):
+                for muscle in muscles:
+                    week.by_muscle[muscle] = week.by_muscle.get(muscle, 0) + share
+            if not (exercise.muscles or exercise.secondary_muscles) and exercise.category not in (
+                "mobility",
+                "cardio",
+            ):
+                unmapped += 1
     for key, ids in sessions_by_week.items():
         weeks[key].sessions = len(ids)
 
@@ -746,6 +760,7 @@ def strength_trends(
         week -= dt.timedelta(days=7)
     return StrengthTrends(
         weeks=sorted(weeks.values(), key=lambda w: w.week_start),
+        unmapped_sets=unmapped,
         records=records,
         weeks_in_a_row=in_a_row,
     )
