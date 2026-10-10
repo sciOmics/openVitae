@@ -18,6 +18,15 @@ sudo docker login ghcr.io -u <github-username>
 
 Alternatively, make the package public in its GitHub package settings. The image contains no personal data.
 
+**Without the registry,** build the image on any computer with Docker and import it as a file. Build it for the NAS's processor: `linux/amd64` for Intel/AMD models (most "+" models), `linux/arm64` for ARM ones.
+
+```sh
+docker buildx build --platform linux/amd64 -t openvitae:local --load .
+docker save openvitae:local | gzip > openvitae.tar.gz
+```
+
+In Container Manager → Image → Add → Add from file, choose `openvitae.tar.gz`, then use `image: openvitae:local` in the compose file below.
+
 ## 2. Create the folder and find your user IDs
 
 1. In File Station, create the folder `docker/openvitae`, i.e. `/volume1/docker/openvitae`.
