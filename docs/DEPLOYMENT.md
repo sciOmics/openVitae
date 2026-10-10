@@ -74,6 +74,7 @@ The container port is published on `127.0.0.1` only, so the app can be reached o
 
 1. Open `https://fitness.example.com` and create the owner account. After that, registration is closed. A few welcome steps follow (units, a few facts about you, a goal, where your data comes from); each can be skipped and changed later.
 2. Go to Settings → Security and turn on two-factor sign-in, especially if the address is reachable from the internet. Save the recovery codes it shows you.
+3. The [user guide](guide/README.md) walks through the rest.
 
 ## 6. Install the app on your phone
 

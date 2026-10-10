@@ -1,0 +1,57 @@
+# Settings and security
+
+**Settings** is under More, and in the account menu (your initials, top right).
+
+<img src="images/settings.png" width="300" alt="Settings: profile and units">
+
+## Profile and units
+
+- **Name**, **height** (for BMI), **birth date** and **maximum heart rate**. Heart-rate zones use your maximum heart rate, or estimate it from your age (208 − 0.7 × age) when it's empty.
+- **Time zone:** where "today" is, for daily records and weekly totals. Activities keep the time zone they happened in.
+- **Units:** kilometres or miles, kilograms or pounds (separately for body weight and for lifting), Celsius or Fahrenheit, and whether weeks start on Monday or Sunday. openVitae stores everything in metric units and shows it in yours, so switching later changes nothing that's saved.
+- **Look up the weather for activities with a route:** see [Weather](activities.md#weather).
+
+## Your own activity types and measurements
+
+When the built-in ones don't cover something:
+
+- **An activity type**, such as rock climbing: its name, its kind (cardio, strength, martial arts and so on, which decides where it counts), and whether it has a distance (to show distance and pace when logging it).
+- **A measurement**, such as ferritin or grip strength: its name and unit, a group, how many decimals, which way is better (it colours changes), and the lowest and highest readings that make sense (anything outside is treated as a typo).
+
+Either can be archived later. What you logged keeps it.
+
+## Connections
+
+- **Garmin Connect:** see [Activities](activities.md#garmin-connect).
+- **Notifications:** see [Notifications](notifications.md).
+- **Coach:** see [The coach](coach.md#setting-it-up).
+
+## Security
+
+### Two-factor sign-in
+
+Your account holds health data, so turn on two-factor sign-in, especially if openVitae can be reached from the internet. With it on, signing in needs your password and a six-digit code from an authenticator app on your phone (such as Aegis, 2FAS, Google Authenticator or 1Password).
+
+1. **Set up**, then enter your password.
+2. Scan the QR code with the authenticator app, and enter the code it shows.
+3. Save the **recovery codes** somewhere safe, away from your phone. Each one works once, instead of a code from the app.
+
+If you lose your phone, sign in with a recovery code, then turn two-factor sign-in off and on again with your new phone. If you've lost the codes too, whoever runs the server can turn it off with a command; see [Deploying](../DEPLOYMENT.md#maintenance-commands). You can make a new set of recovery codes at any time; the old ones stop working.
+
+### Password
+
+**Change password** needs your current one. Choose at least 12 characters. A few unrelated words work well and are easy to type on a phone. Changing it signs out your other devices.
+
+### Access tokens
+
+Access tokens let scripts, phone shortcuts and assistants use openVitae without your password:
+
+- **What it's for:** a name, such as "Weigh-in shortcut".
+- **It can:** **Read only** fetches your data but can't change it; **Read and write** can also log things.
+- **Expires:** after a time you choose, or never.
+
+The token is shown once: copy it then. Revoke it here when you no longer need it. Tokens can't change your password, two-factor sign-in or other tokens; those always need you, signed in. For examples, such as logging a weigh-in from an iPhone shortcut, see [Deploying](../DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional), and for assistants, see [MCP](coach.md#assistants-over-mcp).
+
+### Signing out
+
+The account menu (your initials, top right) has **Sign out**. You're also signed out after 30 days without using openVitae, and after 90 days in any case.
