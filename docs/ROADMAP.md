@@ -113,7 +113,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [ ] Running: race predictions from best efforts, time in heart-rate zones per week, aerobic efficiency (speed ÷ heart rate) and decoupling, volume trends.
 - [ ] Strength: weekly sets per muscle group, personal records, consistency (estimated 1RM is done).
 - [ ] Symptoms vs mileage, gear, terrain and load.
-- [ ] Goal projections from trends, e.g. the date the weight goal will be reached at the current rate.
+- [x] Goal projections: a measurement goal shows when its smoothed trend would reach the target at the rate of the last four weeks, and whether that's before its deadline.
 - [ ] Martial arts: mat hours and time since the last promotion.
 - [x] Weekly report (More → Weekly report): sessions, time, running distance and load against the four weeks before, the kinds of training, the plan done, new running records, the weight trend, daily averages of sleep, HRV, resting heart rate and steps against the usual, and the week's symptoms; any week back.
 - [ ] Notifications through ntfy or Apprise (e.g. the weekly report).

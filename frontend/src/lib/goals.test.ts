@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Goal } from "../api/client";
-import { describeTarget, formatGoalValue, goalStatus } from "./goals";
+import { describeProjection, describeTarget, formatGoalValue, goalStatus } from "./goals";
 
 function goal(fields: Partial<Goal>): Goal {
   return {
@@ -24,6 +24,7 @@ function goal(fields: Partial<Goal>): Goal {
     fraction: null,
     achieved_on: null,
     days_left: null,
+    projected_on: null,
     ...fields,
   };
 }
@@ -60,3 +61,19 @@ describe("goals", () => {
     expect(goalStatus(goal({}), today)).toBeNull();
   });
 });
+
+describe("describeProjection", () => {
+  it("compares the projected day with the deadline", () => {
+    const today = "2026-10-09";
+    expect(describeProjection(goal({ projected_on: "2026-11-28" }), today)).toEqual({
+      text: "At this rate, around Sat, Nov 28",
+      tone: "neutral",
+    });
+    const early = goal({ projected_on: "2026-11-28", target_date: "2026-12-31" });
+    expect(describeProjection(early, today)?.text).toMatch(/before your deadline$/);
+    const late = goal({ projected_on: "2027-01-14", target_date: "2026-12-31" });
+    expect(describeProjection(late, today)?.tone).toBe("warning");
+    expect(describeProjection(goal({}), today)).toBeNull();
+  });
+});
+

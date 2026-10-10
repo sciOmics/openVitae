@@ -4,7 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from openvitae.models import Exercise, User
-from openvitae.services.goals import MilestoneSpan, milestone_windows, projected_time, toward
+from openvitae.services.goals import (
+    MilestoneSpan,
+    milestone_windows,
+    projected_date,
+    projected_time,
+    toward,
+)
 
 from .test_strength import UPPER_A, log_workout, make_template, sets_from
 
@@ -50,6 +56,44 @@ def test_a_metric_goal_follows_the_smoothed_trend(owner_client: TestClient):
     # Readings before the start date don't count.
     later = add_goal(c, title="Later", target_value=22.6, start_date="2026-04-01", **common)
     assert later["start_value"] == pytest.approx(22.8, abs=0.05)
+
+
+def test_projections_follow_the_rate_of_the_last_four_weeks():
+    start = dt.date(2026, 3, 1)
+    # Down 0.05 a day for 40 days: from 81 to 79.
+    points = [(start + dt.timedelta(days=n), 81 - n * 0.05) for n in range(41)]
+    last = points[-1][0]
+    assert projected_date(points, 77, lower_is_better=True) == last + dt.timedelta(days=40)
+    assert projected_date(points, 83, lower_is_better=False) is None  # heading the other way
+    assert projected_date(points, 80, lower_is_better=True) is None  # already there
+    assert projected_date(points[:10], 77, lower_is_better=True) is None  # too little to tell
+    assert projected_date(points, 1, lower_is_better=True) is None  # years away
+
+
+def test_a_metric_goal_projects_when_it_will_be_reached(owner_client: TestClient):
+    c = owner_client
+    start = dt.date(2026, 3, 1)
+    readings = [
+        {
+            "metric": "waist",
+            "value": 90 - n * 0.1,
+            "date": (start + dt.timedelta(days=n)).isoformat(),
+        }
+        for n in range(0, 42, 2)
+    ]
+    c.post("/api/v1/measurements", json=readings)
+    common = {
+        "kind": "metric",
+        "metric": "waist",
+        "direction": "at_most",
+        "start_date": "2026-03-01",
+    }
+    goal = add_goal(c, title="Waist", target_value=85, **common)
+    projected = dt.date.fromisoformat(goal["projected_on"])
+    # About 0.05 a day from about 86, so roughly three weeks after the last reading.
+    assert dt.date(2026, 4, 25) <= projected <= dt.date(2026, 5, 15)
+    done = add_goal(c, title="Done", target_value=88, **common)
+    assert done["achieved_on"] and done["projected_on"] is None
 
 
 def test_a_run_goal_takes_the_best_effort_at_that_distance(owner_client: TestClient):

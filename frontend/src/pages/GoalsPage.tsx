@@ -26,7 +26,13 @@ import { GoalFormModal } from "../components/goals/GoalFormModal";
 import { MilestoneFormModal } from "../components/goals/MilestoneFormModal";
 import { useUnits } from "../hooks/useUnits";
 import { formatDayLabel, todayIso } from "../lib/dates";
-import { describeTarget, formatGoalValue, goalStatus, MILESTONE_KINDS } from "../lib/goals";
+import {
+  describeProjection,
+  describeTarget,
+  formatGoalValue,
+  goalStatus,
+  MILESTONE_KINDS,
+} from "../lib/goals";
 
 function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: () => void }) {
   const units = useUnits();
@@ -34,7 +40,7 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: () => void }) {
   const status = goalStatus(goal, todayIso());
   const target = describeTarget(goal, units);
   const race = goal.race_id ? races.data?.find((r) => r.id === goal.race_id) : undefined;
-  // "Now 21.3% · from 24.0%", "Best 49:12", or what a completion goal hangs on.
+  // "Now 22.8% · from 28.4%", "Best 49:12", or what a completion goal hangs on.
   function describeProgress(): string | null {
     if (goal.kind === "completion") return race ? `${race.name} · ${formatDayLabel(race.date)}` : null;
     if (goal.current === null) return "Nothing logged toward it yet";
@@ -55,6 +61,7 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: () => void }) {
     return parts.filter(Boolean).join(" · ");
   }
   const detail = describeProgress();
+  const projection = describeProjection(goal, todayIso());
   return (
     <UnstyledButton onClick={onOpen} display="block" w="100%">
       <Card withBorder padding="sm">
@@ -85,6 +92,14 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: () => void }) {
         {detail && (
           <Text size="xs" c="dimmed" mt={6}>
             {detail}
+          </Text>
+        )}
+        {projection && (
+          <Text
+            size="xs"
+            c={projection.tone === "good" ? "teal" : projection.tone === "warning" ? "orange" : "dimmed"}
+          >
+            {projection.text}
           </Text>
         )}
       </Card>
