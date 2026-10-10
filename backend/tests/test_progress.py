@@ -3,7 +3,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from openvitae.analysis import estimated_1rm
+from openvitae.analysis import estimated_1rm, ewma, normal_range
 
 from .test_strength import UPPER_A, exercises, log_workout, make_template, sets_from
 
@@ -53,3 +53,19 @@ def test_progress_needs_an_exercise_of_your_own(owner_client: TestClient):
     assert empty["exercise"]["name"] == "Plank"
     unknown = owner_client.get(f"/api/v1/exercises/{uuid.uuid4()}/progress")
     assert unknown.status_code == 404
+
+
+def test_ewma_follows_daily_load():
+    assert ewma([], 7) == []
+    steady = ewma([100] * 40, 7)
+    assert steady[0] == 100 and steady[-1] == pytest.approx(100)
+    rising = ewma([0] * 10 + [70] * 7, 7)
+    assert rising[9] == 0 and 40 < rising[-1] < 70  # catching up, a week later
+
+
+def test_normal_range_needs_enough_readings():
+    assert normal_range([50] * 13) is None
+    low, high = normal_range([48, 52] * 10)
+    assert low == pytest.approx(50 - 2.0520, abs=1e-3) and high == pytest.approx(
+        50 + 2.0520, abs=1e-3
+    )

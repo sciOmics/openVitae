@@ -103,18 +103,18 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 
 ## Phase 3: Analytics and insights
 
-- Chart builder: any metric over time, overlays, dual axes, smoothing, date ranges.
-- Running: best efforts and personal records vs goals, race predictions, time in heart-rate zones, aerobic efficiency (speed ÷ heart rate) and decoupling, volume trends.
-- Strength: estimated 1RM, weekly sets per muscle group, personal records, consistency.
-- Load and recovery:
-  - session load (RPE × minutes) across every sport;
-  - device training load;
-  - acute:chronic load ratio;
-  - HRV and resting heart rate against personal baselines.
-- Symptoms vs mileage, gear, terrain and load.
-- Goal projections from trends, e.g. the date the weight goal will be reached at the current rate.
-- Martial arts: mat hours and time since the last promotion.
-- Weekly report page; notifications through ntfy or Apprise.
+- [x] Load and recovery (More → Load and recovery):
+  - session load (RPE × minutes) across every sport, per week, with sessions that have no effort counted and pointed out;
+  - the acute:chronic load ratio (7- and 28-day weighted averages), with the usual range and a sharp rise marked;
+  - HRV and resting heart rate: daily readings, 7-day average and a normal range from the 60 days before, with a plain-words status.
+- [ ] Device training load (from Garmin).
+- [ ] Chart builder: any metric over time, overlays, smoothing, date ranges.
+- [ ] Running: best efforts and personal records vs goals, race predictions, time in heart-rate zones per week, aerobic efficiency (speed ÷ heart rate) and decoupling, volume trends.
+- [ ] Strength: weekly sets per muscle group, personal records, consistency (estimated 1RM is done).
+- [ ] Symptoms vs mileage, gear, terrain and load.
+- [ ] Goal projections from trends, e.g. the date the weight goal will be reached at the current rate.
+- [ ] Martial arts: mat hours and time since the last promotion.
+- [ ] Weekly report page; notifications through ntfy or Apprise.
 
 ## Phase 4: LLM coaching and MCP
 

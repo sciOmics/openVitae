@@ -11,6 +11,7 @@ from openvitae.api import (
     gear,
     goals,
     health,
+    insights,
     measurements,
     planning,
     profile,
@@ -42,6 +43,7 @@ for module in (
     symptoms,
     planning,
     goals,
+    insights,
     connections,
     data,
 ):
