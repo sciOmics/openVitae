@@ -540,6 +540,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activities/{activity_id}/best-efforts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity Best Efforts */
+        get: operations["activity_best_efforts_api_v1_activities__activity_id__best_efforts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Running Records
+         * @description Your fastest runs over each standard distance (only distances you've covered).
+         */
+        get: operations["running_records_api_v1_records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gear": {
         parameters: {
             query?: never;
@@ -1747,6 +1784,28 @@ export interface components {
             supplement: components["schemas"]["SupplementOut"];
             /** Intakes */
             intakes: components["schemas"]["IntakeOut"][];
+        };
+        /** DistanceRecords */
+        DistanceRecords: {
+            /** Distance M */
+            distance_m: number;
+            /** Label */
+            label: string;
+            /** Efforts */
+            efforts: components["schemas"]["RecordEffort"][];
+        };
+        /** EffortOut */
+        EffortOut: {
+            /** Distance M */
+            distance_m: number;
+            /** Label */
+            label: string;
+            /** Seconds */
+            seconds: number;
+            /** Start S */
+            start_s: number;
+            /** Rank */
+            rank: number | null;
         };
         /** ExerciseIn */
         ExerciseIn: {
@@ -3194,6 +3253,25 @@ export interface components {
             activity_id?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** RecordEffort */
+        RecordEffort: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Type */
+            type: string;
+            /** Title */
+            title: string | null;
+            /** Seconds */
+            seconds: number;
         };
         /** RecordingFile */
         RecordingFile: {
@@ -5033,6 +5111,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_best_efforts_api_v1_activities__activity_id__best_efforts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffortOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    running_records_api_v1_records_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistanceRecords"][];
                 };
             };
         };

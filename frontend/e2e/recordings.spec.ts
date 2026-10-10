@@ -68,15 +68,23 @@ test("importing a recording adds a run with the device's measurements", async ({
     await expect(page.getByRole("img", { name: `${chart} along the route` })).toBeVisible();
   }
   // Three whole kilometres and the last 600 m, under a header row.
-  await expect(page.getByRole("table").getByRole("row")).toHaveCount(5);
+  const splits = page.locator(".mantine-Card-root", { hasText: "Splits" });
+  await expect(splits.getByRole("table").getByRole("row")).toHaveCount(5);
   await expect(page.getByText("Zone 3 · Aerobic")).toBeVisible();
   await expect(page.getByRole("link", { name: "harbour-loop.gpx" })).toBeVisible();
+  // Its fastest stretches, each a record so far (it's the only run).
+  const efforts = page.locator(".mantine-Card-root", { hasText: "Best efforts" });
+  await expect(efforts.getByRole("row", { name: /^1 mile/ })).toContainText("8:56");
+  await expect(efforts.getByText("Your best")).toHaveCount(3); // 400 m, 1 km and 1 mile
 
   await page.getByRole("link", { name: "Edit" }).click();
   await expect(page.getByRole("combobox", { name: "Type" })).toHaveValue("Run");
   await expect(page.getByLabel("Title")).toHaveValue("Harbour loop");
   await expect(page.getByLabel("Distance (km)")).toHaveValue("3.6");
   await expect(page.getByLabel("Duration")).toHaveValue("20:00");
+
+  await page.goto("/records");
+  await expect(page.locator(".mantine-Card-root", { hasText: "1 km" })).toContainText("5:33");
 
   // The same file again changes nothing.
   await page.goto("/activities");

@@ -24,6 +24,7 @@ import {
   IconFirstAidKit,
   IconFlag,
   IconHome,
+  IconTrophy,
   IconLogout,
   IconPill,
   IconScale,
@@ -50,6 +51,7 @@ const SECONDARY: NavItem[] = [
   { to: "/insights", label: "Load and recovery", icon: IconChartLine },
   { to: "/goals", label: "Goals", icon: IconTarget },
   { to: "/races", label: "Races", icon: IconFlag },
+  { to: "/records", label: "Running records", icon: IconTrophy },
   { to: "/supplements", label: "Supplements", icon: IconPill },
   { to: "/symptoms", label: "Symptoms", icon: IconFirstAidKit },
   { to: "/gear", label: "Gear", icon: IconShoe },
@@ -60,7 +62,7 @@ const SECONDARY: NavItem[] = [
 const SIDEBAR_ITEMS = [...PRIMARY, ...SECONDARY];
 const TAB_ITEMS: NavItem[] = [
   ...PRIMARY,
-  { to: "/more", label: "More", icon: IconDots, also: ["/insights", "/goals", "/races", "/gear", "/fuel", "/settings", "/supplements", "/symptoms"] },
+  { to: "/more", label: "More", icon: IconDots, also: ["/insights", "/goals", "/races", "/records", "/gear", "/fuel", "/settings", "/supplements", "/symptoms"] },
 ];
 
 function isActive(item: NavItem, pathname: string): boolean {

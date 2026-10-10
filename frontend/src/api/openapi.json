@@ -1434,6 +1434,79 @@
         }
       }
     },
+    "/api/v1/activities/{activity_id}/best-efforts": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Activity Best Efforts",
+        "operationId": "activity_best_efforts_api_v1_activities__activity_id__best_efforts_get",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EffortOut"
+                  },
+                  "title": "Response Activity Best Efforts Api V1 Activities  Activity Id  Best Efforts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records": {
+      "get": {
+        "tags": [
+          "records"
+        ],
+        "summary": "Running Records",
+        "description": "Your fastest runs over each standard distance (only distances you've covered).",
+        "operationId": "running_records_api_v1_records_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DistanceRecords"
+                  },
+                  "type": "array",
+                  "title": "Response Running Records Api V1 Records Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gear": {
       "get": {
         "tags": [
@@ -5957,6 +6030,72 @@
           "intakes"
         ],
         "title": "DayItem"
+      },
+      "DistanceRecords": {
+        "properties": {
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "efforts": {
+            "items": {
+              "$ref": "#/components/schemas/RecordEffort"
+            },
+            "type": "array",
+            "title": "Efforts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "label",
+          "efforts"
+        ],
+        "title": "DistanceRecords"
+      },
+      "EffortOut": {
+        "properties": {
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "start_s": {
+            "type": "number",
+            "title": "Start S"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "label",
+          "seconds",
+          "start_s",
+          "rank"
+        ],
+        "title": "EffortOut"
       },
       "ExerciseIn": {
         "properties": {
@@ -11367,6 +11506,48 @@
         },
         "type": "object",
         "title": "RaceUpdate"
+      },
+      "RecordEffort": {
+        "properties": {
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "date",
+          "type",
+          "title",
+          "seconds"
+        ],
+        "title": "RecordEffort"
       },
       "RecordingFile": {
         "properties": {

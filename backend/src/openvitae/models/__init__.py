@@ -9,7 +9,7 @@ from openvitae.models.goals import Goal, Milestone
 from openvitae.models.measurement import Measurement
 from openvitae.models.planning import PlannedWorkout, Race, ScheduleSlot, TrainingPlan
 from openvitae.models.profile import Profile
-from openvitae.models.recording import ActivityFile, ActivityLap, ActivityStream
+from openvitae.models.recording import ActivityFile, ActivityLap, ActivityStream, BestEffort
 from openvitae.models.strength import Exercise, StrengthSet, TemplateItem, WorkoutTemplate
 from openvitae.models.supplement import Supplement, SupplementIntake
 from openvitae.models.symptom import Symptom
@@ -23,6 +23,7 @@ __all__ = [
     "ActivityStream",
     "AuthSession",
     "Base",
+    "BestEffort",
     "Connection",
     "ConnectorItem",
     "CustomActivityType",

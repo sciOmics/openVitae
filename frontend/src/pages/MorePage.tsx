@@ -10,6 +10,7 @@ import {
   IconSettings,
   IconShoe,
   IconTarget,
+  IconTrophy,
 } from "@tabler/icons-react";
 import { Link } from "react-router";
 
@@ -31,6 +32,12 @@ const LINKS = [
     label: "Races",
     description: "Upcoming races, countdowns and results",
     icon: IconFlag,
+  },
+  {
+    to: "/records",
+    label: "Running records",
+    description: "Your fastest 1 km, 5 km, 10 km and more",
+    icon: IconTrophy,
   },
   {
     to: "/supplements",

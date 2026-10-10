@@ -165,7 +165,7 @@ One table holds every session of every type.
 
 Activity types are data, not code. Seeded types are run, trail run, walk, hike, bike, swim, strength, BJJ, Muay Thai, yoga, mobility, stair climber and other, and users can add their own. Each type declares a category (endurance, strength, martial arts, mobility, other) and whether distance applies.
 
-Laps and second-by-second samples come from recordings (FIT, GPX and TCX files, §8.3). Laps are rows (`activity_laps`). Samples are stored as one compressed record of columns per activity (`activity_streams`), not one row per sample: time from the start, position, altitude, distance, speed, heart rate, cadence (steps per minute), power and the device's temperature, rounded to what the sensors can resolve and zlib-compressed JSON. An hour at one sample per second is about 50 KB.
+Laps and second-by-second samples come from recordings (FIT, GPX and TCX files, §8.3). When samples are stored, the fastest time over each standard distance (400 m to the marathon) within the activity is worked out (`best_efforts`), so records and rankings never need every stream decoded again; separating a recording works them out again for both activities. Laps are rows (`activity_laps`). Samples are stored as one compressed record of columns per activity (`activity_streams`), not one row per sample: time from the start, position, altitude, distance, speed, heart rate, cadence (steps per minute), power and the device's temperature, rounded to what the sensors can resolve and zlib-compressed JSON. An hour at one sample per second is about 50 KB.
 
 ### 6.2 Strength training and routines
 

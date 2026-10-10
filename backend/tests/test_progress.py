@@ -3,7 +3,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from openvitae.analysis import estimated_1rm, ewma, normal_range
+from openvitae.analysis import best_efforts, estimated_1rm, ewma, normal_range
 
 from .test_strength import UPPER_A, exercises, log_workout, make_template, sets_from
 
@@ -69,3 +69,20 @@ def test_normal_range_needs_enough_readings():
     assert low == pytest.approx(50 - 2.0520, abs=1e-3) and high == pytest.approx(
         50 + 2.0520, abs=1e-3
     )
+
+
+def test_best_efforts_find_the_fastest_stretch():
+    # 3 m/s, except 4 m/s from minute 10 to minute 15.
+    times, distances, covered = [], [], 0
+    for second in range(1201):
+        times.append(second)
+        distances.append(covered)
+        covered += 4 if 600 <= second < 900 else 3
+    found = best_efforts(times, distances, [400, 1000, 5000])
+    assert found[400] == (100, 600)  # inside the fast stretch
+    assert found[1000][0] == 250  # all of it at 4 m/s
+    assert 5000 not in found  # the run is shorter than that
+    # Time stopped counts, so a minute's pause in the fast part pushes the best kilometre
+    # after it: 800 m at 4 m/s, then 200 m at 3 m/s.
+    paused_times = [t if t < 700 else t + 60 for t in times]
+    assert best_efforts(paused_times, distances, [1000])[1000] == (266.8, 760.2)
