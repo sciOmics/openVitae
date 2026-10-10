@@ -21,7 +21,7 @@ const CSRF_HEADER = { "X-Requested-With": "openvitae-e2e" };
 
 async function call<T>(
   request: APIRequestContext,
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "PUT",
   url: string,
   data?: unknown,
 ): Promise<T> {
@@ -100,6 +100,10 @@ export function createActivity(request: APIRequestContext, activity: Schemas["Ac
 
 export function createMilestone(request: APIRequestContext, milestone: Schemas["MilestoneIn"]) {
   return call<Schemas["MilestoneOut"]>(request, "POST", "/api/v1/milestones", milestone);
+}
+
+export function setUpCoach(request: APIRequestContext, settings: Schemas["CoachSettingsIn"]) {
+  return call<Schemas["CoachSettingsOut"]>(request, "PUT", "/api/v1/coach/settings", settings);
 }
 
 export function createSlot(request: APIRequestContext, slot: Schemas["SlotIn"]) {

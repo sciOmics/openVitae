@@ -1619,6 +1619,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coach/read-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Note
+         * @description Read a note ("bench 3x8 @ 135 lb, 20 min easy bike, weighed 162.4") into a workout,
+         *     activities and measurements to log, for the person to confirm: nothing is saved. The note
+         *     goes to the coach's model, with the exercise names when training or the profile is shared.
+         */
+        post: operations["read_note_api_v1_coach_read_note_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -3112,6 +3134,21 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** LogProposal */
+        LogProposal: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            workout: components["schemas"]["ProposedWorkout"] | null;
+            /** Activities */
+            activities: components["schemas"]["ProposedActivity"][];
+            /** Measurements */
+            measurements: components["schemas"]["ProposedMeasurement"][];
+            /** Notes */
+            notes: string[];
+        };
         /** LoginIn */
         LoginIn: {
             /** Username */
@@ -3448,6 +3485,13 @@ export interface components {
             last_used_at: string | null;
             /** Token */
             token: string;
+        };
+        /** NoteIn */
+        NoteIn: {
+            /** Text */
+            text: string;
+            /** Date */
+            date?: string | null;
         };
         /** NotificationsIn */
         NotificationsIn: {
@@ -3833,6 +3877,62 @@ export interface components {
             week_start?: ("monday" | "sunday") | null;
             /** Weather Lookup */
             weather_lookup?: boolean | null;
+        };
+        /** ProposedActivity */
+        ProposedActivity: {
+            /** Type */
+            type: string;
+            /** Title */
+            title: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Distance M */
+            distance_m: number | null;
+            /** Rpe */
+            rpe: number | null;
+            /** Notes */
+            notes: string | null;
+        };
+        /** ProposedMeasurement */
+        ProposedMeasurement: {
+            /** Metric */
+            metric: string;
+            /** Name */
+            name: string;
+            /** Value */
+            value: number;
+        };
+        /** ProposedSet */
+        ProposedSet: {
+            /** Exercise Id */
+            exercise_id: string | null;
+            /** Exercise */
+            exercise: string;
+            /** Reps */
+            reps: number | null;
+            /** Load Kg */
+            load_kg: number | null;
+            /** Load Unit */
+            load_unit: ("kg" | "lb") | null;
+            /** Implements */
+            implements: number | null;
+            /** Level */
+            level: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Distance M */
+            distance_m: number | null;
+            /** Per Side */
+            per_side: boolean;
+        };
+        /** ProposedWorkout */
+        ProposedWorkout: {
+            /** Title */
+            title: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Sets */
+            sets: components["schemas"]["ProposedSet"][];
         };
         /** RaceIn */
         RaceIn: {
@@ -8704,6 +8804,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    read_note_api_v1_coach_read_note_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

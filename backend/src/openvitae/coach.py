@@ -320,3 +320,77 @@ async def ask(
         return await talk(model, post, system, history, tools, _tool_runner(server, allowed))
     finally:
         ACTING_USER.reset(token)
+
+
+def _arguments(raw: Any) -> dict[str, Any] | None:
+    """A tool call's arguments, given as JSON text (OpenAI) or an object (Anthropic)."""
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+async def fill_in(
+    model: Model,
+    post: Post,
+    system: str,
+    text: str,
+    tool: str,
+    description: str,
+    schema: dict[str, Any],
+) -> dict[str, Any]:
+    """Have the model read ``text`` into the arguments of one tool, which isn't run: its
+    arguments are the answer (a form filled in from a note, say)."""
+    if model.provider == "anthropic":
+        url = f"{(model.base_url or ANTHROPIC_URL).rstrip('/')}/messages"
+        headers = {"x-api-key": model.api_key or "", "anthropic-version": ANTHROPIC_VERSION}
+        body: dict[str, Any] = {
+            "model": model.model,
+            "max_tokens": 2048,
+            "system": system,
+            "messages": [{"role": "user", "content": text}],
+            "tools": [{"name": tool, "description": description, "input_schema": schema}],
+            "tool_choice": {"type": "tool", "name": tool},
+        }
+        data = await _post(post, url, headers, body)
+        content = data.get("content") if isinstance(data, dict) else None
+        for block in content if isinstance(content, list) else []:
+            if block.get("type") == "tool_use" and block.get("name") == tool:
+                found = _arguments(block.get("input"))
+                if found is not None:
+                    return found
+    else:
+        url = f"{(model.base_url or '').rstrip('/')}/chat/completions"
+        headers = {"Authorization": f"Bearer {model.api_key}"} if model.api_key else {}
+        body = {
+            "model": model.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {"name": tool, "description": description, "parameters": schema},
+                }
+            ],
+            "tool_choice": {"type": "function", "function": {"name": tool}},
+        }
+        data = await _post(post, url, headers, body)
+        try:
+            message = data["choices"][0]["message"]
+        except (KeyError, IndexError, TypeError) as error:
+            raise CoachFailed("the model's answer wasn't understood") from error
+        for call in message.get("tool_calls") or []:
+            function = call.get("function") or {}
+            if function.get("name") == tool:
+                found = _arguments(function.get("arguments"))
+                if found is not None:
+                    return found
+        # Some local models answer with the JSON as text instead of a tool call.
+        found = _arguments((message.get("content") or "").strip().strip("`").removeprefix("json"))
+        if found is not None:
+            return found
+    raise CoachFailed("the model didn't fill it in")

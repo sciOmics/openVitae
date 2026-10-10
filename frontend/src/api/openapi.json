@@ -5293,6 +5293,48 @@
         }
       }
     },
+    "/api/v1/coach/read-note": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Read Note",
+        "description": "Read a note (\"bench 3x8 @ 135 lb, 20 min easy bike, weighed 162.4\") into a workout,\nactivities and measurements to log, for the person to confirm: nothing is saved. The note\ngoes to the coach's model, with the exercise names when training or the profile is shared.",
+        "operationId": "read_note_api_v1_coach_read_note_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogProposal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -10748,6 +10790,55 @@
         ],
         "title": "LoadWeek"
       },
+      "LogProposal": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "workout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposedWorkout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedActivity"
+            },
+            "type": "array",
+            "title": "Activities"
+          },
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedMeasurement"
+            },
+            "type": "array",
+            "title": "Measurements"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "workout",
+          "activities",
+          "measurements",
+          "notes"
+        ],
+        "title": "LogProposal"
+      },
       "LoginIn": {
         "properties": {
           "username": {
@@ -11759,6 +11850,33 @@
           "token"
         ],
         "title": "NewToken"
+      },
+      "NoteIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "NoteIn"
       },
       "NotificationsIn": {
         "properties": {
@@ -13144,6 +13262,261 @@
         },
         "type": "object",
         "title": "ProfileUpdate"
+      },
+      "ProposedActivity": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "duration_s",
+          "distance_m",
+          "rpe",
+          "notes"
+        ],
+        "title": "ProposedActivity"
+      },
+      "ProposedMeasurement": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "title": "Metric"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "name",
+          "value"
+        ],
+        "title": "ProposedMeasurement"
+      },
+      "ProposedSet": {
+        "properties": {
+          "exercise_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
+          },
+          "exercise": {
+            "type": "string",
+            "title": "Exercise"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps"
+          },
+          "load_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Kg"
+          },
+          "load_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "kg",
+                  "lb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Unit"
+          },
+          "implements": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implements"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "per_side": {
+            "type": "boolean",
+            "title": "Per Side"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_id",
+          "exercise",
+          "reps",
+          "load_kg",
+          "load_unit",
+          "implements",
+          "level",
+          "duration_s",
+          "distance_m",
+          "per_side"
+        ],
+        "title": "ProposedSet"
+      },
+      "ProposedWorkout": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedSet"
+            },
+            "type": "array",
+            "title": "Sets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "duration_s",
+          "sets"
+        ],
+        "title": "ProposedWorkout"
       },
       "RaceIn": {
         "properties": {
