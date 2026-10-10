@@ -329,3 +329,15 @@ def test_an_import_cannot_touch_another_accounts_records(owner_client: TestClien
     result = upload(owner_client, "strength_sets.csv", write_csv(rows)).json()
     assert result["applied"] is False
     assert "another account" in result["errors"][0]["message"]
+
+
+def test_a_zip_that_unpacks_too_far_is_refused(owner_client: TestClient, monkeypatch):
+    from openvitae.services import portability
+
+    seed_everything(owner_client)
+    archive = export(owner_client)
+    monkeypatch.setattr(portability, "MAX_UNPACKED_BYTES", 1000)
+    for name in ("export.zip", "training.xlsx"):
+        refused = upload(owner_client, name, archive)
+        assert refused.status_code == 422
+        assert refused.json()["detail"].startswith("That file unpacks to more than")
