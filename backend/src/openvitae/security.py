@@ -1,0 +1,137 @@
+"""Password hashing, session tokens, sign-in throttling and pending two-factor sign-ins."""
+
+import hashlib
+import secrets
+import threading
+import time
+import uuid
+from collections import defaultdict, deque
+from dataclasses import dataclass
+from functools import cache
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+
+_hasher = PasswordHasher()  # argon2id with the library's recommended parameters
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
+def verify_password(password_hash: str, password: str) -> bool:
+    try:
+        return _hasher.verify(password_hash, password)
+    except (VerificationError, InvalidHashError):
+        return False
+
+
+def password_needs_rehash(password_hash: str) -> bool:
+    return _hasher.check_needs_rehash(password_hash)
+
+
+@cache
+def _dummy_hash() -> str:
+    return _hasher.hash(secrets.token_urlsafe(16))
+
+
+def burn_password_check(password: str) -> None:
+    """Spend the same time as a real check, so response times don't reveal unknown usernames."""
+    verify_password(_dummy_hash(), password)
+
+
+def new_session_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class LoginThrottle:
+    """Counts failed sign-ins per key in a sliding window.
+
+    Kept in memory: the app runs as a single process, and a restart clearing the counters is fine.
+    """
+
+    def __init__(self, max_failures: int, window_seconds: float) -> None:
+        self.max_failures = max_failures
+        self.window_seconds = window_seconds
+        self._failures: defaultdict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def _prune(self, key: str, now: float) -> deque[float]:
+        failures = self._failures[key]
+        while failures and failures[0] <= now - self.window_seconds:
+            failures.popleft()
+        return failures
+
+    def retry_after(self, key: str) -> int | None:
+        """Seconds until ``key`` may try again, or None if it isn't blocked."""
+        with self._lock:
+            now = time.monotonic()
+            failures = self._prune(key, now)
+            if len(failures) < self.max_failures:
+                return None
+            return max(1, int(failures[0] + self.window_seconds - now))
+
+    def record_failure(self, key: str) -> None:
+        with self._lock:
+            now = time.monotonic()
+            self._prune(key, now).append(now)
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._failures.pop(key, None)
+
+
+@dataclass
+class PendingSignIn:
+    user_id: uuid.UUID
+    username: str
+    expires_at: float
+    failures: int = 0
+
+
+class TwoFactorChallenges:
+    """Sign-ins that passed the password check and are waiting for the second-factor code.
+
+    Kept in memory for a few minutes; the browser holds the matching token in a cookie.
+    """
+
+    def __init__(self, ttl_seconds: float = 300, max_failures: int = 5) -> None:
+        self.ttl_seconds = ttl_seconds
+        self.max_failures = max_failures
+        self._pending: dict[str, PendingSignIn] = {}
+        self._lock = threading.Lock()
+
+    def create(self, user_id: uuid.UUID, username: str) -> str:
+        token = new_session_token()
+        with self._lock:
+            now = time.monotonic()
+            self._pending = {k: v for k, v in self._pending.items() if v.expires_at > now}
+            self._pending[hash_token(token)] = PendingSignIn(
+                user_id, username, now + self.ttl_seconds
+            )
+        return token
+
+    def get(self, token: str) -> PendingSignIn | None:
+        with self._lock:
+            pending = self._pending.get(hash_token(token))
+            if pending is None or pending.expires_at <= time.monotonic():
+                return None
+            return pending
+
+    def record_failure(self, token: str) -> None:
+        """Count a wrong code; too many and the sign-in has to start again from the password."""
+        with self._lock:
+            key = hash_token(token)
+            pending = self._pending.get(key)
+            if pending is not None:
+                pending.failures += 1
+                if pending.failures >= self.max_failures:
+                    del self._pending[key]
+
+    def discard(self, token: str) -> None:
+        with self._lock:
+            self._pending.pop(hash_token(token), None)

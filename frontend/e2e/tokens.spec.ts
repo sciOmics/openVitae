@@ -1,0 +1,42 @@
+import { expect, test } from "./support/fixtures";
+import { expectNoModal, openMore } from "./support/ui";
+import { OWNER } from "./support/api";
+
+test("making a read-only access token, using it from a script, and revoking it", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await openMore(page, "Settings");
+  const card = page.locator(".mantine-Card-root", { hasText: "Access tokens" });
+  await card.getByRole("button", { name: "New token" }).click();
+  const form = page.getByRole("dialog", { name: "New access token" });
+  await form.getByLabel("What it's for").fill("Weigh-in shortcut");
+  await form.getByLabel("Your password").fill(OWNER.password);
+  await form.getByRole("button", { name: "Make token" }).click();
+
+  const shown = page.getByRole("dialog", { name: "Your new token" });
+  await expect(shown.getByText("Copy it now")).toBeVisible();
+  const token = (await shown.locator("pre").first().textContent())!.trim();
+  expect(token).toMatch(/^ovt_/);
+  await shown.getByRole("button", { name: "Done" }).click();
+  await expectNoModal(page);
+  await expect(card.getByText("Weigh-in shortcut")).toBeVisible();
+  await expect(card.getByText("Read only", { exact: true })).toBeVisible();
+
+  // A script: no cookie, just the token.
+  const auth = { Authorization: `Bearer ${token}` };
+  expect((await request.get("/api/v1/activities", { headers: auth })).status()).toBe(200);
+  const write = await request.post("/api/v1/activities", {
+    headers: auth,
+    data: { type: "run", date: "2026-10-01", extra: {} },
+  });
+  expect(write.status()).toBe(403);
+  await page.reload();
+  await expect(card.getByText(/^Last used /)).toBeVisible();
+
+  await card.getByRole("button", { name: "Revoke" }).click();
+  await card.getByRole("button", { name: "Revoke" }).click(); // confirm
+  await expect(card.getByText("No tokens.")).toBeVisible();
+  expect((await request.get("/api/v1/activities", { headers: auth })).status()).toBe(401);
+});

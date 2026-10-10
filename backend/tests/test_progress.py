@@ -1,0 +1,55 @@
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+from openvitae.analysis import estimated_1rm
+
+from .test_strength import UPPER_A, exercises, log_workout, make_template, sets_from
+
+
+def test_epley_estimate():
+    assert estimated_1rm(100, 1) == 100  # a single is its own max
+    assert estimated_1rm(100, 10) == pytest.approx(133.33, abs=0.01)
+    assert estimated_1rm(100, 13) is None  # too many reps for a fair guess
+    assert estimated_1rm(0, 5) is None
+
+
+def test_progress_summarises_each_workout_and_finds_records(owner_client: TestClient):
+    c = owner_client
+    template = make_template(c, "Upper A", UPPER_A)
+    bench, _, hang = (item["exercise"]["id"] for item in template["items"])
+    log_workout(c, template, sets_from(template), date="2026-09-28")
+    heavier = {"0": {"reps": 8, "load_kg": 22.68}, "2": {"duration_s": 42}}
+    log_workout(c, template, sets_from(template, **heavier), date="2026-10-05")
+
+    progress = c.get(f"/api/v1/exercises/{bench}/progress").json()
+    first, second = progress["sessions"]
+    assert (first["date"], first["top_load_kg"], first["top_reps"], first["top_unit"]) == (
+        "2026-09-28",
+        20.41,
+        10,
+        "lb",
+    )
+    assert first["e1rm_kg"] == pytest.approx(20.41 * (1 + 10 / 30))
+    # A pair of dumbbells: both count toward the volume.
+    assert first["volume_kg"] == pytest.approx(10 * 20.41 * 2)
+    assert second["e1rm_kg"] == pytest.approx(22.68 * (1 + 8 / 30))
+    heaviest = progress["heaviest"]
+    assert (heaviest["value"], heaviest["reps"], heaviest["date"]) == (22.68, 8, "2026-10-05")
+    assert progress["best_e1rm"]["date"] == "2026-10-05"
+    assert progress["longest_hold"] is None
+
+    held = c.get(f"/api/v1/exercises/{hang}/progress").json()
+    assert [s["max_duration_s"] for s in held["sessions"]] == [30, 42]
+    assert held["longest_hold"]["value"] == 42
+    assert held["best_e1rm"] is None and held["heaviest"] is None
+
+
+def test_progress_needs_an_exercise_of_your_own(owner_client: TestClient):
+    plank = exercises(owner_client)["Plank"]["id"]
+    empty = owner_client.get(f"/api/v1/exercises/{plank}/progress").json()
+    assert empty["sessions"] == [] and empty["most_reps"] is None
+    assert empty["exercise"]["name"] == "Plank"
+    unknown = owner_client.get(f"/api/v1/exercises/{uuid.uuid4()}/progress")
+    assert unknown.status_code == 404

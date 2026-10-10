@@ -1,0 +1,253 @@
+/**
+ * A workout in progress. It lives on the device (localStorage) until it is finished, so a closed
+ * app or a dead zone at the gym can't lose it, and it is saved to the server in one request
+ * with an id generated here, so retrying that request can't create a duplicate.
+ */
+import type { Exercise, LoggedSet, PrefillSet, SetInput, Workout, WorkoutTemplate } from "../api/client";
+import { formatDayLabel } from "./dates";
+import { describeSet, setUnit, valuesFromApi, valuesToApi, type SetValues } from "./sets";
+import type { MassUnit } from "./units";
+
+export type DraftExercise = Pick<
+  Exercise,
+  "id" | "name" | "load" | "counts" | "per_side" | "implements" | "default_unit"
+>;
+
+export type DraftSet = {
+  key: string;
+  exercise: DraftExercise;
+  templateItemId: string | null;
+  implements: number;
+  values: SetValues;
+  done: boolean;
+  // What was done last time, shown as a reminder.
+  hint: string | null;
+};
+
+export type WorkoutDraft = {
+  version: 1;
+  // "new": a workout being done now. "edit": correcting the sets of a saved one.
+  mode: "new" | "edit";
+  id: string;
+  templateId: string | null;
+  title: string;
+  type: string;
+  startedAt: string;
+  rpe: number | null;
+  notes: string;
+  sets: DraftSet[];
+  /** How the sets are shown: all at once, or one at a time with a timer. */
+  view?: "list" | "follow";
+};
+
+// Routines (stretching, yoga, rehab) are followed one step at a time by default.
+const FOLLOW_ALONG_TYPES = new Set(["mobility", "yoga", "rehab"]);
+
+export function draftView(draft: WorkoutDraft): "list" | "follow" {
+  return draft.view ?? (FOLLOW_ALONG_TYPES.has(draft.type) ? "follow" : "list");
+}
+
+const STORAGE_KEYS = { new: "openvitae.workout", edit: "openvitae.workout-edit" } as const;
+
+export function loadDraft(mode: WorkoutDraft["mode"]): WorkoutDraft | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS[mode]);
+    const draft = raw ? (JSON.parse(raw) as WorkoutDraft) : null;
+    return draft?.version === 1 ? draft : null;
+  } catch {
+    return null; // storage unavailable or corrupt: start fresh
+  }
+}
+
+export function saveDraft(draft: WorkoutDraft): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS[draft.mode], JSON.stringify(draft));
+  } catch {
+    // Private browsing or full storage: the workout still works for this session.
+  }
+}
+
+export function clearDraft(mode: WorkoutDraft["mode"]): void {
+  try {
+    localStorage.removeItem(STORAGE_KEYS[mode]);
+  } catch {
+    // nothing to clear
+  }
+}
+
+const exerciseOf = (e: Exercise): DraftExercise => ({
+  id: e.id,
+  name: e.name,
+  load: e.load,
+  counts: e.counts,
+  per_side: e.per_side,
+  implements: e.implements,
+  default_unit: e.default_unit,
+});
+
+/** A new set row for an exercise, empty apart from its unit. */
+export function blankSet(exercise: Exercise, profileUnit: MassUnit): DraftSet {
+  return {
+    key: crypto.randomUUID(),
+    exercise: exerciseOf(exercise),
+    templateItemId: null,
+    implements: exercise.implements,
+    values: valuesFromApi({}, setUnit(null, exercise, profileUnit)),
+    done: false,
+    hint: null,
+  };
+}
+
+function hintFor(prefill: PrefillSet): string | null {
+  if (prefill.source === "empty") return null;
+  const what = describeSet(prefill, prefill.exercise);
+  if (prefill.source === "template") return `Target: ${what}`;
+  const when = prefill.last_done_on ? ` (${formatDayLabel(prefill.last_done_on)})` : "";
+  return `Last time${when}: ${what}`;
+}
+
+/** Start a workout from a template, pre-filled with what was done last time. */
+export function draftFromPrefill(
+  template: WorkoutTemplate,
+  prefill: PrefillSet[],
+  profileUnit: MassUnit,
+  now: Date = new Date(),
+): WorkoutDraft {
+  return {
+    version: 1,
+    mode: "new",
+    id: crypto.randomUUID(),
+    templateId: template.id,
+    title: template.name,
+    type: template.activity_type,
+    startedAt: now.toISOString(),
+    rpe: null,
+    notes: "",
+    sets: prefill.map((p) => ({
+      key: crypto.randomUUID(),
+      exercise: exerciseOf(p.exercise),
+      templateItemId: p.template_item_id,
+      implements: p.implements ?? p.exercise.implements,
+      values: valuesFromApi(p, setUnit(p.load_unit, p.exercise, profileUnit)),
+      done: false,
+      hint: hintFor(p),
+    })),
+  };
+}
+
+/**
+ * Pre-fill values from the template alone (its targets), for starting a workout when the server
+ * can't be reached. The template list is kept on the device, so this works offline.
+ */
+export function prefillFromTemplate(template: WorkoutTemplate): PrefillSet[] {
+  return template.items.map((item) => {
+    const hasTargets = [item.reps, item.duration_s, item.distance_m, item.load_kg, item.level].some(
+      (value) => value !== null,
+    );
+    return {
+      template_item_id: item.id,
+      exercise: item.exercise,
+      reps: item.reps,
+      duration_s: item.duration_s,
+      distance_m: item.distance_m,
+      load_kg: item.load_kg,
+      load_unit: item.load_unit,
+      implements: item.implements ?? item.exercise.implements,
+      level: item.level,
+      per_side: item.exercise.per_side,
+      notes: item.notes,
+      source: hasTargets ? "template" : "empty",
+      last_done_on: null,
+    };
+  });
+}
+
+/** A workout without a template; sets are added as you go. */
+export function emptyDraft(now: Date = new Date()): WorkoutDraft {
+  return {
+    version: 1,
+    mode: "new",
+    id: crypto.randomUUID(),
+    templateId: null,
+    title: "Strength training",
+    type: "strength",
+    startedAt: now.toISOString(),
+    rpe: null,
+    notes: "",
+    sets: [],
+  };
+}
+
+/** Correct the sets of a saved workout. */
+export function draftFromWorkout(
+  workout: Workout,
+  exercises: Exercise[],
+  profileUnit: MassUnit,
+): WorkoutDraft {
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  return {
+    version: 1,
+    mode: "edit",
+    id: workout.activity.id,
+    templateId: workout.activity.template_id,
+    title: workout.activity.title ?? "Workout",
+    type: workout.activity.type,
+    startedAt: workout.activity.start_at ?? new Date().toISOString(),
+    rpe: workout.activity.rpe,
+    notes: workout.activity.notes ?? "",
+    sets: workout.sets.flatMap((s: LoggedSet) => {
+      const exercise = byId.get(s.exercise_id);
+      if (!exercise) return [];
+      return [
+        {
+          key: s.id,
+          exercise: exerciseOf(exercise),
+          templateItemId: s.template_item_id ?? null,
+          implements: s.implements ?? exercise.implements,
+          values: valuesFromApi(s, setUnit(s.load_unit, exercise, profileUnit)),
+          done: true,
+          hint: null,
+        },
+      ];
+    }),
+  };
+}
+
+/** The sets marked done, as the API expects them. */
+export function setsPayload(draft: WorkoutDraft): SetInput[] {
+  return draft.sets
+    .filter((s) => s.done)
+    .map((s) => ({
+      exercise_id: s.exercise.id,
+      template_item_id: s.templateItemId,
+      implements: s.exercise.load === "weight" ? s.implements : null,
+      per_side: s.exercise.per_side,
+      ...valuesToApi(s.values, s.exercise),
+    }));
+}
+
+function localDateAndTime(iso: string): { date: string; time: string } {
+  const d = new Date(iso);
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString();
+  return { date: local.slice(0, 10), time: local.slice(11, 19) };
+}
+
+/** The finished workout as one request: the activity and its done sets. */
+export function workoutPayload(draft: WorkoutDraft, now: Date = new Date()) {
+  const { date, time } = localDateAndTime(draft.startedAt);
+  const elapsed = Math.round((now.getTime() - new Date(draft.startedAt).getTime()) / 1000);
+  return {
+    id: draft.id,
+    type: draft.type,
+    title: draft.title,
+    template_id: draft.templateId,
+    date,
+    start_time: time,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    // Cap at 12 hours, in case a forgotten workout is finished the next day.
+    duration_s: Math.min(Math.max(elapsed, 0), 12 * 3600),
+    rpe: draft.rpe,
+    notes: draft.notes.trim() || null,
+    sets: setsPayload(draft),
+  };
+}

@@ -1,0 +1,170 @@
+# Roadmap
+
+> openVitae is in early development. Phases are ordered by dependency and value, not by date. Each phase ends with a concrete "done when" test. Design details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Vision
+
+A private, self-hosted training log for hybrid athletes. Running, strength, martial arts and mobility live in one place alongside body composition and recovery data. Activities import automatically from Garmin watches, charts answer real questions, and optional LLM coaching works with local or cloud models.
+
+## MVP definition
+
+The MVP replaces a spreadsheet-plus-notes workflow:
+
+- **From the spreadsheet:** runs, other workouts, body measurements, resting heart rate and HRV, a training plan, shoe mileage and a fuel list.
+- **From notes:** strength templates, a weekly schedule, races, goals and milestones.
+- **New:** set-by-set strength logging, which neither tool did well.
+
+## Phase overview
+
+| Phase | Theme | Done when |
+|---|---|---|
+| 0 | Foundations | The app runs on the NAS behind HTTPS, installs on iOS and Android, and backs itself up nightly |
+| 1 | MVP: logging, history import, plans | Two weeks of training logged without opening the spreadsheet or notes |
+| 2 | Automatic data: Garmin and FIT | Watch activities and daily recovery data appear without typing |
+| 3 | Analytics and insights | Questions like "is this pain related to mileage or shoes?" are answerable from charts |
+| 4 | LLM coaching and MCP | A useful weekly review arrives without opening a chart |
+| 5 | Food and calorie tracking | A meal can be logged in under a minute, and energy balance can be compared with the weight trend |
+| 6 | Public release | Someone else can install it from the docs alone |
+
+Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is small and can be pulled forward as soon as Phase 1 data exists. The public release can happen any time after Phase 2 is stable.
+
+## Phase 0: Foundations
+
+- [x] Repository layout and tooling (uv, Ruff, pytest; pnpm, ESLint, TypeScript)
+- [x] FastAPI app: configuration, SQLite (WAL), Alembic migrations applied at startup, health endpoint
+- [x] Owner account setup, login and logout, server-side sessions, login rate limiting, CSRF header check, security headers
+- [x] Nightly database backups with rotation, plus a backup before migrations
+- [x] Web app shell: React + Mantine, routing, setup and login screens, generated API client, dark mode
+- [x] PWA: manifest, icons, service worker
+- [x] Docker image (multi-stage, PUID/PGID, health check) and example Compose file
+- [x] CI workflow: lint, type check, tests, API-type freshness, Docker build; multi-arch publish to GHCR
+- [x] Deployment guide for Synology (Container Manager, reverse proxy, permissions)
+- [ ] First green CI run on GitHub, with the image published to GHCR
+- [x] TOTP two-factor authentication, with recovery codes and a password change screen
+- [ ] Deployed to the NAS behind HTTPS and installed on iOS and GrapheneOS
+
+## Phase 1: MVP
+
+### 1a. Logging
+
+- [x] Profile and display units: distance, body weight, lifting weights, temperature, week start, time zone and height.
+- [x] Activities of any type, from a seeded list. Manual entry parses durations (`52:17`) and units, shows pace live, and takes effort (RPE), heart rate, conditions, terrain, location and notes.
+- [x] User-defined activity types (Settings): a name, a kind and whether it has a distance; usable everywhere a type is, renamed without losing what was logged, archived when no longer used.
+- [x] Gear: shoes with a retirement threshold, a default per activity type, aliases and merging; mileage is derived.
+- [x] Measurements: quick entry for weight (lb or kg) and body fat together; resting HR, HRV and waist; smoothed trends, 30-day change and BMI; chart with a readings table.
+- [x] Custom metrics (Settings), e.g. blood pressure or lab values: a name, unit, precision, which way is better, and the range of sensible readings; charted, summarised and usable in goals like the built-in ones.
+- [x] Exercise library (seeded with common exercises, editable, create from the picker) and templates. Templates cover:
+  - ordered lines done top to bottom, one set each; repeated exercises are extra lines, and supersets or circuits are expressed by order;
+  - per-side sets;
+  - load kinds: weight with unit and one or two implements, levels (bands, stack positions), bodyweight, timed holds and carries;
+  - rotation groups with an "up next" suggestion.
+- [x] Workout logging: start from a template or blank, with sets pre-filled from last time (else the template's targets, else the exercise's history). Tap to complete a set, edit the actual numbers, rest timer. The workout lives on the device until it's finished, can start offline from the cached templates, and saves in one retry-safe request. Sets can be corrected afterwards.
+- [x] Routines (stretching, yoga, rehab): templates of timed holds and reps, followed one step at a time. Holds count down each side in turn, with a short pause to switch sides and a get-ready countdown before the next hold; reps are tapped off; a hold with no target runs as a stopwatch. Pause, skip, back, sound cues and vibration, and the screen stays on. The time actually held is what's saved. Mobility, yoga and rehab templates open this way; any workout can switch between it and the list of sets.
+- [x] Supplements: a list with dose, unit and schedule (daily, training days, as needed), a one-tap "taken today" checklist on the home screen (tap again to undo), streaks for daily ones and a four-week history strip. Optional protein and calories per dose, so shakes count toward food totals later.
+- [x] Symptoms log: pain, injuries, illness and fatigue, with where, how bad (1 to 10), when it started and ended (ongoing until then), notes, and the activity it came from; logged from the Symptoms page or from the activity itself.
+- [x] Export everything as CSV, one file per kind of record (profile, activities, sets, exercises, templates, gear, measurements, supplements, races, training plans, planned workouts, the weekly schedule, goals, milestones, the fuel library, symptoms, and your own activity types and metrics), bundled in a .zip; and import the same files back. Import accepts the whole .zip or a single CSV from it, previews what will be added or updated before saving, and is idempotent: records keep their ids, so re-importing an export changes nothing. Used for backups, moving servers and bulk edits in a spreadsheet.
+
+### 1b. History import
+
+- [x] A spreadsheet importer with a preset for the original workbook layout (sheets found by name, columns by header). It covers runs and their shoes, other activities, body, heart, the plan (done runs linked to the run logged that day), the fuel list, and height and goals from the notes. Upload the .xlsx in Settings → Your data for the usual preview, or convert it on the command line (`openvitae convert-workbook`). Ids are derived from the rows, so importing the same workbook again changes nothing.
+- [x] Data clean-up during import:
+  - original units are recovered exactly (weights typed as `=lb/2.2`, times as `=min+sec/60`);
+  - dates win over weekday labels;
+  - "NA" and "Not measured" become empty values.
+- [x] Name reconciliation: the preview lists how activity names were mapped to types; duplicate shoe names can be merged under Gear.
+- [x] Tests run against a synthetic workbook generated in the test suite.
+
+### 1c. Planning and views
+
+- [x] Training plans: planned workouts (one-off or repeated weekly) with a time of day, targets, tags and notes, optionally grouped into a plan with a goal race. Logged activities fulfil them automatically (same day and kind; any run fulfils a planned run; a template workout prefers the plan for that template; the time of day breaks ties), and they can be marked done or skipped, or unlinked, by hand. A week-by-week calendar under Activities → Plan shows each day's plan, what was done and anything unplanned, with "x of y done" and planned distance per week, and Start (template workouts) or Log on what's due.
+- [x] Weekly schedule with rotation suggestions ("next: Upper A"): the usual week (e.g. Tuesday morning: the Upper rotation; Thursday evening: yoga) shows up in the plan and on Home on days the plan leaves open, with today's next template ready to start. A scheduled workout can be skipped just once, turned into a planned one, or fulfilled by whatever matching activity gets logged.
+- [x] Races: upcoming and past, with distance presets, kind, status, a countdown, goal and finish times, and the race-day activity.
+- [x] Goals and milestones. Goals: a measurement at most or at least a value (judged on its smoothed trend), a run distance under a time (from any run at least that long, at its pace, and race results), a lift's estimated one-rep max, or anything else (done with a race, or by hand); each with progress since its start date, how far is left, the date it was reached, and an optional deadline. Body charts draw the open goal as a line. Milestones: dated ranks, memberships and achievements, with the sessions and hours of their discipline since (or during) each.
+- [x] Fuel library: gels, chews, bars, drink mixes and real food, with carbs, sodium, caffeine and calories per serving, a rating and a buy-again verdict.
+- [x] Today view (Home): today's planned and scheduled workouts with Start or Log, the next template in the rotation, the countdown to the next race, shoes near the end of their planned life, supplements to take, and the latest body and recovery numbers with their 30-day trend.
+- [x] Charts: weekly running distance (planned vs done), weight and body fat with trend and goal lines, and lift progression per exercise (estimated 1RM and top set per workout, records and history, from the exercise library or any logged set). Every chart has a table view.
+- [x] Personal access tokens for scripts and phone shortcuts (Settings → Security): read-only or read-and-write, with an optional expiry; made with the password, shown once, stored only as a hash, revocable, and never usable for sign-in, two-factor or token settings.
+
+## Phase 2: Automatic data
+
+- Connector framework: configuration, status page, sync cursors, error reporting.
+- Garmin Connect: login with MFA in the web UI, token storage, scheduled and on-demand sync, throttled history backfill.
+- Activities: summary and original FIT file; laps, streams and strength sets; gear mapping.
+- Daily wellness: resting HR, HRV, sleep, Body Battery, stress, steps, VO2 max, training readiness, training status and load, race predictions.
+- FIT, GPX and TCX upload, plus a watched import folder.
+- Matching and merging of manual, imported and synced records, including imported spreadsheet history vs the Garmin backfill.
+- Weather (Open-Meteo) and offline place names.
+- Activity detail page: map, heart rate, pace and elevation charts, laps and splits, heart-rate zones.
+- Optional: push manual weigh-ins to Garmin Connect.
+
+## Phase 3: Analytics and insights
+
+- Chart builder: any metric over time, overlays, dual axes, smoothing, date ranges.
+- Running: best efforts and personal records vs goals, race predictions, time in heart-rate zones, aerobic efficiency (speed ÷ heart rate) and decoupling, volume trends.
+- Strength: estimated 1RM, weekly sets per muscle group, personal records, consistency.
+- Load and recovery:
+  - session load (RPE × minutes) across every sport;
+  - device training load;
+  - acute:chronic load ratio;
+  - HRV and resting heart rate against personal baselines.
+- Symptoms vs mileage, gear, terrain and load.
+- Goal projections from trends, e.g. the date the weight goal will be reached at the current rate.
+- Martial arts: mat hours and time since the last promotion.
+- Weekly report page; notifications through ntfy or Apprise.
+
+## Phase 4: LLM coaching and MCP
+
+- Tool layer of read-only queries that return summaries.
+- MCP server at `/mcp`, authenticated with personal access tokens.
+- LLM provider settings:
+  - OpenAI-compatible endpoints (local or hosted) and Anthropic's API;
+  - encrypted API keys;
+  - per-category sharing controls and a preview of what will be sent.
+- Coach chat with tool calling.
+- A weekly review generated on a schedule.
+- Plan drafting as proposals the user approves.
+- Natural-language logging ("bench 3×8 @ 135 lb") with confirmation.
+- Optional: push planned workouts to the watch.
+
+## Phase 5: Food and calorie tracking
+
+- Food search (USDA FoodData Central), custom foods and recipes.
+- Camera scanning with the phone: barcodes (looked up in Open Food Facts) for foods and supplements, and nutrition-facts or supplement labels read into an entry for you to confirm.
+- Optional: estimate a meal from a photo with a vision-capable LLM (opt-in, ties into Phase 4).
+- Meal logging with quick re-logging of recent and frequent items.
+- Calorie and macro targets.
+- Energy balance: intake vs watch-estimated expenditure vs weight trend, and an adaptive estimate of actual daily expenditure.
+- An in-run fuel log and a race fueling planner using the fuel library.
+
+## Phase 6: Public release
+
+- Install, upgrade, backup and reverse-proxy documentation.
+- Onboarding wizard (units, profile, goals, first connector).
+- Multi-user accounts and OIDC single sign-on.
+- Generic CSV/XLSX import with column mapping.
+- A bundled exercise database from a source whose licence allows it.
+- Demo mode with generated data.
+- Licence, CONTRIBUTING guide, issue templates, versioning and migration policy.
+- Security review.
+
+## Later and ideas
+
+- Native app wrappers (Capacitor) for Apple Health or Health Connect.
+- More device sources (Coros, Polar, Suunto) through FIT import or connectors.
+- An importer for Garmin's full account data export.
+- Progress photos; blood work and lab panels.
+- Route library (GPX) and trail notes.
+- Home Assistant integration.
+
+## Decisions
+
+| Decision | Status |
+|---|---|
+| Python/FastAPI backend, SQLite, single container | Decided |
+| React + TypeScript PWA rather than native apps (a native wrapper remains possible) | Decided |
+| Garmin data via direct Garmin Connect sync and FIT import | Decided |
+| Syncing through third-party aggregators (e.g. intervals.icu) | Not planned |
+| Python-only UI frameworks (Streamlit, Dash, NiceGUI) | Rejected: no offline use, poor for mobile logging |
+| Single-user UI until Phase 6, multi-user schema from the start | Decided |
+| Data portability: everything exports to CSV and imports back from the same files | Decided |
+| Licence | Open; decide before the public release |

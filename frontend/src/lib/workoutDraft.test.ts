@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import type { Exercise, PrefillSet, WorkoutTemplate } from "../api/client";
+import { draftFromPrefill, workoutPayload } from "./workoutDraft";
+
+const bench: Exercise = {
+  id: "ex-bench",
+  name: "Dumbbell bench press",
+  category: "push",
+  equipment: "dumbbell",
+  load: "weight",
+  counts: "reps",
+  per_side: false,
+  implements: 2,
+  default_unit: null,
+  notes: null,
+  archived: false,
+};
+const hang: Exercise = { ...bench, id: "ex-hang", name: "Dead hang", load: "none", counts: "time", implements: 1 };
+
+const template = { id: "tpl-1", name: "Upper A", activity_type: "strength" } as WorkoutTemplate;
+
+const prefill: PrefillSet[] = [
+  {
+    template_item_id: "item-1",
+    exercise: bench,
+    reps: 10,
+    duration_s: null,
+    distance_m: null,
+    load_kg: 20.4117,
+    load_unit: "lb",
+    implements: 2,
+    level: null,
+    per_side: false,
+    notes: null,
+    source: "last_time",
+    last_done_on: "2026-10-05",
+  },
+  {
+    template_item_id: "item-2",
+    exercise: hang,
+    reps: null,
+    duration_s: 30,
+    distance_m: null,
+    load_kg: null,
+    load_unit: null,
+    implements: 1,
+    level: null,
+    per_side: false,
+    notes: null,
+    source: "template",
+    last_done_on: null,
+  },
+];
+
+describe("workout drafts", () => {
+  it("pre-fills from last time and shows where the numbers came from", () => {
+    const draft = draftFromPrefill(template, prefill, "lb", new Date(2026, 9, 9, 7, 30));
+    expect(draft.sets[0].values.weight).toBe(45);
+    expect(draft.sets[0].hint).toMatch(/^Last time \(.+\): 10 × 45 lb each$/);
+    expect(draft.sets[1].values.duration).toBe("0:30");
+    expect(draft.sets[1].hint).toBe("Target: 0:30");
+    expect(draft.sets.every((s) => !s.done)).toBe(true);
+  });
+
+  it("saves only the sets marked done, with local date, start time and duration", () => {
+    const start = new Date(2026, 9, 9, 7, 30, 0);
+    const draft = draftFromPrefill(template, prefill, "lb", start);
+    draft.sets[0].done = true;
+    draft.sets[0].values.reps = 11;
+    const payload = workoutPayload(draft, new Date(2026, 9, 9, 8, 25, 0));
+    expect(payload.date).toBe("2026-10-09");
+    expect(payload.start_time).toBe("07:30:00");
+    expect(payload.duration_s).toBe(55 * 60);
+    expect(payload.sets).toHaveLength(1);
+    expect(payload.sets[0]).toMatchObject({
+      exercise_id: "ex-bench",
+      template_item_id: "item-1",
+      reps: 11,
+      load_unit: "lb",
+      implements: 2,
+    });
+    expect(payload.sets[0].load_kg).toBeCloseTo(20.41, 2);
+  });
+});

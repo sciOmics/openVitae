@@ -1,0 +1,117 @@
+import createClient from "openapi-fetch";
+import type { components, paths } from "./schema";
+
+export type User = components["schemas"]["UserOut"];
+export type AuthStatus = components["schemas"]["AuthStatus"];
+export type SetupBody = components["schemas"]["SetupIn"];
+export type LoginBody = components["schemas"]["LoginIn"];
+export type LoginResult = components["schemas"]["LoginResult"];
+export type PasswordChangeBody = components["schemas"]["PasswordChangeIn"];
+export type PasswordAndCodeBody = components["schemas"]["PasswordAndCodeIn"];
+export type TwoFactorStatus = components["schemas"]["TwoFactorStatus"];
+export type TwoFactorSetup = components["schemas"]["TwoFactorSetup"];
+export type AccessToken = components["schemas"]["TokenOut"];
+export type AccessTokenInput = components["schemas"]["TokenIn"];
+export type NewAccessToken = components["schemas"]["NewToken"];
+export type Profile = components["schemas"]["ProfileOut"];
+export type ProfileUpdate = components["schemas"]["ProfileUpdate"];
+export type ActivityType = components["schemas"]["ActivityTypeOut"];
+export type ActivityTypeInput = components["schemas"]["ActivityTypeIn"];
+export type ActivityTypeUpdate = components["schemas"]["ActivityTypeUpdate"];
+export type MetricInput = components["schemas"]["MetricIn"];
+export type MetricUpdate = components["schemas"]["MetricUpdate"];
+export type Activity = components["schemas"]["ActivityOut"];
+export type ActivityInput = components["schemas"]["ActivityIn"];
+export type ActivityUpdate = components["schemas"]["ActivityUpdate"];
+export type Gear = components["schemas"]["GearOut"];
+export type GearInput = components["schemas"]["GearIn"];
+export type GearUpdate = components["schemas"]["GearUpdate"];
+export type Metric = components["schemas"]["MetricOut"];
+export type Measurement = components["schemas"]["MeasurementOut"];
+export type MeasurementInput = components["schemas"]["MeasurementIn"];
+export type MeasurementUpdate = components["schemas"]["MeasurementUpdate"];
+export type SeriesPoint = components["schemas"]["SeriesPoint"];
+export type MetricLatest = components["schemas"]["MetricSummary"];
+export type Exercise = components["schemas"]["ExerciseOut"];
+export type ExerciseInput = components["schemas"]["ExerciseIn"];
+export type ExerciseUpdate = components["schemas"]["ExerciseUpdate"];
+export type WorkoutTemplate = components["schemas"]["TemplateOut"];
+export type TemplateInput = components["schemas"]["TemplateIn"];
+export type TemplateItemInput = components["schemas"]["TemplateItemIn"];
+export type PrefillSet = components["schemas"]["PrefillSet"];
+export type Workout = components["schemas"]["WorkoutOut"];
+export type WorkoutInput = components["schemas"]["WorkoutIn"];
+export type SetInput = components["schemas"]["SetIn"];
+export type LoggedSet = components["schemas"]["SetOut"];
+export type ExerciseProgress = components["schemas"]["ExerciseProgress"];
+export type SessionSummary = components["schemas"]["SessionSummary"];
+export type PersonalRecord = components["schemas"]["PersonalRecord"];
+export type Supplement = components["schemas"]["SupplementOut"];
+export type SupplementInput = components["schemas"]["SupplementIn"];
+export type SupplementUpdate = components["schemas"]["SupplementUpdate"];
+export type Intake = components["schemas"]["IntakeOut"];
+export type SupplementDay = components["schemas"]["Day"];
+export type Race = components["schemas"]["RaceOut"];
+export type RaceInput = components["schemas"]["RaceIn"];
+export type RaceUpdate = components["schemas"]["RaceUpdate"];
+export type TrainingPlan = components["schemas"]["PlanOut"];
+export type PlanInput = components["schemas"]["PlanIn"];
+export type PlanUpdate = components["schemas"]["PlanUpdate"];
+export type PlannedWorkout = components["schemas"]["PlannedOut"];
+export type PlannedInput = components["schemas"]["PlannedIn"];
+export type PlannedUpdate = components["schemas"]["PlannedUpdate"];
+export type PlannedStatus = PlannedWorkout["status"];
+export type ScheduleSlot = components["schemas"]["SlotOut"];
+export type SlotInput = components["schemas"]["SlotIn"];
+export type SlotUpdate = components["schemas"]["SlotUpdate"];
+export type Goal = components["schemas"]["GoalOut"];
+export type GoalInput = components["schemas"]["GoalIn"];
+export type GoalUpdate = components["schemas"]["GoalUpdate"];
+export type Milestone = components["schemas"]["MilestoneOut"];
+export type MilestoneInput = components["schemas"]["MilestoneIn"];
+export type MilestoneUpdate = components["schemas"]["MilestoneUpdate"];
+export type FuelProduct = components["schemas"]["FuelOut"];
+export type FuelInput = components["schemas"]["FuelIn"];
+export type FuelUpdate = components["schemas"]["FuelUpdate"];
+export type Symptom = components["schemas"]["SymptomOut"];
+export type SymptomInput = components["schemas"]["SymptomIn"];
+export type SymptomUpdate = components["schemas"]["SymptomUpdate"];
+
+/**
+ * Typed client for the openVitae API. Paths, request bodies and responses are checked against
+ * `schema.d.ts`, which is generated from the backend (`scripts/gen-api.sh`).
+ */
+export const api = createClient<paths>({
+  // The backend rejects state-changing requests without this header (CSRF protection).
+  headers: { "X-Requested-With": "openvitae" },
+});
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function describeError(error: unknown, response: Response): string {
+  const detail = (error as { detail?: unknown } | undefined)?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    // FastAPI validation errors: [{ loc, msg, ... }]
+    return detail.map((item: { msg?: string }) => item.msg ?? "Invalid value").join("; ");
+  }
+  return `${response.status} ${response.statusText}`.trim();
+}
+
+/** Resolve an API call to its data, or throw an ApiError so TanStack Query reports it. */
+export async function unwrap<T>(
+  call: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<T> {
+  const { data, error, response } = await call;
+  if (!response.ok || error !== undefined) {
+    throw new ApiError(response.status, describeError(error, response));
+  }
+  return data as T;
+}

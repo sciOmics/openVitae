@@ -1,0 +1,21 @@
+# Keep the build context small and free of personal or local data.
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+frontend/dist
+frontend/dev-dist
+frontend/playwright-report
+frontend/test-results
+backend/data
+data
+private
+docs
+*.xlsx
+*.csv
+*.fit
+Fitness.md
+.env
+.env.*

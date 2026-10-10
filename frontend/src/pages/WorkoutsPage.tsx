@@ -1,0 +1,168 @@
+import {
+  ActionIcon,
+  Alert,
+  Anchor,
+  Badge,
+  Button,
+  Card,
+  Center,
+  Container,
+  Group,
+  Loader,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
+import { IconBarbell, IconPencil, IconPlayerPlay, IconPlus } from "@tabler/icons-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import type { WorkoutTemplate } from "../api/client";
+import { useTemplates } from "../api/strength";
+import { useStartWorkout } from "../hooks/useStartWorkout";
+import { formatDayLabel } from "../lib/dates";
+import { emptyDraft, loadDraft, saveDraft } from "../lib/workoutDraft";
+
+function TemplateCard({
+  template,
+  busy,
+  disabled,
+  onStart,
+}: {
+  template: WorkoutTemplate;
+  busy: boolean;
+  disabled: boolean;
+  onStart: () => void;
+}) {
+  const sets = template.items.length;
+  return (
+    <Card withBorder padding="sm">
+      <Group justify="space-between" wrap="nowrap" align="flex-start">
+        <Stack gap={2} style={{ minWidth: 0 }}>
+          <Group gap="xs">
+            <Text fw={600} truncate>
+              {template.name}
+            </Text>
+            {template.up_next && <Badge variant="light">Up next</Badge>}
+          </Group>
+          <Text size="sm" c="dimmed">
+            {sets} {sets === 1 ? "set" : "sets"}
+            {template.last_done_on
+              ? ` · last done ${formatDayLabel(template.last_done_on)}`
+              : " · not done yet"}
+          </Text>
+        </Stack>
+        <Group gap={4} wrap="nowrap">
+          <ActionIcon
+            component={Link}
+            to={`/workouts/templates/${template.id}`}
+            variant="subtle"
+            size="lg"
+            aria-label={`Edit ${template.name}`}
+          >
+            <IconPencil size={18} />
+          </ActionIcon>
+          <Button
+            leftSection={<IconPlayerPlay size={16} />}
+            loading={busy}
+            disabled={disabled || sets === 0}
+            onClick={onStart}
+          >
+            Start
+          </Button>
+        </Group>
+      </Group>
+    </Card>
+  );
+}
+
+export function WorkoutsPage() {
+  const templates = useTemplates();
+  const navigate = useNavigate();
+  const [inProgress] = useState(() => loadDraft("new"));
+  const { start, starting } = useStartWorkout();
+
+  function startEmpty() {
+    saveDraft(emptyDraft());
+    navigate("/workouts/session");
+  }
+
+  const active = (templates.data ?? []).filter((t) => !t.archived);
+  // Suggested templates first, then alphabetical.
+  const ordered = [...active].sort((a, b) => Number(b.up_next) - Number(a.up_next));
+
+  return (
+    <Container size="sm" p={0}>
+      <Stack>
+        <Group justify="space-between">
+          <Title order={2}>Workouts</Title>
+          <Button
+            component={Link}
+            to="/workouts/templates/new"
+            variant="default"
+            leftSection={<IconPlus size={18} />}
+          >
+            New template
+          </Button>
+        </Group>
+
+        {inProgress && (
+          <Alert icon={<IconBarbell />} title="Workout in progress">
+            <Group justify="space-between" gap="xs">
+              <Text size="sm">
+                {inProgress.title}, started{" "}
+                {new Date(inProgress.startedAt).toLocaleTimeString([], {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </Text>
+              <Button size="xs" component={Link} to="/workouts/session">
+                Resume
+              </Button>
+            </Group>
+          </Alert>
+        )}
+
+        {templates.isPending && (
+          <Center py="xl">
+            <Loader />
+          </Center>
+        )}
+        {templates.isError && <Alert color="red">{templates.error.message}</Alert>}
+        {templates.isSuccess && active.length === 0 && (
+          <Text c="dimmed" ta="center" py="md">
+            No templates yet. Create one for each workout you repeat, with its exercises in
+            order.
+          </Text>
+        )}
+        {ordered.map((template) => (
+          <TemplateCard
+            key={template.id}
+            template={template}
+            busy={starting === template.id}
+            disabled={Boolean(inProgress) || starting !== null}
+            onStart={() => start(template)}
+          />
+        ))}
+
+        <Group justify="space-between">
+          <Button
+            variant="subtle"
+            leftSection={<IconPlus size={16} />}
+            onClick={startEmpty}
+            disabled={Boolean(inProgress)}
+          >
+            Empty workout
+          </Button>
+          <Anchor component={Link} to="/workouts/exercises" size="sm">
+            Exercise library
+          </Anchor>
+        </Group>
+        {inProgress && (
+          <Text size="xs" c="dimmed">
+            Finish or discard the workout in progress to start another.
+          </Text>
+        )}
+      </Stack>
+    </Container>
+  );
+}

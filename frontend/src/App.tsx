@@ -1,0 +1,89 @@
+import { lazy } from "react";
+import { Navigate, Route, Routes } from "react-router";
+import { useAuthStatus } from "./api/auth";
+import { AppLayout } from "./components/AppLayout";
+import { FullPageError, FullPageLoader } from "./components/FullPageStatus";
+import { ActivitiesPage } from "./pages/ActivitiesPage";
+import { ActivityFormPage } from "./pages/ActivityFormPage";
+import { ExerciseProgressPage } from "./pages/ExerciseProgressPage";
+import { ExercisesPage } from "./pages/ExercisesPage";
+import { FuelPage } from "./pages/FuelPage";
+import { GearPage } from "./pages/GearPage";
+import { GoalsPage } from "./pages/GoalsPage";
+import { HomePage } from "./pages/HomePage";
+import { LoginPage } from "./pages/LoginPage";
+import { MorePage } from "./pages/MorePage";
+import { PlanPage } from "./pages/PlanPage";
+import { RacesPage } from "./pages/RacesPage";
+import { SchedulePage } from "./pages/SchedulePage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { SetupPage } from "./pages/SetupPage";
+import { SupplementsPage } from "./pages/SupplementsPage";
+import { SymptomsPage } from "./pages/SymptomsPage";
+import { TemplateEditorPage } from "./pages/TemplateEditorPage";
+import { WorkoutSessionPage } from "./pages/WorkoutSessionPage";
+import { WorkoutsPage } from "./pages/WorkoutsPage";
+
+// Loaded on first visit: it carries the charting library, which most screens don't need.
+const BodyPage = lazy(() => import("./pages/BodyPage").then((m) => ({ default: m.BodyPage })));
+
+/** Picks which screens are reachable: first-run setup, sign-in, or the app itself. */
+export function App() {
+  const status = useAuthStatus();
+
+  if (status.isPending) return <FullPageLoader />;
+  if (status.isError) return <FullPageError error={status.error} onRetry={status.refetch} />;
+
+  const { setup_required: setupRequired, user } = status.data;
+
+  if (setupRequired) {
+    return (
+      <Routes>
+        <Route path="/setup" element={<SetupPage />} />
+        <Route path="*" element={<Navigate to="/setup" replace />} />
+      </Routes>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route element={<AppLayout user={user} />}>
+        <Route index element={<HomePage user={user} />} />
+        <Route path="activities" element={<ActivitiesPage />} />
+        <Route path="activities/new" element={<ActivityFormPage />} />
+        <Route path="activities/:activityId" element={<ActivityFormPage />} />
+        <Route path="plan" element={<PlanPage />} />
+        <Route path="plan/schedule" element={<SchedulePage />} />
+        <Route path="races" element={<RacesPage />} />
+        <Route path="goals" element={<GoalsPage />} />
+        <Route path="workouts" element={<WorkoutsPage />} />
+        <Route path="workouts/session" element={<WorkoutSessionPage key="new" mode="new" />} />
+        <Route
+          path="workouts/session/edit"
+          element={<WorkoutSessionPage key="edit" mode="edit" />}
+        />
+        <Route path="workouts/templates/new" element={<TemplateEditorPage />} />
+        <Route path="workouts/templates/:templateId" element={<TemplateEditorPage />} />
+        <Route path="workouts/exercises" element={<ExercisesPage />} />
+        <Route path="workouts/exercises/:exerciseId" element={<ExerciseProgressPage />} />
+        <Route path="body" element={<BodyPage />} />
+        <Route path="more" element={<MorePage />} />
+        <Route path="supplements" element={<SupplementsPage />} />
+        <Route path="symptoms" element={<SymptomsPage />} />
+        <Route path="gear" element={<GearPage />} />
+        <Route path="fuel" element={<FuelPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

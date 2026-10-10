@@ -1,0 +1,83 @@
+import { Card, Container, NavLink, Stack, Title } from "@mantine/core";
+import {
+  IconBarbell,
+  IconBottle,
+  IconChevronRight,
+  IconFirstAidKit,
+  IconFlag,
+  IconPill,
+  IconSettings,
+  IconShoe,
+  IconTarget,
+} from "@tabler/icons-react";
+import { Link } from "react-router";
+
+const LINKS = [
+  {
+    to: "/goals",
+    label: "Goals and milestones",
+    description: "Targets and how far along you are",
+    icon: IconTarget,
+  },
+  {
+    to: "/races",
+    label: "Races",
+    description: "Upcoming races, countdowns and results",
+    icon: IconFlag,
+  },
+  {
+    to: "/supplements",
+    label: "Supplements",
+    description: "What you take, and your streaks",
+    icon: IconPill,
+  },
+  {
+    to: "/symptoms",
+    label: "Symptoms",
+    description: "Aches, injuries and illness",
+    icon: IconFirstAidKit,
+  },
+  { to: "/gear", label: "Gear", description: "Shoes and their mileage", icon: IconShoe },
+  {
+    to: "/fuel",
+    label: "Fuel",
+    description: "Gels, chews and drinks for long efforts",
+    icon: IconBottle,
+  },
+  {
+    to: "/workouts/exercises",
+    label: "Exercise library",
+    description: "The exercises your templates use",
+    icon: IconBarbell,
+  },
+  {
+    to: "/settings",
+    label: "Settings",
+    description: "Profile, units and security",
+    icon: IconSettings,
+  },
+];
+
+/** Less-used screens, collected under one tab on phones. */
+export function MorePage() {
+  return (
+    <Container size="sm" p={0}>
+      <Stack>
+        <Title order={2}>More</Title>
+        <Card withBorder p={0}>
+          {LINKS.map((link) => (
+            <NavLink
+              key={link.to}
+              component={Link}
+              to={link.to}
+              label={link.label}
+              description={link.description}
+              leftSection={<link.icon size={20} />}
+              rightSection={<IconChevronRight size={16} />}
+            />
+          ))}
+        </Card>
+      </Stack>
+    </Container>
+  );
+}

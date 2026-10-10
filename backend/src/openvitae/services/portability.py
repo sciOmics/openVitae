@@ -1,0 +1,1073 @@
+"""Export all of a user's data as CSV files in a zip, and import the same files back.
+
+Import rules: rows are matched by id (added when new, updated when they exist); exercises,
+templates and supplements are also matched by name, so a fresh server's starter exercises are
+adopted instead of duplicated; records from devices are also matched by source and external id.
+Import never deletes. Every row is validated like an API request, and if any row fails, nothing
+is saved.
+"""
+
+import csv
+import datetime as dt
+import io
+import json
+import uuid
+import zipfile
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from pydantic import BaseModel, ValidationError
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from openvitae import __version__
+from openvitae.api.activities import ActivityIn
+from openvitae.api.catalog import ActivityTypeIn, MetricIn
+from openvitae.api.common import local_to_utc, utc_to_local_time
+from openvitae.api.exercises import ExerciseIn
+from openvitae.api.fuel import FuelIn
+from openvitae.api.gear import GearIn
+from openvitae.api.goals import ALL_KIND_FIELDS, KIND_FIELDS, GoalIn, MilestoneIn
+from openvitae.api.measurements import MeasurementIn
+from openvitae.api.planning import PlanIn, PlannedIn, RaceIn, SlotIn
+from openvitae.api.profile import ProfileUpdate, get_profile
+from openvitae.api.supplements import IntakeIn, SupplementIn
+from openvitae.api.symptoms import SymptomIn
+from openvitae.api.templates import TemplateIn, TemplateItemIn
+from openvitae.api.workouts import SetIn
+from openvitae.catalog import CUSTOM_PREFIX, custom_key, remember_user_metric, remember_user_type
+from openvitae.ids import uuid7
+from openvitae.models import (
+    Activity,
+    CustomActivityType,
+    CustomMetric,
+    Exercise,
+    FuelProduct,
+    Gear,
+    Goal,
+    Measurement,
+    Milestone,
+    PlannedWorkout,
+    Race,
+    ScheduleSlot,
+    StrengthSet,
+    Supplement,
+    SupplementIntake,
+    Symptom,
+    TemplateItem,
+    TrainingPlan,
+    User,
+    WorkoutTemplate,
+)
+from openvitae.services.catalog import as_activity_type, as_metric
+
+FORMAT = "openvitae-export"
+FORMAT_VERSION = 1
+MAX_ERRORS = 200
+
+README = """openVitae export
+================
+
+Each .csv file holds one kind of record, with a header row. Open them in any spreadsheet app.
+
+- Dates are YYYY-MM-DD and times HH:MM:SS, local to the row's time zone.
+- Measured values are in SI units, named in the column: _m (metres), _s (seconds),
+  _kg (kilograms, per implement for strength sets), _c (degrees Celsius).
+  measurements.csv values are in each metric's unit: body_weight kg, body_fat %, waist cm,
+  resting_hr bpm, hrv ms.
+- id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
+- List and detail columns (default_for, aliases, extra, tags) hold JSON.
+- schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
+
+To restore or move your data, import this .zip (or any single .csv from it) in
+Settings -> Your data. Rows are matched by id, so importing the same file twice changes nothing.
+Rows without an id are added as new records. Import never deletes anything.
+
+Passwords and two-factor secrets are never exported.
+"""
+
+
+class RowError(Exception):
+    pass
+
+
+@dataclass
+class TableReport:
+    added: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    rejected: int = 0
+
+
+@dataclass
+class ImportReport:
+    tables: dict[str, TableReport] = field(default_factory=dict)
+    errors: list[dict[str, Any]] = field(default_factory=list)
+    error_count: int = 0
+
+
+@dataclass
+class Context:
+    db: Session
+    user: User
+    # Imported id -> the id of the matching record here (for rows matched by name or source).
+    id_map: dict[uuid.UUID, uuid.UUID] = field(default_factory=dict)
+
+
+# --- Writing -------------------------------------------------------------------------------
+
+
+def _cell(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, (dt.date, dt.time, dt.datetime)):
+        return value.isoformat()
+    return str(value)
+
+
+def _local(instant: dt.datetime | None, timezone: str | None) -> str | None:
+    time = utc_to_local_time(instant, timezone)
+    return time.isoformat() if time else None
+
+
+# --- Reading -------------------------------------------------------------------------------
+
+
+def _clean(raw: dict[str | None, Any], json_columns: Iterable[str] = ()) -> dict[str, Any]:
+    """Blank cells become None and JSON columns are parsed. Extra columns are ignored."""
+    row: dict[str, Any] = {}
+    for key, value in raw.items():
+        if key is None:  # cells beyond the header (ragged rows)
+            continue
+        key = key.strip()
+        value = value.strip() if isinstance(value, str) else value
+        row[key] = None if value == "" else value
+    for column in json_columns:
+        if row.get(column) is not None:
+            try:
+                row[column] = json.loads(row[column])
+            except json.JSONDecodeError as error:
+                raise RowError(f"{column}: not valid JSON") from error
+    return row
+
+
+def _uuid(value: Any, column: str) -> uuid.UUID | None:
+    if value is None:
+        return None
+    try:
+        return uuid.UUID(str(value))
+    except ValueError as error:
+        raise RowError(f"{column}: not a valid id") from error
+
+
+def _validated[M: BaseModel](model: type[M], row: dict[str, Any]) -> M:
+    try:
+        return model.model_validate(row)
+    except ValidationError as error:
+        first = error.errors()[0]
+        where = ".".join(str(part) for part in first["loc"]) or "row"
+        raise RowError(f"{where}: {first['msg']}") from None
+
+
+def _owned(ctx: Context, model: type, value: uuid.UUID | None, what: str) -> uuid.UUID | None:
+    """Resolve a reference to a record of this user (possibly one imported moments ago)."""
+    if value is None:
+        return None
+    actual = ctx.id_map.get(value, value)
+    record = ctx.db.get(model, actual)
+    owner = getattr(record, "user_id", None)
+    if record is None or (owner is not None and owner != ctx.user.id):
+        raise RowError(f"unknown {what} {value}")
+    return actual
+
+
+def _upsert(
+    ctx: Context,
+    model: type,
+    row_id: uuid.UUID | None,
+    values: dict[str, Any],
+    *,
+    owner: Callable[[Any], uuid.UUID] | None = None,
+    match: Any = None,
+) -> Literal["added", "updated", "unchanged"]:
+    """Add or update one record. ``match`` is an extra condition for finding an existing record
+    (e.g. same name) when the id isn't known here. Child records without their own ``user_id``
+    (sets, template lines) pass ``owner`` to find whose they are through their parent."""
+    owned = owner is None
+    record = ctx.db.get(model, row_id) if row_id else None
+    whose = (owner or (lambda r: r.user_id))(record) if record is not None else None
+    if record is not None and whose != ctx.user.id:
+        raise RowError(f"id {row_id} belongs to another account")
+    if record is None and match is not None:
+        record = ctx.db.scalar(select(model).where(model.user_id == ctx.user.id, match))
+    if record is None:
+        extra = {"user_id": ctx.user.id} if owned else {}
+        ctx.db.add(model(id=row_id or uuid7(), **extra, **values))
+        ctx.db.flush()
+        return "added"
+    if row_id and record.id != row_id:
+        ctx.id_map[row_id] = record.id
+    if all(getattr(record, key) == value for key, value in values.items()):
+        return "unchanged"
+    for key, value in values.items():
+        setattr(record, key, value)
+    ctx.db.flush()
+    return "updated"
+
+
+def _by_name(model: type, name: str):
+    return func.lower(model.name) == name.strip().lower()
+
+
+def _by_source(model: type, source: str, external_id: str | None):
+    if not external_id:
+        return None
+    return (model.source == source) & (model.external_id == external_id)
+
+
+# --- Tables ----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Table:
+    file: str
+    columns: list[str]
+    rows: Callable[[Session, User], Iterable[dict[str, Any]]]
+    load: Callable[[Context, dict[str, Any]], str]
+
+
+def _profile_rows(db: Session, user: User):
+    p = get_profile(db, user)
+    yield {
+        "display_name": user.display_name,
+        "height_m": p.height_m,
+        "birth_date": p.birth_date,
+        "timezone": p.timezone,
+        "distance_unit": p.distance_unit,
+        "weight_unit": p.weight_unit,
+        "lifting_unit": p.lifting_unit,
+        "temperature_unit": p.temperature_unit,
+        "week_start": p.week_start,
+    }
+
+
+def _profile_load(ctx: Context, row: dict[str, Any]) -> str:
+    body = _validated(ProfileUpdate, row)
+    profile = get_profile(ctx.db, ctx.user)
+    values = body.model_dump(exclude_none=True, exclude={"display_name"})
+    changed = any(getattr(profile, k) != v for k, v in values.items())
+    for key, value in values.items():
+        setattr(profile, key, value)
+    if body.display_name and body.display_name != ctx.user.display_name:
+        ctx.user.display_name = body.display_name
+        changed = True
+    return "updated" if changed else "unchanged"
+
+
+CUSTOM_TYPE_FIELDS = [*ActivityTypeIn.model_fields, "archived"]
+
+
+def _custom_type_rows(db: Session, user: User):
+    rows = db.scalars(
+        select(CustomActivityType)
+        .where(CustomActivityType.user_id == user.id)
+        .order_by(CustomActivityType.key)
+    )
+    for row in rows:
+        yield {"id": row.id, "key": row.key, **{f: getattr(row, f) for f in CUSTOM_TYPE_FIELDS}}
+
+
+def _custom_key(row: dict[str, Any], name: str) -> str:
+    key = row.get("key") or custom_key(name)
+    if not key.startswith(CUSTOM_PREFIX) or len(key) > 32:
+        raise RowError(f"key: your own keys start with {CUSTOM_PREFIX!r}")
+    return key
+
+
+def _custom_type_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(ActivityTypeIn, row)
+    key = _custom_key(row, body.name)
+    values = {"key": key, **body.model_dump(), "archived": _flag(row.get("archived"))}
+    outcome = _upsert(ctx, CustomActivityType, row_id, values, match=CustomActivityType.key == key)
+    saved = ctx.db.scalar(
+        select(CustomActivityType).where(
+            CustomActivityType.user_id == ctx.user.id, CustomActivityType.key == key
+        )
+    )
+    remember_user_type(as_activity_type(saved))  # rows below may use it
+    return outcome
+
+
+CUSTOM_METRIC_FIELDS = [*MetricIn.model_fields, "archived"]
+
+
+def _custom_metric_rows(db: Session, user: User):
+    rows = db.scalars(
+        select(CustomMetric).where(CustomMetric.user_id == user.id).order_by(CustomMetric.key)
+    )
+    for row in rows:
+        yield {"id": row.id, "key": row.key, **{f: getattr(row, f) for f in CUSTOM_METRIC_FIELDS}}
+
+
+def _custom_metric_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(MetricIn, row)
+    key = _custom_key(row, body.name)
+    values = {"key": key, **body.model_dump(), "archived": _flag(row.get("archived"))}
+    outcome = _upsert(ctx, CustomMetric, row_id, values, match=CustomMetric.key == key)
+    saved = ctx.db.scalar(
+        select(CustomMetric).where(CustomMetric.user_id == ctx.user.id, CustomMetric.key == key)
+    )
+    remember_user_metric(as_metric(saved))
+    return outcome
+
+
+def _flag(value: Any) -> bool:
+    return str(value).strip().lower() in {"true", "1", "yes"}
+
+
+EXERCISE_FIELDS = list(ExerciseIn.model_fields)
+
+
+def _exercise_rows(db: Session, user: User):
+    for e in db.scalars(
+        select(Exercise).where(Exercise.user_id == user.id).order_by(Exercise.name)
+    ):
+        yield {"id": e.id, **{f: getattr(e, f) for f in EXERCISE_FIELDS}}
+
+
+def _exercise_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(ExerciseIn, row)
+    return _upsert(ctx, Exercise, row_id, body.model_dump(), match=_by_name(Exercise, body.name))
+
+
+GEAR_FIELDS = list(GearIn.model_fields)
+
+
+def _gear_rows(db: Session, user: User):
+    for g in db.scalars(select(Gear).where(Gear.user_id == user.id).order_by(Gear.name)):
+        yield {"id": g.id, **{f: getattr(g, f) for f in GEAR_FIELDS}}
+
+
+def _gear_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(
+        GearIn,
+        {**row, "default_for": row.get("default_for") or [], "aliases": row.get("aliases") or []},
+    )
+    return _upsert(ctx, Gear, row_id, body.model_dump())
+
+
+TEMPLATE_FIELDS = ["name", "activity_type", "rotation_group", "notes", "archived"]
+
+
+def _template_rows(db: Session, user: User):
+    for t in db.scalars(
+        select(WorkoutTemplate)
+        .where(WorkoutTemplate.user_id == user.id)
+        .order_by(WorkoutTemplate.name)
+    ):
+        yield {"id": t.id, **{f: getattr(t, f) for f in TEMPLATE_FIELDS}}
+
+
+def _template_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(TemplateIn, {**row, "items": []})
+    values = body.model_dump(include=set(TEMPLATE_FIELDS))
+    return _upsert(ctx, WorkoutTemplate, row_id, values, match=_by_name(WorkoutTemplate, body.name))
+
+
+ITEM_VALUES = [
+    "reps",
+    "duration_s",
+    "distance_m",
+    "load_kg",
+    "load_unit",
+    "implements",
+    "level",
+    "notes",
+]
+
+
+def _item_rows(db: Session, user: User):
+    items = db.scalars(
+        select(TemplateItem)
+        .join(WorkoutTemplate, TemplateItem.template_id == WorkoutTemplate.id)
+        .where(WorkoutTemplate.user_id == user.id)
+        .order_by(TemplateItem.template_id, TemplateItem.position)
+    )
+    for i in items:
+        yield {
+            "id": i.id,
+            "template_id": i.template_id,
+            "position": i.position,
+            "exercise_id": i.exercise_id,
+            **{f: getattr(i, f) for f in ITEM_VALUES},
+        }
+
+
+def _item_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(TemplateItemIn, {**row, "id": None})
+    template_id = _owned(
+        ctx, WorkoutTemplate, _uuid(row.get("template_id"), "template_id"), "template"
+    )
+    if template_id is None:
+        raise RowError("template_id is required")
+    values = {
+        "template_id": template_id,
+        "position": int(row.get("position") or 0),
+        "exercise_id": _owned(ctx, Exercise, body.exercise_id, "exercise"),
+        **body.model_dump(include=set(ITEM_VALUES)),
+    }
+    return _upsert(
+        ctx,
+        TemplateItem,
+        row_id,
+        values,
+        owner=lambda item: ctx.db.get(WorkoutTemplate, item.template_id).user_id,
+    )
+
+
+ACTIVITY_PLAIN = [
+    "type",
+    "title",
+    "duration_s",
+    "moving_s",
+    "distance_m",
+    "elevation_gain_m",
+    "elevation_loss_m",
+    "start_altitude_m",
+    "avg_hr",
+    "max_hr",
+    "recovery_hr",
+    "avg_cadence",
+    "calories",
+    "rpe",
+    "temperature_c",
+    "humidity_pct",
+    "location",
+    "terrain",
+    "notes",
+    "extra",
+]
+
+
+def _activity_rows(db: Session, user: User):
+    for a in db.scalars(
+        select(Activity)
+        .where(Activity.user_id == user.id)
+        .order_by(Activity.local_date, Activity.start_at)
+    ):
+        yield {
+            "id": a.id,
+            "date": a.local_date,
+            "start_time": _local(a.start_at, a.timezone),
+            "timezone": a.timezone,
+            **{f: getattr(a, f) for f in ACTIVITY_PLAIN},
+            "gear_id": a.gear_id,
+            "template_id": a.template_id,
+            "source": a.source,
+            "external_id": a.external_id,
+        }
+
+
+def _activity_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(ActivityIn, {**row, "id": None, "extra": row.get("extra") or {}})
+    timezone = body.timezone or get_profile(ctx.db, ctx.user).timezone
+    source = row.get("source") or "manual"
+    values = {
+        **body.model_dump(include=set(ACTIVITY_PLAIN)),
+        "local_date": body.date,
+        "start_at": local_to_utc(body.date, body.start_time, timezone),
+        "timezone": timezone,
+        "gear_id": _owned(ctx, Gear, body.gear_id, "gear"),
+        "template_id": _owned(
+            ctx, WorkoutTemplate, _uuid(row.get("template_id"), "template_id"), "template"
+        ),
+        "source": source,
+        "external_id": row.get("external_id"),
+    }
+    return _upsert(
+        ctx, Activity, row_id, values, match=_by_source(Activity, source, row.get("external_id"))
+    )
+
+
+SET_VALUES = [
+    "reps",
+    "duration_s",
+    "distance_m",
+    "load_kg",
+    "load_unit",
+    "implements",
+    "level",
+    "per_side",
+    "notes",
+]
+
+
+def _set_rows(db: Session, user: User):
+    sets = db.scalars(
+        select(StrengthSet)
+        .join(Activity, StrengthSet.activity_id == Activity.id)
+        .where(Activity.user_id == user.id)
+        .order_by(Activity.local_date, StrengthSet.activity_id, StrengthSet.position)
+    )
+    for s in sets:
+        yield {
+            "id": s.id,
+            "activity_id": s.activity_id,
+            "position": s.position,
+            "exercise_id": s.exercise_id,
+            "template_item_id": s.template_item_id,
+            **{f: getattr(s, f) for f in SET_VALUES},
+        }
+
+
+def _set_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SetIn, row)
+    activity_id = _owned(ctx, Activity, _uuid(row.get("activity_id"), "activity_id"), "activity")
+    if activity_id is None:
+        raise RowError("activity_id is required")
+    item_id = body.template_item_id
+    if item_id is not None:
+        item_id = ctx.id_map.get(item_id, item_id)
+        item = ctx.db.get(TemplateItem, item_id)
+        template = ctx.db.get(WorkoutTemplate, item.template_id) if item else None
+        if template is None or template.user_id != ctx.user.id:
+            raise RowError(f"unknown template line {body.template_item_id}")
+    values = {
+        "activity_id": activity_id,
+        "position": int(row.get("position") or 0),
+        "exercise_id": _owned(ctx, Exercise, body.exercise_id, "exercise"),
+        "template_item_id": item_id,
+        **body.model_dump(include=set(SET_VALUES)),
+    }
+    return _upsert(
+        ctx,
+        StrengthSet,
+        row_id,
+        values,
+        owner=lambda done: ctx.db.get(Activity, done.activity_id).user_id,
+    )
+
+
+def _measurement_rows(db: Session, user: User):
+    for m in db.scalars(
+        select(Measurement)
+        .where(Measurement.user_id == user.id)
+        .order_by(Measurement.local_date, Measurement.metric)
+    ):
+        yield {
+            "id": m.id,
+            "metric": m.metric,
+            "value": m.value,
+            "date": m.local_date,
+            "time": _local(m.measured_at, m.timezone),
+            "timezone": m.timezone,
+            "note": m.note,
+            "source": m.source,
+            "external_id": m.external_id,
+        }
+
+
+def _measurement_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(MeasurementIn, {**row, "id": None})
+    timezone = body.timezone or get_profile(ctx.db, ctx.user).timezone
+    source = row.get("source") or "manual"
+    values = {
+        "metric": body.metric,
+        "value": body.value,
+        "local_date": body.date,
+        "measured_at": local_to_utc(body.date, body.time, timezone),
+        "timezone": timezone,
+        "note": body.note,
+        "source": source,
+        "external_id": row.get("external_id"),
+    }
+    match = _by_source(Measurement, source, row.get("external_id"))
+    return _upsert(ctx, Measurement, row_id, values, match=match)
+
+
+SUPPLEMENT_FIELDS = list(SupplementIn.model_fields)
+
+
+def _supplement_rows(db: Session, user: User):
+    for s in db.scalars(
+        select(Supplement).where(Supplement.user_id == user.id).order_by(Supplement.name)
+    ):
+        yield {"id": s.id, **{f: getattr(s, f) for f in SUPPLEMENT_FIELDS}}
+
+
+def _supplement_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SupplementIn, row)
+    return _upsert(
+        ctx, Supplement, row_id, body.model_dump(), match=_by_name(Supplement, body.name)
+    )
+
+
+def _intake_rows(db: Session, user: User):
+    intakes = db.scalars(
+        select(SupplementIntake)
+        .where(SupplementIntake.user_id == user.id)
+        .order_by(SupplementIntake.local_date, SupplementIntake.created_at)
+    )
+    for i in intakes:
+        yield {
+            "id": i.id,
+            "supplement_id": i.supplement_id,
+            "date": i.local_date,
+            "time": _local(i.taken_at, i.timezone),
+            "timezone": i.timezone,
+            "amount": i.amount,
+            "note": i.note,
+            "source": i.source,
+            "external_id": i.external_id,
+        }
+
+
+def _intake_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(IntakeIn, {**row, "id": None})
+    supplement_id = _owned(ctx, Supplement, body.supplement_id, "supplement")
+    if body.date is None or body.amount is None:
+        raise RowError("date and amount are required")
+    timezone = body.timezone or get_profile(ctx.db, ctx.user).timezone
+    source = row.get("source") or "manual"
+    values = {
+        "supplement_id": supplement_id,
+        "local_date": body.date,
+        "taken_at": local_to_utc(body.date, body.time, timezone),
+        "timezone": timezone,
+        "amount": body.amount,
+        "note": body.note,
+        "source": source,
+        "external_id": row.get("external_id"),
+    }
+    match = _by_source(SupplementIntake, source, row.get("external_id"))
+    return _upsert(ctx, SupplementIntake, row_id, values, match=match)
+
+
+RACE_FIELDS = [f for f in RaceIn.model_fields if f != "activity_id"]
+
+
+def _race_rows(db: Session, user: User):
+    for r in db.scalars(select(Race).where(Race.user_id == user.id).order_by(Race.date)):
+        yield {"id": r.id, **{f: getattr(r, f) for f in RACE_FIELDS}, "activity_id": r.activity_id}
+
+
+def _race_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(RaceIn, row)
+    values = {
+        **body.model_dump(include=set(RACE_FIELDS)),
+        "activity_id": _owned(ctx, Activity, body.activity_id, "activity"),
+    }
+    return _upsert(ctx, Race, row_id, values)
+
+
+PLAN_FIELDS = ["name", "notes", "archived"]
+
+
+def _plan_rows(db: Session, user: User):
+    for plan in db.scalars(
+        select(TrainingPlan).where(TrainingPlan.user_id == user.id).order_by(TrainingPlan.name)
+    ):
+        yield {
+            "id": plan.id,
+            **{f: getattr(plan, f) for f in PLAN_FIELDS},
+            "goal_race_id": plan.goal_race_id,
+        }
+
+
+def _plan_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(PlanIn, row)
+    values = {
+        **body.model_dump(include=set(PLAN_FIELDS)),
+        "goal_race_id": _owned(ctx, Race, body.goal_race_id, "race"),
+    }
+    return _upsert(ctx, TrainingPlan, row_id, values)
+
+
+PLANNED_VALUES = [
+    "date",
+    "time_of_day",
+    "type",
+    "title",
+    "target_distance_m",
+    "target_duration_s",
+    "notes",
+    "tags",
+    "manual_status",
+]
+
+
+def _planned_rows(db: Session, user: User):
+    planned = db.scalars(
+        select(PlannedWorkout)
+        .where(PlannedWorkout.user_id == user.id)
+        .order_by(PlannedWorkout.date, PlannedWorkout.created_at)
+    )
+    for p in planned:
+        yield {
+            "id": p.id,
+            "plan_id": p.plan_id,
+            **{f: getattr(p, f) for f in PLANNED_VALUES},
+            "template_id": p.template_id,
+            "activity_id": p.activity_id,
+        }
+
+
+def _planned_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(PlannedIn, {**row, "id": None, "tags": row.get("tags") or []})
+    activity_id = _owned(ctx, Activity, _uuid(row.get("activity_id"), "activity_id"), "activity")
+    if activity_id is not None:
+        holder = ctx.db.scalar(
+            select(PlannedWorkout.id).where(PlannedWorkout.activity_id == activity_id)
+        )
+        if holder is not None and holder != row_id:
+            raise RowError(f"activity {activity_id} already fulfils another planned workout")
+    values = {
+        **body.model_dump(include=set(PLANNED_VALUES)),
+        "plan_id": _owned(ctx, TrainingPlan, body.plan_id, "plan"),
+        "template_id": _owned(ctx, WorkoutTemplate, body.template_id, "template"),
+        "activity_id": activity_id,
+    }
+    return _upsert(ctx, PlannedWorkout, row_id, values)
+
+
+SLOT_FIELDS = [f for f in SlotIn.model_fields if f != "template_id"]
+
+
+def _slot_rows(db: Session, user: User):
+    slots = db.scalars(
+        select(ScheduleSlot)
+        .where(ScheduleSlot.user_id == user.id)
+        .order_by(ScheduleSlot.weekday, ScheduleSlot.created_at)
+    )
+    for slot in slots:
+        yield {
+            "id": slot.id,
+            **{f: getattr(slot, f) for f in SLOT_FIELDS},
+            "template_id": slot.template_id,
+        }
+
+
+def _slot_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SlotIn, row)
+    values = {
+        **body.model_dump(include=set(SLOT_FIELDS)),
+        "template_id": _owned(ctx, WorkoutTemplate, body.template_id, "template"),
+    }
+    return _upsert(ctx, ScheduleSlot, row_id, values)
+
+
+GOAL_FIELDS = [f for f in GoalIn.model_fields if f not in ("exercise_id", "race_id")]
+
+
+def _goal_rows(db: Session, user: User):
+    for goal in db.scalars(select(Goal).where(Goal.user_id == user.id).order_by(Goal.created_at)):
+        yield {
+            "id": goal.id,
+            **{f: getattr(goal, f) for f in GOAL_FIELDS},
+            "exercise_id": goal.exercise_id,
+            "race_id": goal.race_id,
+        }
+
+
+def _goal_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(GoalIn, row)
+    values = {
+        **body.model_dump(include=set(GOAL_FIELDS)),
+        "exercise_id": _owned(ctx, Exercise, body.exercise_id, "exercise"),
+        "race_id": _owned(ctx, Race, body.race_id, "race"),
+    }
+    # Like a goal saved in the app: only its kind's fields are kept.
+    for name in ALL_KIND_FIELDS - set(KIND_FIELDS[body.kind]):
+        values[name] = None
+    if values["start_date"] is None:
+        values["start_date"] = dt.date.today()
+    return _upsert(ctx, Goal, row_id, values)
+
+
+MILESTONE_FIELDS = list(MilestoneIn.model_fields)
+
+
+def _milestone_rows(db: Session, user: User):
+    milestones = db.scalars(
+        select(Milestone).where(Milestone.user_id == user.id).order_by(Milestone.date)
+    )
+    for milestone in milestones:
+        yield {"id": milestone.id, **{f: getattr(milestone, f) for f in MILESTONE_FIELDS}}
+
+
+def _milestone_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(MilestoneIn, row)
+    return _upsert(ctx, Milestone, row_id, body.model_dump())
+
+
+FUEL_FIELDS = list(FuelIn.model_fields)
+
+
+def _fuel_rows(db: Session, user: User):
+    products = db.scalars(
+        select(FuelProduct).where(FuelProduct.user_id == user.id).order_by(FuelProduct.created_at)
+    )
+    for product in products:
+        yield {"id": product.id, **{f: getattr(product, f) for f in FUEL_FIELDS}}
+
+
+def _fuel_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    return _upsert(ctx, FuelProduct, row_id, _validated(FuelIn, row).model_dump())
+
+
+SYMPTOM_FIELDS = [f for f in SymptomIn.model_fields if f != "activity_id"]
+
+
+def _symptom_rows(db: Session, user: User):
+    symptoms = db.scalars(
+        select(Symptom).where(Symptom.user_id == user.id).order_by(Symptom.started_on)
+    )
+    for symptom in symptoms:
+        yield {
+            "id": symptom.id,
+            **{f: getattr(symptom, f) for f in SYMPTOM_FIELDS},
+            "activity_id": symptom.activity_id,
+        }
+
+
+def _symptom_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SymptomIn, row)
+    values = {
+        **body.model_dump(include=set(SYMPTOM_FIELDS)),
+        "activity_id": _owned(ctx, Activity, body.activity_id, "activity"),
+    }
+    return _upsert(ctx, Symptom, row_id, values)
+
+
+# In dependency order: a table only refers to tables listed before it.
+TABLES = [
+    Table("profile.csv", list(ProfileUpdate.model_fields), _profile_rows, _profile_load),
+    # Your own types and metrics first: rows in the other files may use them.
+    Table(
+        "activity_types.csv",
+        ["id", "key", *CUSTOM_TYPE_FIELDS],
+        _custom_type_rows,
+        _custom_type_load,
+    ),
+    Table(
+        "metrics.csv",
+        ["id", "key", *CUSTOM_METRIC_FIELDS],
+        _custom_metric_rows,
+        _custom_metric_load,
+    ),
+    Table("exercises.csv", ["id", *EXERCISE_FIELDS], _exercise_rows, _exercise_load),
+    Table("gear.csv", ["id", *GEAR_FIELDS], _gear_rows, _gear_load),
+    Table("templates.csv", ["id", *TEMPLATE_FIELDS], _template_rows, _template_load),
+    Table(
+        "template_items.csv",
+        ["id", "template_id", "position", "exercise_id", *ITEM_VALUES],
+        _item_rows,
+        _item_load,
+    ),
+    Table(
+        "activities.csv",
+        [
+            "id",
+            "date",
+            "start_time",
+            "timezone",
+            *ACTIVITY_PLAIN,
+            "gear_id",
+            "template_id",
+            "source",
+            "external_id",
+        ],
+        _activity_rows,
+        _activity_load,
+    ),
+    Table(
+        "strength_sets.csv",
+        ["id", "activity_id", "position", "exercise_id", "template_item_id", *SET_VALUES],
+        _set_rows,
+        _set_load,
+    ),
+    Table(
+        "measurements.csv",
+        ["id", "metric", "value", "date", "time", "timezone", "note", "source", "external_id"],
+        _measurement_rows,
+        _measurement_load,
+    ),
+    Table("supplements.csv", ["id", *SUPPLEMENT_FIELDS], _supplement_rows, _supplement_load),
+    Table(
+        "supplement_intakes.csv",
+        [
+            "id",
+            "supplement_id",
+            "date",
+            "time",
+            "timezone",
+            "amount",
+            "note",
+            "source",
+            "external_id",
+        ],
+        _intake_rows,
+        _intake_load,
+    ),
+    Table("races.csv", ["id", *RACE_FIELDS, "activity_id"], _race_rows, _race_load),
+    Table("training_plans.csv", ["id", *PLAN_FIELDS, "goal_race_id"], _plan_rows, _plan_load),
+    Table(
+        "planned_workouts.csv",
+        ["id", "plan_id", *PLANNED_VALUES, "template_id", "activity_id"],
+        _planned_rows,
+        _planned_load,
+    ),
+    Table("schedule.csv", ["id", *SLOT_FIELDS, "template_id"], _slot_rows, _slot_load),
+    Table("goals.csv", ["id", *GOAL_FIELDS, "exercise_id", "race_id"], _goal_rows, _goal_load),
+    Table("milestones.csv", ["id", *MILESTONE_FIELDS], _milestone_rows, _milestone_load),
+    Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
+    Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
+]
+TABLE_FILES = {table.file: table for table in TABLES}
+JSON_COLUMNS = {"default_for", "aliases", "extra", "tags"}
+
+
+def write_zip(files: dict[str, bytes]) -> bytes:
+    """CSV files in a .zip with a manifest and a README, in the order the tables load."""
+    buffer = io.BytesIO()
+    counts: dict[str, int] = {}
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for table in TABLES:
+            if table.file not in files:
+                continue
+            content = files[table.file]
+            # A byte-order mark makes Excel read the file as UTF-8.
+            if not content.startswith(b"\xef\xbb\xbf"):
+                content = b"\xef\xbb\xbf" + content
+            text = content.decode("utf-8-sig")
+            counts[table.file] = max(0, len(list(csv.reader(io.StringIO(text)))) - 1)
+            archive.writestr(table.file, content)
+        manifest = {
+            "format": FORMAT,
+            "version": FORMAT_VERSION,
+            "exported_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+            "app_version": __version__,
+            "files": counts,
+        }
+        archive.writestr("manifest.json", json.dumps(manifest, indent=2) + "\n")
+        archive.writestr("README.txt", README)
+    return buffer.getvalue()
+
+
+def export_zip(db: Session, user: User) -> bytes:
+    """Every record of the user as CSV files in a zip, with a manifest and a README."""
+    files: dict[str, bytes] = {}
+    for table in TABLES:
+        text = io.StringIO()
+        writer = csv.DictWriter(text, fieldnames=table.columns, lineterminator="\n")
+        writer.writeheader()
+        for row in table.rows(db, user):
+            writer.writerow({column: _cell(row.get(column)) for column in table.columns})
+        files[table.file] = text.getvalue().encode("utf-8-sig")
+    return write_zip(files)
+
+
+@dataclass
+class Upload:
+    files: dict[str, bytes]
+    # What converting a spreadsheet guessed or skipped, to show with the preview.
+    notes: list[str] = field(default_factory=list)
+
+
+def read_upload(filename: str, content: bytes) -> Upload:
+    """The CSV files in an upload: every known file in a zip, a single CSV named like one, or
+    a training spreadsheet (.xlsx) converted to them."""
+    name = filename.rsplit("/", 1)[-1].lower()
+    if name.endswith(".xlsx"):
+        # Imported here: the converter itself uses the table definitions in this module.
+        from openvitae.services.workbook import WorkbookError, convert, to_csv_files
+
+        try:
+            conversion = convert(content)
+        except WorkbookError as error:
+            raise RowError(str(error)) from None
+        columns = {table.file: table.columns for table in TABLES}
+        return Upload(to_csv_files(conversion, columns), conversion.notes)
+    if name.endswith(".zip"):
+        try:
+            archive = zipfile.ZipFile(io.BytesIO(content))
+        except zipfile.BadZipFile as error:
+            raise RowError("That .zip file couldn't be opened") from error
+        names = {
+            info.filename.rsplit("/", 1)[-1].lower(): info.filename for info in archive.infolist()
+        }
+        if "manifest.json" in names:
+            manifest = json.loads(archive.read(names["manifest.json"]))
+            if manifest.get("format") != FORMAT or manifest.get("version", 0) > FORMAT_VERSION:
+                raise RowError("This file is from a newer or different app; update openVitae first")
+        files = {n: archive.read(original) for n, original in names.items() if n in TABLE_FILES}
+        if not files:
+            raise RowError("No openVitae CSV files found in the .zip")
+        return Upload(files)
+    if name in TABLE_FILES:
+        return Upload({name: content})
+    raise RowError(
+        f"Unknown file {filename!r}. Upload an export .zip, a .csv named like the files in "
+        f"one ({', '.join(TABLE_FILES)}), or a training spreadsheet (.xlsx)"
+    )
+
+
+def import_files(
+    db: Session, user: User, files: dict[str, bytes], *, dry_run: bool
+) -> ImportReport:
+    """Load the files in dependency order. Changes are kept only if every row is valid and
+    ``dry_run`` is false; otherwise everything is rolled back."""
+    # Make sure the profile exists first: creating it commits, which mid-import would also
+    # commit the rows loaded so far, even in a dry run.
+    get_profile(db, user)
+    ctx = Context(db=db, user=user)
+    report = ImportReport()
+    for table in TABLES:
+        if table.file not in files:
+            continue
+        tally = report.tables.setdefault(table.file, TableReport())
+        try:
+            text = files[table.file].decode("utf-8-sig")
+        except UnicodeDecodeError:
+            report.error_count += 1
+            report.errors.append({"file": table.file, "line": None, "message": "Not UTF-8 text"})
+            continue
+        for line, raw in enumerate(csv.DictReader(io.StringIO(text)), start=2):
+            try:
+                outcome = table.load(ctx, _clean(raw, JSON_COLUMNS & set(raw)))
+            except RowError as error:
+                tally.rejected += 1
+                report.error_count += 1
+                if len(report.errors) < MAX_ERRORS:
+                    report.errors.append({"file": table.file, "line": line, "message": str(error)})
+                continue
+            setattr(tally, outcome, getattr(tally, outcome) + 1)
+    if dry_run or report.error_count:
+        db.rollback()
+    else:
+        db.commit()
+    return report

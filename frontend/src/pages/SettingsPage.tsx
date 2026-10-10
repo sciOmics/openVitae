@@ -1,0 +1,29 @@
+import { Container, Stack, Title } from "@mantine/core";
+import { AccessTokensCard } from "../components/settings/AccessTokensCard";
+import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
+import { DataCard } from "../components/settings/DataCard";
+import { OwnCatalogCard } from "../components/settings/OwnCatalogCard";
+import { ProfileCard } from "../components/settings/ProfileCard";
+import { TwoFactorCard } from "../components/settings/TwoFactorCard";
+
+export function SettingsPage() {
+  return (
+    <Container size="sm" p={0}>
+      <Stack>
+        <Title order={2}>Settings</Title>
+        <ProfileCard />
+        <OwnCatalogCard />
+        <Title order={4} mt="sm">
+          Security
+        </Title>
+        <TwoFactorCard />
+        <ChangePasswordCard />
+        <AccessTokensCard />
+        <Title order={4} mt="sm">
+          Data
+        </Title>
+        <DataCard />
+      </Stack>
+    </Container>
+  );
+}

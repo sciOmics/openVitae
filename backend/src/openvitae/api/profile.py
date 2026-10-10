@@ -1,0 +1,99 @@
+"""The signed-in user's profile: name, body facts and display preferences."""
+
+import datetime as dt
+from typing import Annotated, Literal
+
+import tzlocal
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from openvitae.api.common import TimeZoneName, changed_fields
+from openvitae.api.deps import CurrentUser, DbSession
+from openvitae.models import Profile, User
+
+router = APIRouter(prefix="/profile", tags=["profile"])
+
+DistanceUnit = Literal["km", "mi"]
+MassUnit = Literal["kg", "lb"]
+TemperatureUnit = Literal["c", "f"]
+WeekStart = Literal["monday", "sunday"]
+Height = Annotated[float, Field(gt=0.5, lt=2.8, description="Metres")]
+DisplayName = Annotated[str, Field(min_length=1, max_length=128)]
+# Fields a PATCH may set to null; the rest can be changed but not cleared.
+CLEARABLE = frozenset({"height_m", "birth_date"})
+
+
+class ProfileOut(BaseModel):
+    display_name: str
+    height_m: float | None
+    birth_date: dt.date | None
+    timezone: str
+    distance_unit: DistanceUnit
+    weight_unit: MassUnit
+    lifting_unit: MassUnit
+    temperature_unit: TemperatureUnit
+    week_start: WeekStart
+
+
+class ProfileUpdate(BaseModel):
+    display_name: DisplayName | None = None
+    height_m: Height | None = None
+    birth_date: dt.date | None = None
+    timezone: TimeZoneName | None = None
+    distance_unit: DistanceUnit | None = None
+    weight_unit: MassUnit | None = None
+    lifting_unit: MassUnit | None = None
+    temperature_unit: TemperatureUnit | None = None
+    week_start: WeekStart | None = None
+
+
+def new_profile(user: User, timezone: str | None = None) -> Profile:
+    """Defaults for a new account: metric units, and the given or the server's time zone."""
+    return Profile(user_id=user.id, timezone=timezone or tzlocal.get_localzone_name() or "UTC")
+
+
+def get_profile(db: Session, user: User) -> Profile:
+    """The user's profile. Accounts get one at setup; older ones get defaults on first use."""
+    profile = db.get(Profile, user.id)
+    if profile is not None:
+        return profile
+    db.add(new_profile(user))
+    try:
+        db.commit()
+    except IntegrityError:
+        # A concurrent request created it between our read and our write; use theirs.
+        db.rollback()
+    return db.get(Profile, user.id)
+
+
+def _out(user: User, profile: Profile) -> ProfileOut:
+    return ProfileOut(
+        display_name=user.display_name,
+        height_m=profile.height_m,
+        birth_date=profile.birth_date,
+        timezone=profile.timezone,
+        distance_unit=profile.distance_unit,
+        weight_unit=profile.weight_unit,
+        lifting_unit=profile.lifting_unit,
+        temperature_unit=profile.temperature_unit,
+        week_start=profile.week_start,
+    )
+
+
+@router.get("")
+def read_profile(user: CurrentUser, db: DbSession) -> ProfileOut:
+    return _out(user, get_profile(db, user))
+
+
+@router.patch("")
+def update_profile(body: ProfileUpdate, user: CurrentUser, db: DbSession) -> ProfileOut:
+    profile = get_profile(db, user)
+    updates = changed_fields(body, required=frozenset(ProfileUpdate.model_fields) - CLEARABLE)
+    if "display_name" in updates:
+        user.display_name = updates.pop("display_name").strip()
+    for name, value in updates.items():
+        setattr(profile, name, value)
+    db.commit()
+    return _out(user, profile)

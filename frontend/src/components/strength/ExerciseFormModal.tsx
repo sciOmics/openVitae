@@ -1,0 +1,204 @@
+import {
+  Alert,
+  Button,
+  Group,
+  Input,
+  Modal,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+  Textarea,
+} from "@mantine/core";
+import { useForm } from "@mantine/form";
+import { useState } from "react";
+import type { Exercise, ExerciseInput } from "../../api/client";
+import { useCreateExercise, useDeleteExercise, useUpdateExercise } from "../../api/strength";
+import { CATEGORIES, EQUIPMENT } from "../../lib/exercises";
+import type { MassUnit } from "../../lib/units";
+
+type Values = Omit<ExerciseInput, "default_unit"> & {
+  // "profile" means: follow the lifting unit in Settings.
+  default_unit: MassUnit | "profile";
+};
+
+function initial(exercise: Exercise | null, name: string): Values {
+  return {
+    name: exercise?.name ?? name,
+    category: exercise?.category ?? "other",
+    equipment: exercise?.equipment ?? "other",
+    load: exercise?.load ?? "weight",
+    counts: exercise?.counts ?? "reps",
+    per_side: exercise?.per_side ?? false,
+    implements: exercise?.implements ?? 1,
+    default_unit: exercise?.default_unit ?? "profile",
+    notes: exercise?.notes ?? "",
+    archived: exercise?.archived ?? false,
+  };
+}
+
+/** Create an exercise (``exercise`` null) or edit one. */
+export function ExerciseFormModal({
+  opened,
+  exercise,
+  initialName = "",
+  profileUnit,
+  onClose,
+  onSaved,
+}: {
+  opened: boolean;
+  exercise: Exercise | null;
+  initialName?: string;
+  profileUnit: MassUnit;
+  onClose: () => void;
+  onSaved?: (exercise: Exercise) => void;
+}) {
+  return (
+    <Modal opened={opened} onClose={onClose} title={exercise ? "Edit exercise" : "New exercise"}>
+      <ExerciseForm
+        key={exercise?.id ?? `new-${initialName}`}
+        exercise={exercise}
+        initialName={initialName}
+        profileUnit={profileUnit}
+        onDone={(saved) => {
+          if (saved) onSaved?.(saved);
+          onClose();
+        }}
+      />
+    </Modal>
+  );
+}
+
+function ExerciseForm({
+  exercise,
+  initialName,
+  profileUnit,
+  onDone,
+}: {
+  exercise: Exercise | null;
+  initialName: string;
+  profileUnit: MassUnit;
+  onDone: (saved: Exercise | null) => void;
+}) {
+  const create = useCreateExercise();
+  const update = useUpdateExercise();
+  const remove = useDeleteExercise();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const form = useForm<Values>({
+    mode: "controlled",
+    initialValues: initial(exercise, initialName),
+    validate: { name: (value) => (value.trim() ? null : "Give it a name") },
+  });
+  const values = form.values;
+  const error = create.error ?? update.error ?? remove.error;
+
+  function save(v: Values) {
+    const body = {
+      ...v,
+      name: v.name.trim(),
+      notes: v.notes?.trim() || null,
+      default_unit: v.default_unit === "profile" ? null : v.default_unit,
+      implements: v.load === "weight" ? v.implements : 1,
+    };
+    if (exercise) update.mutate({ id: exercise.id, body }, { onSuccess: onDone });
+    else create.mutate(body, { onSuccess: onDone });
+  }
+
+  return (
+    <form onSubmit={form.onSubmit(save)}>
+      <Stack>
+        {error && <Alert color="red">{error.message}</Alert>}
+        <TextInput label="Name" data-autofocus {...form.getInputProps("name")} />
+        <SimpleGrid cols={2}>
+          <Select label="Category" data={CATEGORIES} allowDeselect={false} {...form.getInputProps("category")} />
+          <Select label="Equipment" data={EQUIPMENT} allowDeselect={false} {...form.getInputProps("equipment")} />
+        </SimpleGrid>
+        <Input.Wrapper label="Each set counts">
+          <SegmentedControl
+            fullWidth
+            data={[
+              { value: "reps", label: "Reps" },
+              { value: "time", label: "Time" },
+              { value: "distance", label: "Distance" },
+            ]}
+            {...form.getInputProps("counts")}
+          />
+        </Input.Wrapper>
+        <Input.Wrapper label="Load">
+          <SegmentedControl
+            fullWidth
+            data={[
+              { value: "weight", label: "Weight" },
+              { value: "level", label: "Level or band" },
+              { value: "none", label: "Bodyweight" },
+            ]}
+            {...form.getInputProps("load")}
+          />
+        </Input.Wrapper>
+        {values.load === "weight" && (
+          <SimpleGrid cols={2}>
+            <Input.Wrapper label="Weights" description="A pair is recorded per hand">
+              <SegmentedControl
+                fullWidth
+                data={[
+                  { value: "1", label: "One" },
+                  { value: "2", label: "Pair" },
+                ]}
+                value={String(values.implements)}
+                onChange={(value) => form.setFieldValue("implements", Number(value))}
+              />
+            </Input.Wrapper>
+            <Select
+              label="Unit"
+              description="For e.g. kettlebells sold in kg"
+              data={[
+                { value: "profile", label: `My setting (${profileUnit})` },
+                { value: "kg", label: "kg" },
+                { value: "lb", label: "lb" },
+              ]}
+              allowDeselect={false}
+              {...form.getInputProps("default_unit")}
+            />
+          </SimpleGrid>
+        )}
+        <Switch
+          label="One side at a time"
+          description="Reps or time are counted per side, e.g. 12/side"
+          {...form.getInputProps("per_side", { type: "checkbox" })}
+        />
+        <Textarea label="Notes" autosize minRows={1} {...form.getInputProps("notes")} />
+        {exercise && (
+          <Switch
+            label="Archived"
+            description="Hidden from pickers; past workouts keep it"
+            {...form.getInputProps("archived", { type: "checkbox" })}
+          />
+        )}
+        <Button type="submit" loading={create.isPending || update.isPending}>
+          Save
+        </Button>
+        {exercise &&
+          (confirmDelete ? (
+            <Group gap="xs">
+              <Button color="red" loading={remove.isPending} onClick={() => remove.mutate(exercise.id, { onSuccess: () => onDone(null) })}>
+                Delete it
+              </Button>
+              <Button variant="default" onClick={() => setConfirmDelete(false)}>
+                Keep
+              </Button>
+              <Text size="xs" c="dimmed">
+                Only possible if no template or workout uses it.
+              </Text>
+            </Group>
+          ) : (
+            <Button variant="subtle" color="red" onClick={() => setConfirmDelete(true)}>
+              Delete
+            </Button>
+          ))}
+      </Stack>
+    </form>
+  );
+}

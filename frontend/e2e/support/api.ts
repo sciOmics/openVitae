@@ -1,0 +1,110 @@
+/**
+ * Setting the scene through the API, which is quicker than the UI for data a test only needs to
+ * exist. Requests go through the page's context, so they share its session cookie. Bodies use
+ * the types generated from the backend, so a changed API fails the type check here too.
+ */
+import type { APIRequestContext } from "@playwright/test";
+import type { components } from "../../src/api/schema";
+import { TIME_ZONE } from "./dates";
+
+type Schemas = components["schemas"];
+
+/** The account each test signs in as. */
+export const OWNER = {
+  displayName: "Sam Tester",
+  username: "sam",
+  password: "correct horse battery staple",
+} as const;
+
+// The server refuses state-changing requests without this header (its CSRF protection).
+const CSRF_HEADER = { "X-Requested-With": "openvitae-e2e" };
+
+async function call<T>(
+  request: APIRequestContext,
+  method: "GET" | "POST" | "PATCH",
+  url: string,
+  data?: unknown,
+): Promise<T> {
+  const response = await request.fetch(url, { method, data, headers: CSRF_HEADER });
+  if (!response.ok()) {
+    throw new Error(`${method} ${url} answered ${response.status()}: ${await response.text()}`);
+  }
+  return (await response.json()) as T;
+}
+
+/** First-run setup through the API. The context that sends it is signed in afterwards. */
+export async function createOwner(request: APIRequestContext): Promise<void> {
+  const body: Schemas["SetupIn"] = {
+    username: OWNER.username,
+    display_name: OWNER.displayName,
+    password: OWNER.password,
+    timezone: TIME_ZONE,
+  };
+  await call(request, "POST", "/api/v1/auth/setup", body);
+}
+
+export function updateProfile(request: APIRequestContext, changes: Schemas["ProfileUpdate"]) {
+  return call<Schemas["ProfileOut"]>(request, "PATCH", "/api/v1/profile", changes);
+}
+
+export function addMeasurements(request: APIRequestContext, readings: Schemas["MeasurementIn"][]) {
+  return call<Schemas["MeasurementOut"][]>(request, "POST", "/api/v1/measurements", readings);
+}
+
+export function listMeasurements(request: APIRequestContext, metric: string) {
+  const query = new URLSearchParams({ metric });
+  return call<Schemas["MeasurementOut"][]>(request, "GET", `/api/v1/measurements?${query}`);
+}
+
+export function listSupplements(request: APIRequestContext) {
+  return call<Schemas["SupplementOut"][]>(request, "GET", "/api/v1/supplements");
+}
+
+export function addIntake(request: APIRequestContext, intake: Schemas["IntakeIn"]) {
+  return call<Schemas["IntakeOut"]>(request, "POST", "/api/v1/supplements/intakes", intake);
+}
+
+export function listExercises(request: APIRequestContext) {
+  return call<Schemas["ExerciseOut"][]>(request, "GET", "/api/v1/exercises");
+}
+
+export function createTemplate(request: APIRequestContext, template: Schemas["TemplateIn"]) {
+  return call<Schemas["TemplateOut"]>(request, "POST", "/api/v1/templates", template);
+}
+
+export function getWorkout(request: APIRequestContext, activityId: string) {
+  return call<Schemas["WorkoutOut"]>(request, "GET", `/api/v1/workouts/${activityId}`);
+}
+
+export function createActivity(request: APIRequestContext, activity: Schemas["ActivityIn"]) {
+  return call<Schemas["ActivityOut"]>(request, "POST", "/api/v1/activities", activity);
+}
+
+export function createSlot(request: APIRequestContext, slot: Schemas["SlotIn"]) {
+  return call<Schemas["SlotOut"]>(request, "POST", "/api/v1/schedule", slot);
+}
+
+export function listSchedule(request: APIRequestContext) {
+  return call<Schemas["SlotOut"][]>(request, "GET", "/api/v1/schedule");
+}
+
+export function listPlanned(request: APIRequestContext, query: Record<string, string> = {}) {
+  const params = new URLSearchParams(query);
+  return call<Schemas["PlannedOut"][]>(request, "GET", `/api/v1/planned-workouts?${params}`);
+}
+
+export function listRaces(request: APIRequestContext) {
+  return call<Schemas["RaceOut"][]>(request, "GET", "/api/v1/races");
+}
+
+export function listPlans(request: APIRequestContext) {
+  return call<Schemas["PlanOut"][]>(request, "GET", "/api/v1/plans");
+}
+
+export function logWorkout(request: APIRequestContext, workout: Schemas["WorkoutIn"]) {
+  return call<Schemas["WorkoutOut"]>(request, "POST", "/api/v1/workouts", workout);
+}
+
+export function createGear(request: APIRequestContext, gear: Schemas["GearIn"]) {
+  return call<Schemas["GearOut"]>(request, "POST", "/api/v1/gear", gear);
+}

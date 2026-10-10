@@ -1,0 +1,319 @@
+"""Activities of every type, and the catalog of activity types."""
+
+import datetime as dt
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from pydantic import AfterValidator, BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from openvitae.api.common import (
+    TimeZoneName,
+    changed_fields,
+    get_owned,
+    local_to_utc,
+    utc_to_local_time,
+)
+from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
+from openvitae.api.profile import get_profile
+from openvitae.catalog import Terrain, activity_types
+from openvitae.ids import uuid7
+from openvitae.models import Activity, Gear, StrengthSet, User
+from openvitae.services.planning import link_activity
+
+router = APIRouter(tags=["activities"], dependencies=[UserCatalog])
+
+# Plausibility limits: they catch unit mistakes (e.g. km typed as metres), not real extremes.
+Seconds = Annotated[float, Field(ge=0, le=7 * 86400)]
+Metres = Annotated[float, Field(ge=0, le=1_000_000)]
+Climb = Annotated[float, Field(ge=0, le=20_000)]
+Altitude = Annotated[float, Field(ge=-500, le=9_000)]
+HeartRate = Annotated[int, Field(ge=20, le=250)]
+RecoveryHeartRate = Annotated[int, Field(ge=0, le=200)]
+Cadence = Annotated[int, Field(ge=0, le=300)]
+Calories = Annotated[int, Field(ge=0, le=30_000)]
+Rpe = Annotated[int, Field(ge=1, le=10)]
+Celsius = Annotated[float, Field(ge=-60, le=60)]
+Percent = Annotated[float, Field(ge=0, le=100)]
+Title = Annotated[str, Field(max_length=200)]
+Location = Annotated[str, Field(max_length=200)]
+Notes = Annotated[str, Field(max_length=10_000)]
+
+# Fields an update may change but not clear.
+REQUIRED = frozenset({"type", "date", "timezone", "extra"})
+
+
+def _check_type(key: str) -> str:
+    if key not in activity_types():
+        raise ValueError(f"Unknown activity type: {key}")
+    return key
+
+
+ActivityTypeKey = Annotated[str, AfterValidator(_check_type)]
+
+
+class ActivityIn(BaseModel):
+    """An activity as entered. Times are local to ``timezone`` (default: the profile's)."""
+
+    id: uuid.UUID | None = Field(
+        default=None, description="Optional client-generated id; repeating a create is harmless."
+    )
+    type: ActivityTypeKey
+    title: Title | None = None
+    date: dt.date
+    start_time: dt.time | None = None
+    timezone: TimeZoneName | None = None
+    duration_s: Seconds | None = None
+    moving_s: Seconds | None = None
+    distance_m: Metres | None = None
+    elevation_gain_m: Climb | None = None
+    elevation_loss_m: Climb | None = None
+    start_altitude_m: Altitude | None = None
+    avg_hr: HeartRate | None = None
+    max_hr: HeartRate | None = None
+    recovery_hr: RecoveryHeartRate | None = None
+    avg_cadence: Cadence | None = None
+    calories: Calories | None = None
+    rpe: Rpe | None = None
+    temperature_c: Celsius | None = None
+    humidity_pct: Percent | None = None
+    location: Location | None = None
+    terrain: Terrain | None = None
+    gear_id: uuid.UUID | None = None
+    notes: Notes | None = None
+    extra: dict[str, Any] = Field(default_factory=dict)
+
+
+class ActivityUpdate(BaseModel):
+    """Only the fields sent are changed; send null to clear an optional field."""
+
+    type: ActivityTypeKey | None = None
+    title: Title | None = None
+    date: dt.date | None = None
+    start_time: dt.time | None = None
+    timezone: TimeZoneName | None = None
+    duration_s: Seconds | None = None
+    moving_s: Seconds | None = None
+    distance_m: Metres | None = None
+    elevation_gain_m: Climb | None = None
+    elevation_loss_m: Climb | None = None
+    start_altitude_m: Altitude | None = None
+    avg_hr: HeartRate | None = None
+    max_hr: HeartRate | None = None
+    recovery_hr: RecoveryHeartRate | None = None
+    avg_cadence: Cadence | None = None
+    calories: Calories | None = None
+    rpe: Rpe | None = None
+    temperature_c: Celsius | None = None
+    humidity_pct: Percent | None = None
+    location: Location | None = None
+    terrain: Terrain | None = None
+    gear_id: uuid.UUID | None = None
+    notes: Notes | None = None
+    extra: dict[str, Any] | None = None
+
+
+class ActivityOut(BaseModel):
+    id: uuid.UUID
+    type: str
+    title: str | None
+    date: dt.date
+    start_time: dt.time | None
+    timezone: str | None
+    start_at: dt.datetime | None
+    duration_s: float | None
+    moving_s: float | None
+    distance_m: float | None
+    elevation_gain_m: float | None
+    elevation_loss_m: float | None
+    start_altitude_m: float | None
+    avg_hr: int | None
+    max_hr: int | None
+    recovery_hr: int | None
+    avg_cadence: int | None
+    calories: int | None
+    rpe: int | None
+    temperature_c: float | None
+    humidity_pct: float | None
+    location: str | None
+    terrain: Terrain | None
+    gear_id: uuid.UUID | None
+    notes: str | None
+    extra: dict[str, Any]
+    template_id: uuid.UUID | None
+    source: str
+    external_id: str | None
+    # Derived: moving time (or elapsed time) per kilometre.
+    pace_s_per_km: float | None
+    # Derived: number of strength sets logged with it.
+    set_count: int
+    created_at: dt.datetime
+    updated_at: dt.datetime
+
+
+# Columns copied as-is between the API models and the database model.
+_PLAIN_FIELDS = (
+    "type",
+    "title",
+    "duration_s",
+    "moving_s",
+    "distance_m",
+    "elevation_gain_m",
+    "elevation_loss_m",
+    "start_altitude_m",
+    "avg_hr",
+    "max_hr",
+    "recovery_hr",
+    "avg_cadence",
+    "calories",
+    "rpe",
+    "temperature_c",
+    "humidity_pct",
+    "location",
+    "terrain",
+    "gear_id",
+    "notes",
+    "extra",
+)
+
+
+def _local_start_time(activity: Activity) -> dt.time | None:
+    return utc_to_local_time(activity.start_at, activity.timezone)
+
+
+def _pace(activity: Activity) -> float | None:
+    seconds = activity.moving_s or activity.duration_s
+    if not seconds or not activity.distance_m:
+        return None
+    return seconds / (activity.distance_m / 1000)
+
+
+def activity_out(activity: Activity, set_count: int = 0) -> ActivityOut:
+    return ActivityOut(
+        **{name: getattr(activity, name) for name in _PLAIN_FIELDS},
+        id=activity.id,
+        date=activity.local_date,
+        start_time=_local_start_time(activity),
+        timezone=activity.timezone,
+        start_at=activity.start_at,
+        template_id=activity.template_id,
+        source=activity.source,
+        external_id=activity.external_id,
+        pace_s_per_km=_pace(activity),
+        set_count=set_count,
+        created_at=activity.created_at,
+        updated_at=activity.updated_at,
+    )
+
+
+def _set_counts(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    rows = db.execute(
+        select(StrengthSet.activity_id, func.count())
+        .where(StrengthSet.activity_id.in_(ids))
+        .group_by(StrengthSet.activity_id)
+    )
+    return dict(rows.all())
+
+
+def _out_one(db: Session, activity: Activity) -> ActivityOut:
+    return activity_out(activity, _set_counts(db, [activity.id]).get(activity.id, 0))
+
+
+def _check_gear(db: Session, user: User, gear_id: uuid.UUID | None) -> None:
+    if gear_id is None:
+        return
+    gear = db.get(Gear, gear_id)
+    if gear is None or gear.user_id != user.id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown gear")
+
+
+@router.get("/activities")
+def list_activities(
+    user: CurrentUser,
+    db: DbSession,
+    start: Annotated[dt.date | None, Query(description="First local date to include")] = None,
+    end: Annotated[dt.date | None, Query(description="Last local date to include")] = None,
+    type: Annotated[str | None, Query(description="Only this activity type")] = None,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 500,
+) -> list[ActivityOut]:
+    """Newest first."""
+    query = select(Activity).where(Activity.user_id == user.id)
+    if start:
+        query = query.where(Activity.local_date >= start)
+    if end:
+        query = query.where(Activity.local_date <= end)
+    if type:
+        query = query.where(Activity.type == type)
+    query = query.order_by(
+        Activity.local_date.desc(), Activity.start_at.desc().nulls_last(), Activity.id.desc()
+    ).limit(limit)
+    activities = list(db.scalars(query))
+    counts = _set_counts(db, [a.id for a in activities])
+    return [activity_out(a, counts.get(a.id, 0)) for a in activities]
+
+
+@router.post("/activities", status_code=status.HTTP_201_CREATED)
+def create_activity(
+    body: ActivityIn, response: Response, user: CurrentUser, db: DbSession
+) -> ActivityOut:
+    if body.id is not None and (existing := db.get(Activity, body.id)) is not None:
+        if existing.user_id != user.id:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail="Id already in use")
+        response.status_code = status.HTTP_200_OK  # a retried request
+        return _out_one(db, existing)
+    _check_gear(db, user, body.gear_id)
+    timezone = body.timezone or get_profile(db, user).timezone
+    activity = Activity(
+        id=body.id or uuid7(),
+        user_id=user.id,
+        local_date=body.date,
+        start_at=local_to_utc(body.date, body.start_time, timezone),
+        timezone=timezone,
+        **{name: getattr(body, name) for name in _PLAIN_FIELDS},
+    )
+    db.add(activity)
+    db.flush()
+    link_activity(db, activity)
+    db.commit()
+    return _out_one(db, activity)
+
+
+@router.get("/activities/{activity_id}")
+def read_activity(activity_id: uuid.UUID, user: CurrentUser, db: DbSession) -> ActivityOut:
+    return _out_one(db, get_owned(db, Activity, activity_id, user))
+
+
+@router.patch("/activities/{activity_id}")
+def update_activity(
+    activity_id: uuid.UUID, body: ActivityUpdate, user: CurrentUser, db: DbSession
+) -> ActivityOut:
+    activity = get_owned(db, Activity, activity_id, user)
+    updates = changed_fields(body, required=REQUIRED)
+    if "gear_id" in updates:
+        _check_gear(db, user, updates["gear_id"])
+
+    # Date, time and time zone together determine the stored UTC start.
+    timing = {"date", "start_time", "timezone"} & updates.keys()
+    if timing:
+        date = updates.pop("date", activity.local_date)
+        timezone = updates.pop("timezone", activity.timezone) or "UTC"
+        start_time = updates.pop("start_time", _local_start_time(activity))
+        activity.local_date = date
+        activity.timezone = timezone
+        activity.start_at = local_to_utc(date, start_time, timezone)
+
+    for name, value in updates.items():
+        setattr(activity, name, value)
+    if timing or "type" in updates:
+        db.flush()
+        link_activity(db, activity)
+    db.commit()
+    return _out_one(db, activity)
+
+
+@router.delete("/activities/{activity_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_activity(activity_id: uuid.UUID, user: CurrentUser, db: DbSession) -> None:
+    db.delete(get_owned(db, Activity, activity_id, user))
+    db.commit()

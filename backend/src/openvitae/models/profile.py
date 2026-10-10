@@ -1,0 +1,29 @@
+import uuid
+from datetime import date
+
+from sqlalchemy import ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from openvitae.models.base import Base, Timestamps
+
+
+class Profile(Timestamps, Base):
+    """Per-user preferences, plus body facts that derived values need (e.g. height for BMI).
+
+    Values are stored in SI units; the unit fields only control how the app displays them.
+    """
+
+    __tablename__ = "profiles"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    height_m: Mapped[float | None]
+    birth_date: Mapped[date | None]
+    # Where "today" is, for day-based records and weekly totals. IANA name, e.g. America/New_York.
+    timezone: Mapped[str] = mapped_column(String(64))
+    distance_unit: Mapped[str] = mapped_column(String(2), default="km")  # km | mi
+    weight_unit: Mapped[str] = mapped_column(String(2), default="kg")  # body weight: kg | lb
+    lifting_unit: Mapped[str] = mapped_column(String(2), default="kg")  # new exercises: kg | lb
+    temperature_unit: Mapped[str] = mapped_column(String(1), default="c")  # c | f
+    week_start: Mapped[str] = mapped_column(String(6), default="monday")  # monday | sunday

@@ -1,0 +1,288 @@
+import {
+  Alert,
+  Button,
+  Card,
+  Center,
+  Chip,
+  Container,
+  Group,
+  Loader,
+  NumberInput,
+  ScrollArea,
+  SegmentedControl,
+  SimpleGrid,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from "@mantine/core";
+import { useForm } from "@mantine/form";
+import { notifications } from "@mantine/notifications";
+import { IconPlus } from "@tabler/icons-react";
+import { useState } from "react";
+import type { Metric, SeriesPoint } from "../api/client";
+import { useGoals } from "../api/goals";
+import { useCreateMeasurements, useMeasurementSeries, useMetrics } from "../api/measurements";
+import { useProfile } from "../api/profile";
+import { MetricChart } from "../components/body/MetricChart";
+import { MetricSummary } from "../components/body/MetricSummary";
+import { AddReadingModal, EditReadingModal } from "../components/body/ReadingModals";
+import { useUnits } from "../hooks/useUnits";
+import { addDays, formatDayLabel, nowTime, todayIso } from "../lib/dates";
+import { formatMetric, metricDisplay } from "../lib/metrics";
+import type { MassUnit } from "../lib/units";
+
+const RANGES = [
+  { value: "30", label: "1M" },
+  { value: "91", label: "3M" },
+  { value: "182", label: "6M" },
+  { value: "365", label: "1Y" },
+  { value: "all", label: "All" },
+];
+
+/** Weight and body fat from one step on the scale, saved together. */
+function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
+  const create = useCreateMeasurements();
+  const weight = metricDisplay("body_weight", weightUnit);
+  const form = useForm({
+    mode: "controlled",
+    initialValues: { weight: "" as number | string, bodyFat: "" as number | string, date: todayIso() },
+    validate: {
+      weight: (value, values) =>
+        value === "" && values.bodyFat === "" ? "Enter weight, body fat or both" : null,
+    },
+  });
+
+  function save(values: typeof form.values) {
+    const time = values.date === todayIso() ? nowTime() : null;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const readings = [
+      values.weight !== "" && {
+        metric: "body_weight",
+        value: weight.fromDisplay(Number(values.weight)),
+      },
+      values.bodyFat !== "" && { metric: "body_fat", value: Number(values.bodyFat) },
+    ].filter((r): r is { metric: string; value: number } => Boolean(r));
+    create.mutate(
+      readings.map((r) => ({ ...r, date: values.date, time, timezone })),
+      {
+        onSuccess: () => {
+          notifications.show({ message: "Weigh-in saved" });
+          form.setValues({ weight: "", bodyFat: "" });
+        },
+      },
+    );
+  }
+
+  return (
+    <Card withBorder>
+      <form onSubmit={form.onSubmit(save)}>
+        <Stack gap="sm">
+          <Text fw={600}>Weigh-in</Text>
+          {create.isError && <Alert color="red">{create.error.message}</Alert>}
+          <SimpleGrid cols={3} spacing="xs">
+            <NumberInput
+              label={`Weight (${weight.unit})`}
+              decimalScale={1}
+              inputMode="decimal"
+              hideControls
+              {...form.getInputProps("weight")}
+            />
+            <NumberInput
+              label="Body fat (%)"
+              decimalScale={1}
+              inputMode="decimal"
+              hideControls
+              {...form.getInputProps("bodyFat")}
+            />
+            <TextInput label="Date" type="date" {...form.getInputProps("date")} />
+          </SimpleGrid>
+          <Button type="submit" loading={create.isPending}>
+            Save weigh-in
+          </Button>
+        </Stack>
+      </form>
+    </Card>
+  );
+}
+
+function ReadingsTable({
+  points,
+  metric,
+  weightUnit,
+  onOpen,
+}: {
+  points: SeriesPoint[];
+  metric: Metric;
+  weightUnit: MassUnit;
+  onOpen: (point: SeriesPoint) => void;
+}) {
+  const display = metricDisplay(metric.key, weightUnit);
+  const newestFirst = [...points].reverse();
+  return (
+    <Table highlightOnHover verticalSpacing="xs" style={{ fontVariantNumeric: "tabular-nums" }}>
+      <Table.Thead>
+        <Table.Tr>
+          <Table.Th>Date</Table.Th>
+          <Table.Th ta="right">Reading</Table.Th>
+          <Table.Th ta="right">Trend</Table.Th>
+        </Table.Tr>
+      </Table.Thead>
+      <Table.Tbody>
+        {newestFirst.map((point) => (
+          <Table.Tr
+            key={point.id}
+            onClick={() => onOpen(point)}
+            // Reachable by keyboard too: Tab to a row, Enter or Space to edit it.
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onOpen(point);
+              }
+            }}
+            aria-label={`Edit reading from ${formatDayLabel(point.date)}`}
+            style={{ cursor: "pointer" }}
+          >
+            <Table.Td>
+              {formatDayLabel(point.date)}
+              {point.time && (
+                <Text span c="dimmed" size="sm">
+                  {" "}
+                  {point.time.slice(0, 5)}
+                </Text>
+              )}
+            </Table.Td>
+            <Table.Td ta="right">{formatMetric(point.value, display)}</Table.Td>
+            <Table.Td ta="right" c="dimmed">
+              {formatMetric(point.trend, display)}
+            </Table.Td>
+          </Table.Tr>
+        ))}
+      </Table.Tbody>
+    </Table>
+  );
+}
+
+export function BodyPage() {
+  const units = useUnits();
+  const profile = useProfile();
+  const metrics = useMetrics();
+  const [metricKey, setMetricKey] = useState("body_weight");
+  const [range, setRange] = useState("91");
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<SeriesPoint | null>(null);
+  const series = useMeasurementSeries(metricKey);
+  const goals = useGoals();
+
+  if (!metrics.data || !units.ready) {
+    return (
+      <Center py="xl">
+        <Loader />
+      </Center>
+    );
+  }
+  const metric = metrics.data.find((m) => m.key === metricKey)!;
+  const display = metricDisplay(metricKey, units.mass);
+  // The nearest open goal for this measurement, drawn on the chart.
+  const goal = goals.data?.find(
+    (g) => g.kind === "metric" && g.metric === metricKey && !g.archived && !g.achieved_on,
+  );
+  const allPoints = series.data?.metric.key === metricKey ? series.data.points : [];
+  const cutoff = range === "all" ? null : addDays(todayIso(), -Number(range));
+  const visible = cutoff ? allPoints.filter((p) => p.date >= cutoff) : allPoints;
+
+  return (
+    <Container size="sm" p={0}>
+      <Stack>
+        <Group justify="space-between">
+          <Title order={2}>Body</Title>
+          <Button variant="default" leftSection={<IconPlus size={18} />} onClick={() => setAdding(true)}>
+            Add reading
+          </Button>
+        </Group>
+
+        <WeighInCard weightUnit={units.mass} />
+
+        {/* One filter row; it scopes the chart and the table below it. */}
+        <Stack gap="xs">
+          <ScrollArea type="never">
+            <Chip.Group value={metricKey} onChange={(value) => setMetricKey(value as string)}>
+              <Group gap="xs" wrap="nowrap">
+                {metrics.data.filter((m) => !m.archived || m.key === metricKey).map((m) => (
+                  <Chip key={m.key} value={m.key} size="sm">
+                    {m.name}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+          </ScrollArea>
+          <SegmentedControl data={RANGES} value={range} onChange={setRange} size="xs" />
+        </Stack>
+
+        {series.isError && <Alert color="red">{series.error.message}</Alert>}
+        {series.isSuccess && allPoints.length === 0 ? (
+          <Text c="dimmed" ta="center" py="xl">
+            No {metric.name.toLowerCase()} readings yet.
+          </Text>
+        ) : (
+          <div style={{ opacity: series.isPlaceholderData ? 0.5 : 1 }}>
+            <Stack>
+              <MetricSummary
+                metric={metric}
+                points={allPoints}
+                display={display}
+                heightM={profile.data?.height_m ?? null}
+              />
+              <Card withBorder padding="sm">
+                <Text fw={600}>{metric.name}</Text>
+                {visible.length > 0 ? (
+                  <MetricChart
+                    points={visible}
+                    display={display}
+                    name={metric.name}
+                    goal={goal?.target_value ?? undefined}
+                  />
+                ) : (
+                  <Text size="sm" c="dimmed" py="md">
+                    No readings in this period.
+                  </Text>
+                )}
+              </Card>
+              {visible.length > 0 && (
+                <Card withBorder padding="sm">
+                  <Text fw={600} mb={4}>
+                    Readings
+                  </Text>
+                  <ReadingsTable
+                    points={visible}
+                    metric={metric}
+                    weightUnit={units.mass}
+                    onOpen={setEditing}
+                  />
+                </Card>
+              )}
+            </Stack>
+          </div>
+        )}
+      </Stack>
+
+      <AddReadingModal
+        // A fresh form for the measurement on screen, so it's the one offered.
+        key={metricKey}
+        opened={adding}
+        onClose={() => setAdding(false)}
+        metrics={metrics.data.filter((m) => !m.archived)}
+        initialMetric={metricKey}
+        weightUnit={units.mass}
+      />
+      <EditReadingModal
+        point={editing}
+        metric={metric}
+        weightUnit={units.mass}
+        onClose={() => setEditing(null)}
+      />
+    </Container>
+  );
+}

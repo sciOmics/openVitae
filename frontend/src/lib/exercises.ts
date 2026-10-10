@@ -1,0 +1,46 @@
+/** Labels for exercise categories and equipment, in display order. */
+
+export const CATEGORIES = [
+  { value: "push", label: "Push" },
+  { value: "pull", label: "Pull" },
+  { value: "legs", label: "Legs" },
+  { value: "core", label: "Core" },
+  { value: "mobility", label: "Mobility" },
+  { value: "rehab", label: "Rehab" },
+  { value: "cardio", label: "Cardio" },
+  { value: "other", label: "Other" },
+];
+
+export const EQUIPMENT = [
+  { value: "barbell", label: "Barbell" },
+  { value: "dumbbell", label: "Dumbbell" },
+  { value: "kettlebell", label: "Kettlebell" },
+  { value: "cable", label: "Cable machine" },
+  { value: "machine", label: "Machine" },
+  { value: "band", label: "Band" },
+  { value: "bodyweight", label: "Bodyweight" },
+  { value: "other", label: "Other" },
+];
+
+const CATEGORY_LABELS = new Map(CATEGORIES.map((c) => [c.value, c.label]));
+
+export const categoryLabel = (category: string) => CATEGORY_LABELS.get(category) ?? category;
+
+/** How an exercise's sets are recorded, in words: "Reps × pair of weights, per side". */
+export function describeShape(exercise: {
+  counts: string;
+  load: string;
+  implements: number;
+  per_side: boolean;
+}): string {
+  const count = { reps: "Reps", time: "Time", distance: "Distance" }[exercise.counts] ?? "Reps";
+  const load =
+    exercise.load === "weight"
+      ? exercise.implements > 1
+        ? " × pair of weights"
+        : " × weight"
+      : exercise.load === "level"
+        ? " × level or band"
+        : "";
+  return `${count}${load}${exercise.per_side ? ", per side" : ""}`;
+}

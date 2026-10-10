@@ -1,0 +1,254 @@
+"""First-run setup, sign-in (with an optional second factor), sign-out and password changes."""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from openvitae.api.common import TimeZoneName
+from openvitae.api.deps import (
+    SESSION_COOKIE,
+    AppSettings,
+    BrowserOnly,
+    CurrentSession,
+    CurrentUser,
+    DbSession,
+    OptionalAuthSession,
+    require_password,
+    too_many_attempts,
+)
+from openvitae.api.profile import new_profile
+from openvitae.config import Settings
+from openvitae.models import User
+from openvitae.security import (
+    burn_password_check,
+    hash_password,
+    password_needs_rehash,
+    verify_password,
+)
+from openvitae.services.accounts import create_session, revoke_other_sessions, verify_second_factor
+from openvitae.services.exercises import add_starter_exercises
+
+router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[BrowserOnly])
+
+# Holds a pending two-factor sign-in between the password step and the code step.
+TWO_FACTOR_COOKIE = "openvitae_2fa"
+TWO_FACTOR_COOKIE_PATH = "/api/v1/auth"
+
+Username = Annotated[str, Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")]
+NewPassword = Annotated[str, Field(min_length=12, max_length=1024)]
+# Re-entering an existing password: no length rule beyond a sanity cap.
+CurrentPassword = Annotated[str, Field(max_length=1024)]
+SecondFactorCode = Annotated[str, Field(min_length=6, max_length=32)]
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    username: str
+    display_name: str
+    is_owner: bool
+    two_factor_enabled: bool
+
+
+class AuthStatus(BaseModel):
+    setup_required: bool
+    user: UserOut | None
+
+
+class SetupIn(BaseModel):
+    username: Username
+    display_name: Annotated[str, Field(min_length=1, max_length=128)]
+    password: NewPassword
+    # The browser's time zone, a better default than the server's (often UTC in a container).
+    timezone: TimeZoneName | None = None
+
+
+class LoginIn(BaseModel):
+    username: Annotated[str, Field(max_length=64)]
+    password: CurrentPassword
+
+
+class LoginResult(BaseModel):
+    """Either the signed-in user, or a request for the second-factor code."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    user: UserOut | None = None
+    two_factor_required: bool = False
+
+
+class SecondFactorIn(BaseModel):
+    code: SecondFactorCode
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: CurrentPassword
+    new_password: NewPassword
+
+
+def _has_users(db: Session) -> bool:
+    return db.scalar(select(User.id).limit(1)) is not None
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _sign_in(
+    db: Session, user: User, request: Request, response: Response, settings: Settings
+) -> LoginResult:
+    token = create_session(db, user, request.headers.get("user-agent"), settings)
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.session_max_days * 86400,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+    )
+    return LoginResult(user=UserOut.model_validate(user))
+
+
+@router.get("/status")
+def auth_status(db: DbSession, auth: OptionalAuthSession) -> AuthStatus:
+    return AuthStatus(
+        setup_required=not _has_users(db),
+        user=UserOut.model_validate(auth.user) if auth else None,
+    )
+
+
+@router.post("/setup", status_code=status.HTTP_201_CREATED)
+def setup(
+    body: SetupIn, request: Request, response: Response, db: DbSession, settings: AppSettings
+) -> UserOut:
+    """Create the owner account. Only allowed while no account exists."""
+    if _has_users(db):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Setup has already been completed")
+    user = User(
+        username=body.username.lower(),
+        display_name=body.display_name.strip(),
+        password_hash=hash_password(body.password),
+        is_owner=True,
+    )
+    db.add(user)
+    db.flush()
+    db.add(new_profile(user, body.timezone))
+    add_starter_exercises(db, user)
+    return _sign_in(db, user, request, response, settings).user
+
+
+@router.post("/login")
+def login(
+    body: LoginIn, request: Request, response: Response, db: DbSession, settings: AppSettings
+) -> LoginResult:
+    username = body.username.strip().lower()
+    by_ip = request.app.state.login_throttle_by_ip
+    by_user = request.app.state.login_throttle_by_user
+    ip = _client_ip(request)
+    if wait := max(by_ip.retry_after(ip) or 0, by_user.retry_after(username) or 0):
+        raise too_many_attempts(wait)
+
+    user = db.scalar(select(User).where(User.username == username))
+    if user is None:
+        burn_password_check(body.password)
+    if user is None or not verify_password(user.password_hash, body.password):
+        by_ip.record_failure(ip)
+        by_user.record_failure(username)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
+
+    if password_needs_rehash(user.password_hash):
+        user.password_hash = hash_password(body.password)
+        db.commit()
+
+    if user.two_factor_enabled:
+        # Throttles are only reset once the code is also right, so a stolen password
+        # doesn't buy unlimited code guesses.
+        token = request.app.state.two_factor_challenges.create(user.id, username)
+        response.set_cookie(
+            TWO_FACTOR_COOKIE,
+            token,
+            max_age=int(request.app.state.two_factor_challenges.ttl_seconds),
+            path=TWO_FACTOR_COOKIE_PATH,
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="strict",
+        )
+        return LoginResult(two_factor_required=True)
+
+    by_ip.reset(ip)
+    by_user.reset(username)
+    return _sign_in(db, user, request, response, settings)
+
+
+@router.post("/login/2fa")
+def login_second_factor(
+    body: SecondFactorIn,
+    request: Request,
+    response: Response,
+    db: DbSession,
+    settings: AppSettings,
+) -> LoginResult:
+    """Finish a sign-in with an authenticator code or a recovery code."""
+    challenges = request.app.state.two_factor_challenges
+    token = request.cookies.get(TWO_FACTOR_COOKIE)
+    pending = challenges.get(token) if token else None
+    if pending is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, detail="Sign-in timed out. Enter your password again."
+        )
+    throttle = request.app.state.two_factor_throttle
+    if wait := throttle.retry_after(pending.username):
+        raise too_many_attempts(wait)
+
+    user = db.get(User, pending.user_id)
+    if user is None or not verify_second_factor(db, user, body.code, settings):
+        throttle.record_failure(pending.username)
+        challenges.record_failure(token)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect code")
+
+    challenges.discard(token)
+    throttle.reset(pending.username)
+    request.app.state.login_throttle_by_ip.reset(_client_ip(request))
+    request.app.state.login_throttle_by_user.reset(pending.username)
+    response.delete_cookie(
+        TWO_FACTOR_COOKIE,
+        path=TWO_FACTOR_COOKIE_PATH,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="strict",
+    )
+    return _sign_in(db, user, request, response, settings)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    response: Response, db: DbSession, auth: OptionalAuthSession, settings: AppSettings
+) -> None:
+    if auth is not None:
+        db.delete(auth)
+        db.commit()
+    response.delete_cookie(
+        SESSION_COOKIE, httponly=True, secure=settings.cookie_secure, samesite="lax"
+    )
+
+
+@router.get("/me")
+def me(user: CurrentUser) -> UserOut:
+    return UserOut.model_validate(user)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    body: PasswordChangeIn, request: Request, db: DbSession, auth: CurrentSession
+) -> None:
+    """Change the password and sign out every other browser."""
+    user = auth.user
+    require_password(request, user, body.current_password)
+    user.password_hash = hash_password(body.new_password)
+    revoke_other_sessions(db, user, keep=auth)
+    db.commit()

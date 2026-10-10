@@ -1,0 +1,50 @@
+/// <reference types="vitest/config" />
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: "autoUpdate",
+      // Register the service worker from a separate file; the server's CSP forbids inline scripts.
+      injectRegister: "script",
+      includeAssets: ["favicon.ico", "logo.svg", "apple-touch-icon-180x180.png"],
+      manifest: {
+        name: "openVitae",
+        short_name: "openVitae",
+        description: "Self-hosted health and fitness tracker",
+        theme_color: "#0ca678",
+        background_color: "#ffffff",
+        display: "standalone",
+        start_url: "/",
+        scope: "/",
+        icons: [
+          { src: "pwa-64x64.png", sizes: "64x64", type: "image/png" },
+          { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
+          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "maskable-icon-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+      workbox: {
+        navigateFallback: "/index.html",
+        // Never answer API requests (or the API docs) from the offline cache.
+        navigateFallbackDenylist: [/^\/api\//],
+      },
+    }),
+  ],
+  server: {
+    // `pnpm dev` serves the app on :5173 and forwards API calls to the backend.
+    proxy: { "/api": "http://127.0.0.1:8000" },
+  },
+  test: {
+    // Unit tests sit next to the code; the Playwright tests in e2e/ run with `pnpm e2e`.
+    include: ["src/**/*.test.{ts,tsx}"],
+  },
+});

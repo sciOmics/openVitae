@@ -1,0 +1,43 @@
+# --- Personal data: never commit (this repository is intended to become public) ---
+/Run Training.xlsx
+/Fitness.md
+/private/
+/*.xlsx
+/*.xls
+/*.csv
+/*.fit
+/*.gpx
+/*.tcx
+/*.zip
+
+# --- Local runtime data ---
+/data/
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# --- Node / frontend ---
+node_modules/
+frontend/dist/
+frontend/dev-dist/
+frontend/playwright-report/
+frontend/test-results/
+
+# --- Tools / OS ---
+.claude/settings.local.json
+.claude/worktrees/
+.DS_Store

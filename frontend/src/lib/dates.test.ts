@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import {
+  addDays,
+  formatWeekLabel,
+  formatWeekRange,
+  todayIso,
+  weekDays,
+  weekdayIndex,
+  weekStartOf,
+} from "./dates";
+
+describe("dates", () => {
+  it("adds days across month and year ends", () => {
+    expect(addDays("2026-02-28", 1)).toBe("2026-03-01");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-03-08", -7)).toBe("2026-03-01");
+  });
+
+  it("finds the start of the week", () => {
+    // 2026-10-04 is a Sunday.
+    expect(weekStartOf("2026-10-04", "monday")).toBe("2026-09-28");
+    expect(weekStartOf("2026-10-04", "sunday")).toBe("2026-10-04");
+    expect(weekStartOf("2026-10-05", "monday")).toBe("2026-10-05");
+  });
+
+  it("labels recent weeks in words", () => {
+    const today = "2026-10-09";
+    expect(formatWeekLabel("2026-10-05", "monday", today)).toBe("This week");
+    expect(formatWeekLabel("2026-09-28", "monday", today)).toBe("Last week");
+    expect(formatWeekLabel("2026-10-12", "monday", today)).toBe("Next week");
+    expect(formatWeekLabel("2026-09-21", "monday", today)).toMatch(/^Week of /);
+  });
+
+  it("spells out a week's span, naming the month again when it changes", () => {
+    expect(formatWeekRange("2026-10-05")).toMatch(/^\S+ 5 – 11$/);
+    expect(formatWeekRange("2026-09-28")).toMatch(/^\S+ 28 – \S+ 4$/);
+    expect(weekDays("2026-09-28")).toEqual([
+      "2026-09-28",
+      "2026-09-29",
+      "2026-09-30",
+      "2026-10-01",
+      "2026-10-02",
+      "2026-10-03",
+      "2026-10-04",
+    ]);
+  });
+
+  it("numbers weekdays from Monday", () => {
+    expect(["2026-10-05", "2026-10-06", "2026-10-11"].map(weekdayIndex)).toEqual([0, 1, 6]);
+  });
+
+  it("uses the device's local date for today", () => {
+    expect(todayIso(new Date(2026, 9, 9, 23, 30))).toBe("2026-10-09");
+  });
+});

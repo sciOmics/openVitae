@@ -1,0 +1,42 @@
+"""SQLAlchemy models. Importing this package registers every table on ``Base.metadata``."""
+
+from openvitae.models.activity import Activity, Gear
+from openvitae.models.base import Base
+from openvitae.models.catalog import CustomActivityType, CustomMetric
+from openvitae.models.fuel import FuelProduct
+from openvitae.models.goals import Goal, Milestone
+from openvitae.models.measurement import Measurement
+from openvitae.models.planning import PlannedWorkout, Race, ScheduleSlot, TrainingPlan
+from openvitae.models.profile import Profile
+from openvitae.models.strength import Exercise, StrengthSet, TemplateItem, WorkoutTemplate
+from openvitae.models.supplement import Supplement, SupplementIntake
+from openvitae.models.symptom import Symptom
+from openvitae.models.user import AccessToken, AuthSession, RecoveryCode, User
+
+__all__ = [
+    "AccessToken",
+    "Activity",
+    "AuthSession",
+    "Base",
+    "CustomActivityType",
+    "CustomMetric",
+    "Exercise",
+    "FuelProduct",
+    "Gear",
+    "Goal",
+    "Measurement",
+    "Milestone",
+    "PlannedWorkout",
+    "Profile",
+    "Race",
+    "RecoveryCode",
+    "ScheduleSlot",
+    "StrengthSet",
+    "Supplement",
+    "SupplementIntake",
+    "Symptom",
+    "TemplateItem",
+    "TrainingPlan",
+    "User",
+    "WorkoutTemplate",
+]

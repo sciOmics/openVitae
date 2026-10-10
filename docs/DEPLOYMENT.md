@@ -1,0 +1,138 @@
+# Deploying on a Synology NAS
+
+This guide runs openVitae in Container Manager behind DSM's reverse proxy, at an HTTPS address such as `https://fitness.example.com`. Other Docker hosts work the same way: run the container from [`docker-compose.yml`](../docker-compose.yml) and put any HTTPS reverse proxy in front of it.
+
+## Before you start
+
+- DSM 7.2 or later with Container Manager installed.
+- A hostname for the app that points to your NAS (for example a subdomain of your own domain), and a TLS certificate that covers it (Control Panel → Security → Certificate). The web app can only be installed on phones over HTTPS.
+- SSH access to the NAS for a few one-off commands (Control Panel → Terminal & SNMP).
+
+## 1. Make the image available
+
+CI publishes `ghcr.io/sciomics/openvitae` for both Intel/AMD and ARM NAS models. If the package is private, sign the NAS in to the GitHub container registry once. Use a GitHub personal access token with the `read:packages` scope as the password:
+
+```sh
+sudo docker login ghcr.io -u <github-username>
+```
+
+Alternatively, make the package public in its GitHub package settings. The image contains no personal data.
+
+## 2. Create the folder and find your user IDs
+
+1. In File Station, create the folder `docker/openvitae`, i.e. `/volume1/docker/openvitae`.
+2. Over SSH, find the user and group IDs that should own the data:
+
+   ```sh
+   id <your-dsm-username>   # e.g. uid=1026(you) gid=100(users)
+   ```
+
+## 3. Create the Container Manager project
+
+In Container Manager → Project → Create:
+
+- **Project name:** `openvitae`
+- **Path:** `/volume1/docker/openvitae`
+- **Source:** create a `docker-compose.yml` and paste in the one from this repository.
+
+Then edit three values:
+
+- `TZ`: your time zone.
+- `PUID` and `PGID`: the IDs from step 2.
+- The port: keep `127.0.0.1:8240:8000` unless 8240 is already in use on the NAS.
+
+Finish the wizard, and Container Manager pulls the image and starts the container. Your data lives in `/volume1/docker/openvitae/data`.
+
+## 4. Add a reverse-proxy rule
+
+In Control Panel → Login Portal → Advanced → Reverse Proxy → Create:
+
+| Setting | Value |
+|---|---|
+| Source protocol | HTTPS |
+| Source hostname | `fitness.example.com` |
+| Source port | 443 |
+| Enable HSTS | on |
+| Destination protocol | HTTP |
+| Destination hostname | `localhost` |
+| Destination port | `8240` |
+
+Then, in Control Panel → Security → Certificate → Settings, assign your certificate to the new entry.
+
+The container port is published on `127.0.0.1` only, so the app can be reached only through this rule and is always served over HTTPS.
+
+## 5. First run
+
+1. Open `https://fitness.example.com` and create the owner account. After that, registration is closed.
+2. Go to Settings → Security and turn on two-factor sign-in, especially if the address is reachable from the internet. Save the recovery codes it shows you.
+
+## 6. Install the app on your phone
+
+- **iPhone:** open the address in Safari → Share → Add to Home Screen.
+- **Android, including GrapheneOS (Vanadium):** open the address → ⋮ menu → Add to Home screen (or Install app).
+
+## 7. Scripts and phone shortcuts (optional)
+
+To log a weigh-in from an iPhone shortcut or fetch your data from a script, make a token in Settings → Security → Access tokens. It's shown once; keep it like a password. Make it read only unless it needs to change things. Send it in a header:
+
+```sh
+curl -H "Authorization: Bearer ovt_…" https://fitness.example.com/api/v1/measurements/summary
+curl -X POST -H "Authorization: Bearer ovt_…" -H "Content-Type: application/json" \
+  -d '[{"metric": "body_weight", "value": 72.3, "date": "2026-10-09"}]' \
+  https://fitness.example.com/api/v1/measurements
+```
+
+In the Shortcuts app, use "Get contents of URL" with the same header. The API is described at `/api/docs` on your server.
+
+## Updating
+
+Over SSH:
+
+```sh
+cd /volume1/docker/openvitae
+sudo docker compose pull
+sudo docker compose up -d
+```
+
+On older Container Manager versions, the command is `docker-compose` instead of `docker compose`. Database migrations run automatically at startup. A backup is written to `data/backups` before any schema change.
+
+## Backups
+
+- Every night at 03:00 (container time zone), a consistent snapshot of the database is written to `data/backups`; the last 14 are kept.
+- Add `/volume1/docker/openvitae/data` to a Hyper Backup task with client-side encryption enabled, because it contains health data.
+- Back up the whole folder, not just the database. `data/secrets/server.key` decrypts the two-factor secrets stored in the database. A database restored without its key can't check two-factor codes; if that happens, use `disable-2fa` below.
+- **To restore:**
+  1. Stop the project.
+  2. Replace `data/openvitae.db` with a backup file, and delete `openvitae.db-wal` and `openvitae.db-shm` if they exist.
+  3. Start the project again.
+
+## Maintenance commands
+
+Run command-line tasks through the entrypoint, so they run as the data owner instead of root:
+
+```sh
+sudo docker exec -it openvitae entrypoint.sh openvitae backup
+sudo docker exec -it openvitae entrypoint.sh openvitae reset-password <username>
+# Lost your phone and your recovery codes? This turns two-factor sign-in off:
+sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
+```
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `TZ` | `Etc/UTC` | Time zone (nightly backup time, log timestamps) |
+| `PUID` / `PGID` | `1000` / `1000` | Owner of the files in `/data` |
+| `OPENVITAE_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxy addresses whose `X-Forwarded-*` headers are trusted |
+| `OPENVITAE_COOKIE_SECURE` | `true` | Set to `false` only for plain-HTTP local testing |
+| `OPENVITAE_SESSION_IDLE_DAYS` | `30` | Sign out after this many days without use |
+| `OPENVITAE_SESSION_MAX_DAYS` | `90` | Sign out after this many days regardless |
+| `OPENVITAE_BACKUP_HOUR` | `3` | Hour of the nightly backup |
+| `OPENVITAE_BACKUP_KEEP` | `14` | Number of nightly backups to keep |
+| `OPENVITAE_API_DOCS_ENABLED` | `true` | Serve interactive API docs at `/api/docs` |
+
+## Troubleshooting
+
+- **Sign-in doesn't stick, or you keep returning to the sign-in page:** use the HTTPS address. The session cookie is only sent over HTTPS.
+- **The reverse proxy returns 502:** the container isn't running, or the rule's destination port doesn't match the compose file.
+- **Permission errors in the container log:** `PUID`/`PGID` don't match the owner of the data folder.

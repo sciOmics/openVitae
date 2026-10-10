@@ -1,0 +1,372 @@
+# Architecture
+
+> **Status:** design draft. openVitae is in early development. This document describes the target design; the [roadmap](ROADMAP.md) says which phase builds each part.
+
+## 1. Goals and principles
+
+openVitae is a self-hosted health and fitness log for people who train across disciplines (running, lifting, martial arts, mobility) and also track body composition and recovery. It runs as a single Docker container on a home server or NAS and is used through an installable web app on phone and desktop.
+
+1. **Data stays on your server.** No telemetry. The server only contacts services the user configures: Garmin Connect, a weather service, an LLM provider, a notification server.
+2. **API-first.** The web app uses the same REST API that scripts, phone shortcuts, the MCP server and any future native app use.
+3. **Store facts; derive everything else.** Pace, rolling totals, BMI, gear mileage, estimated one-rep max and trend lines are calculated from raw records, never typed in or stored as hand-maintained values.
+4. **Never retype what a device recorded.** Watch data arrives through connectors. Manual entry is for what devices can't know: sets and loads, effort, pain, notes.
+5. **Integrations are optional and fail independently.** If a connector breaks, logging, history and charts keep working.
+6. **Low-maintenance deployment.** One container, one data directory, SQLite, automatic migrations and backups.
+
+## 2. System overview
+
+```mermaid
+flowchart LR
+  subgraph clients[Clients]
+    pwa["Web app (PWA)<br/>phone and desktop"]
+    mcpc["MCP clients<br/>(LLM assistants)"]
+    scripts["Scripts and shortcuts"]
+  end
+  proxy["Reverse proxy<br/>(HTTPS)"]
+  subgraph container[openvitae container]
+    api["FastAPI<br/>REST API + web app"]
+    mcp["MCP endpoint"]
+    jobs["Scheduler<br/>sync, enrichment, backups"]
+    conn["Connectors<br/>Garmin, FIT import"]
+  end
+  subgraph data["/data volume"]
+    db[("SQLite")]
+    files["FIT/GPX archive"]
+    backups["Backups"]
+  end
+  garmin["Garmin Connect"]
+  weather["Open-Meteo"]
+  llm["LLM provider<br/>(local or cloud)"]
+  ntfy["ntfy"]
+
+  pwa --> proxy
+  mcpc --> proxy
+  scripts --> proxy
+  proxy --> api
+  proxy --> mcp
+  api --- db
+  mcp --- db
+  jobs --> conn
+  conn --> garmin
+  conn --> files
+  conn --> db
+  jobs --> weather
+  jobs --> backups
+  api --> llm
+  jobs --> ntfy
+```
+
+The container runs one process: a FastAPI application that serves the API, the built web app and the MCP endpoint, and runs background jobs on an in-process scheduler. A single process keeps SQLite writes simple and guarantees scheduled jobs never run twice.
+
+## 3. Technology choices
+
+| Concern | Choice | Notes |
+|---|---|---|
+| Backend language | Python 3.13 | |
+| Web framework | FastAPI + Uvicorn | OpenAPI schema generated from Pydantic models |
+| ORM and migrations | SQLAlchemy 2 + Alembic | Migrations run automatically at startup, after a backup |
+| Database | SQLite (WAL mode) | One file under `/data`; schema kept Postgres-compatible |
+| Background jobs | APScheduler (in-process) | Single worker process, so jobs never run twice |
+| FIT decoding | `garmin-fit-sdk` | Garmin's official Python SDK |
+| Garmin Connect | `garminconnect` | Unofficial; version pinned (see §8.2) |
+| Password hashing | argon2id (`argon2-cffi`) | |
+| Frontend | React + TypeScript, Vite | Single-page app served by FastAPI |
+| UI components | Mantine | Forms, date pickers, dark mode and mobile layouts built in |
+| Data fetching | TanStack Query + `openapi-fetch` | TypeScript types generated from the backend's OpenAPI schema |
+| Charts | Apache ECharts | Zoom/pan, dual axes, large time series |
+| Maps | Leaflet | Tile server configurable |
+| PWA | `vite-plugin-pwa` (Workbox) | Installable; offline app shell and in-progress workouts |
+| Packaging | Docker, multi-arch (amd64, arm64), GHCR | |
+| Tooling | uv, Ruff, pytest; pnpm, ESLint, Vitest | |
+
+- **Why Python:** it has the best libraries for FIT and Garmin data, numerical analysis and LLM SDKs, and it is the maintainer's primary language.
+- **Why not a Python-only UI framework** (Streamlit, Dash, NiceGUI): they need a live server round-trip for every interaction. That makes logging sets on a phone with poor reception unreliable and rules out offline use.
+- **Why generated API types:** the Pydantic schemas are the single source of truth. If the backend changes a field, the frontend fails to type-check instead of failing at runtime.
+
+## 4. Repository layout
+
+```
+backend/                  Python package (uv project)
+  src/openvitae/
+    api/                  HTTP routes, one module per area
+    models/               SQLAlchemy models
+    migrations/           Alembic migrations, applied at startup
+    schemas/              Pydantic request/response models        (Phase 1)
+    services/             Domain logic: metrics, matching, imports (Phase 1)
+    connectors/           Garmin Connect, FIT import               (Phase 2)
+    llm/                  Tool layer, MCP server, providers        (Phase 4)
+  tests/
+frontend/                 React + TypeScript web app (Vite)
+  src/api/                Generated OpenAPI types and client
+  src/pages/, src/components/
+docker/                   Container entrypoint
+docs/                     Architecture, roadmap, deployment
+scripts/                  Developer scripts (e.g. API type generation)
+Dockerfile, docker-compose.yml
+```
+
+## 5. Conventions
+
+### Units
+- Stored in SI units: kg, m, s, °C, bpm, ms (HRV). Display units are per-user preferences (km/mi, kg/lb, °C/°F).
+- Input accepts natural forms: `52:17`, `4:05:30`, `160.5 lb`, `73 kg`, and `159.4 21.3%` (weight and body fat in one line).
+- Strength loads store kg for analysis **and** the unit as entered, so a 45 lb dumbbell displays as 45 lb, not 20.41 kg. Conversions use the exact factor 1 lb = 0.45359237 kg.
+
+### Time
+- Timestamps are stored in UTC together with the IANA timezone where the event happened. A `local_date` is stored for day-based queries, so an evening run while traveling belongs to the local day.
+- Day-level records (daily wellness) are keyed by local date.
+- The first day of the week is a user preference.
+
+### Identifiers and provenance
+- Primary keys are UUIDv7: time-ordered, and creatable by clients while offline, which makes retried requests idempotent.
+- Records carry a `source` (manual, import, fit_upload, garmin, …) and an `external_id`. The combination (user, source, external id) is unique, so re-running an import or sync never duplicates data.
+- Every table carries a `user_id`. The UI is single-user until multi-user support lands (Phase 6), but the schema is multi-user from the start.
+
+### Derived values
+Computed on read (and cached if needed), never stored by hand: pace and speed; calendar-based rolling and weekly totals; BMI; trend lines; gear distance; estimated 1RM and training volume; plan adherence; training load; personal records.
+
+## 6. Data model
+
+Core entities and relationships:
+
+```mermaid
+erDiagram
+  USER ||--o{ ACTIVITY : logs
+  USER ||--o{ MEASUREMENT : records
+  ACTIVITY }o--|| ACTIVITY_TYPE : "is a"
+  ACTIVITY }o--o| GEAR : uses
+  ACTIVITY ||--o{ STRENGTH_SET : contains
+  STRENGTH_SET }o--|| EXERCISE : of
+  TEMPLATE ||--o{ TEMPLATE_ITEM : lists
+  TEMPLATE_ITEM }o--|| EXERCISE : of
+  ACTIVITY }o--o| TEMPLATE : "started from"
+  PLAN ||--o{ PLANNED_WORKOUT : schedules
+  PLANNED_WORKOUT |o--o| ACTIVITY : "fulfilled by"
+  MEASUREMENT }o--|| METRIC : "value of"
+  GOAL }o--o| METRIC : targets
+  RACE |o--o| ACTIVITY : "result of"
+  ACTIVITY ||--o{ FUEL_INTAKE : "fuelled by"
+  FUEL_INTAKE }o--|| FUEL_PRODUCT : of
+  SYMPTOM }o--o| ACTIVITY : "linked to"
+```
+
+### 6.1 Activities
+
+One table holds every session of every type.
+
+| Group | Fields |
+|---|---|
+| Core | type, title, start time (UTC) and timezone, local date, elapsed and moving time, effort (RPE 1–10), notes |
+| Endurance | distance, elevation gain and loss, start altitude, average and max heart rate, recovery heart rate, cadence, calories, device training load and training effect |
+| Context | temperature, humidity, conditions, start coordinates, place name, terrain (road, trail, mixed, track, treadmill), gear |
+| Links | template (strength), planned workout, race, source file |
+| Provenance | source, external id |
+| Type-specific | a small JSON object for extras, e.g. rounds and round length (martial arts) or gi/no-gi |
+
+Activity types are data, not code. Seeded types are run, trail run, walk, hike, bike, swim, strength, BJJ, Muay Thai, yoga, mobility, stair climber and other, and users can add their own. Each type declares a category (endurance, strength, martial arts, mobility, other) and whether distance applies.
+
+Laps and second-by-second streams (time, position, altitude, heart rate, speed, cadence, temperature) come from FIT files in Phase 2. Streams are stored as one compressed columnar record per activity, not one row per sample.
+
+### 6.2 Strength training and routines
+
+The model has to represent how people actually write workouts down. Examples it must handle:
+
+| As written | Meaning | Represented as |
+|---|---|---|
+| Bench press 5 × 185 lb | reps × load | reps 5, load 185 lb |
+| One-arm rows 10/side @ 50 lb | one side at a time | reps 10, side "each" |
+| Front squats 12 with two 16 kg kettlebells | two implements, kg | load 16 kg, implements 2 |
+| Lat pulldown 10 on pin 9 | machine stack position | level "#9" |
+| Banded lateral walks | resistance band | level, e.g. "red band" (user-defined) |
+| Dips 8, push-ups 20 | bodyweight reps | reps only |
+| Plank 60 s; stretches 30 s each side | timed | duration |
+| Suitcase carry 70 lb for 40 m | loaded carry | load plus distance or duration |
+| Deadlift 5 × 225 → plank → deadlift 3 × 275 → plank | same exercise recurs, interleaved | ordered sets; exercises may repeat |
+| Upper A and Upper B alternate weekly | template rotation | rotation group |
+
+Entities:
+
+- **Exercise:** name, aliases, category (push, pull, legs, core, mobility, rehab, carry, grip, …), equipment, primary and secondary muscles, load kind (external, bodyweight, bodyweight plus added load, assisted, level, none), default unit, unilateral flag, default implement count, optional mapping to Garmin's exercise names.
+- **Template:** name, kind (strength or routine), optional rotation group, default number of rounds, and ordered **template items**. Each item has an exercise, an optional block label for supersets and circuits, target sets, reps or a rep range, per-side flag, load with unit and implement count, level, duration, distance, rest and notes. The same exercise can appear in several items with different targets.
+- **Set (logged):** belongs to an activity, in the order performed. It records the exercise, block and round, set type (warm-up, working, drop, AMRAP, failure), side, reps, load (kg plus the unit as entered), implement count, level, duration, distance, optional RIR/RPE, completed flag and notes, plus a link to the template item it came from.
+- **Routines:** stretching and mobility routines use the same template and set structures with durations and left/right items, plus a follow-along timer in the UI. A completed routine is logged as a mobility activity.
+
+Behaviour:
+- Starting a workout from a template pre-fills each set with what was actually done the last time that template item was performed, falling back to the template's targets.
+- "Next up" for a rotation group is its least recently performed template.
+- Derived values: total load = load × implements; volume = reps × total load (doubled for each-side sets); estimated 1RM (Epley) for weighted sets of up to 12 reps; best sets and personal records per exercise.
+
+### 6.3 Measurements
+
+One generic time series covers body, vitals, sleep, recovery and lab values.
+
+- **Metric:** key, name, SI unit, category (body, cardio, sleep, recovery, lab, other), daily aggregation (last, mean, sum, min, max), whether higher or lower is better, display precision. Built-in metrics include body weight, body fat %, waist, resting heart rate, overnight HRV, sleep duration and score, Body Battery, stress, steps, VO2 max, training readiness and blood pressure. Users can add their own (e.g. ferritin).
+- **Measurement:** metric, timestamp, local date, value, source, external id, note.
+
+Any metric can be charted against time, or against another metric, without new code. Noisy metrics such as bioimpedance body fat and daily weight are shown with a time-weighted exponential trend, so irregular gaps between readings don't distort it. BMI is derived from weight and the height in the user's profile.
+
+### 6.4 Plans, schedule, races, goals and milestones
+
+- **Training plan:** name, optional goal race, notes; its date range is derived from its planned workouts. Deleting a plan deletes its planned workouts, never logged activities.
+- **Planned workout:** date, time of day (morning, evening, any), activity type, optional template, targets (distance, duration, description), tags (e.g. recovery week, taper, hills, long run), status (planned, completed, missed, skipped), and the activity that fulfilled it. Status is derived, never stored: completed once an activity is linked (or it was marked done by hand), skipped when marked so, missed once its day has passed, otherwise planned. Activities are matched automatically by local date and type (any kind of run fulfils a planned run; a workout from a template prefers the plan for that template; the time of day breaks ties), an activity fulfils at most one planned workout, and links can be changed by hand. Weekly totals, rolling volume and adherence are derived.
+- **Weekly schedule:** the recurring pattern, e.g. "Tuesday morning: strength from the Upper rotation; Thursday evening: yoga". A slot has a weekday, time of day, activity type, and either a template or a rotation group, plus optional targets. Slots are never copied into the calendar: on any day without a planned workout of the same kind (whatever its status), the day's slots are shown as suggestions, and today's suggestion resolves a rotation group to its least recently done template. Skipping a scheduled workout once records a skipped planned workout for that day; an activity of the same kind logged outside the plan fulfils the slot.
+- **Race:** name, date, distance, kind (road, trail, ultra), link, status (interested, registered, completed, did not start, did not finish), goal time, result, linked activity.
+- **Goal:** a metric target (e.g. body fat at or below a value by a date), a performance target (e.g. 10 km under 55:00) or a completion target (e.g. finish an ultra). Progress is derived from measurements, best efforts and race results.
+- **Milestone:** dated achievements and periods, such as martial-arts rank promotions or gym memberships. These feed stats such as training hours since the last promotion.
+
+### 6.5 Gear
+
+Shoes and other equipment: name, brand and model, start and retirement dates, starting distance (for gear bought used), retirement threshold (default 500 km for shoes), default activity types, aliases (for matching names during imports) and a link to the Garmin gear record. Distance is derived from linked activities. Two gear records can be merged when the same item was entered under different names.
+
+### 6.6 Fuel library
+
+Endurance nutrition products: category (gel, chew, bar, drink mix, real food), brand, product, flavor, carbs, sodium, caffeine, calories, rating, buy-again flag and notes. An optional per-activity fuel log (product, quantity, time) gives carbs and sodium per hour and feeds a race fueling planner.
+
+### 6.7 Supplements
+
+- **Supplement:** name (e.g. creatine monohydrate, protein shake), default dose and unit (g, mg, scoop, capsule, ml), schedule (daily, training days, as needed), optional protein and calories per dose, notes, archived flag.
+- **Intake:** supplement, local date (and time if known), amount, note. The home screen checklist creates one with the default dose in a single tap. Adherence and streaks are derived; doses with nutrition values count toward daily food totals in Phase 5.
+
+### 6.8 Symptoms
+
+A structured pain and illness log: kind (pain, illness, fatigue, other), body part and side, severity 0–10, timing (during, after, next morning), optional linked activity and a note. This turns comments like "mild knee pain at 8 km" into data that can be charted against mileage, gear and terrain.
+
+### 6.9 Files
+
+Original FIT, GPX and TCX files from uploads and connectors are stored under `/data/files` and de-duplicated by SHA-256. Keeping the originals means activities can be re-parsed when parsing improves.
+
+### 6.10 Food (Phase 5)
+
+Foods (from Open Food Facts, USDA FoodData Central or custom), recipes, meal entries with quantities, and calorie and macro targets. Energy balance combines intake, the watch's expenditure estimate and the weight trend.
+
+Camera scanning reads barcodes and nutrition or supplement labels in the browser, and always shows the result for confirmation before saving. The server's Permissions-Policy currently blocks the camera (`camera=()`); this feature changes it to `camera=(self)`.
+
+## 7. API
+
+- JSON REST under `/api/v1`, documented by the generated OpenAPI schema (browsable at `/api/docs`).
+- The web app authenticates with a session cookie. Scripts and MCP clients use personal access tokens (Bearer), which are scoped and revocable.
+- Creates are idempotent. Clients may send the record's UUID, and repeating a request returns the existing record. This is what makes offline logging safe to retry.
+- List endpoints are paginated by time with cursors.
+
+## 8. Integrations
+
+### 8.1 Connectors
+
+A connector is a plugin with three parts: a configuration and authentication flow, a sync job that keeps a cursor, and a mapping into the common data model. A status page shows each connector's last successful sync and any error. All connectors share one pipeline: archive the raw file or payload, parse it, upsert by (source, external id), then run activity matching (§8.4).
+
+### 8.2 Garmin Connect (Phase 2)
+
+Garmin offers no API for individuals; its developer program only accepts businesses and institutions. openVitae therefore uses the unofficial `garminconnect` library, which logs in the way Garmin's mobile app does. In March 2026 a change to Garmin's login broke `garth`, the login library most Python Garmin tools relied on, and `garminconnect` 0.3 replaced it with its own login. Garmin could break it again at any time, so:
+
+- The library version is pinned and upgraded deliberately.
+- The user enters their Garmin password once in the web UI, plus an MFA code if enabled. Only the resulting tokens are stored, in `/data/secrets` with owner-only permissions; the password is never stored.
+- Login or API failures mark the connector as needing attention. Nothing else in the app depends on it.
+- Requests are sequential and throttled, and back off on HTTP 429. History backfills run slowly in the background.
+
+What is synced:
+
+- **Activities:** the summary plus the original FIT file, which goes through the FIT pipeline (§8.3). For strength activities, the watch's set data is used only when no manual log exists.
+- **Daily wellness:** resting heart rate, overnight HRV and HRV status, sleep (duration, score, stages), Body Battery, stress, steps, VO2 max, training readiness, training status and load, race predictions. The last few days are re-fetched on each sync because Garmin finalises sleep and HRV after waking.
+- **Gear:** Garmin gear records, so synced activities pick up the right shoes automatically.
+
+Optional write-back (later): manual weigh-ins can be pushed to Garmin Connect so its calorie and VO2 max calculations use current weight, and planned workouts can be pushed to the watch.
+
+If the connector breaks, FIT files exported from Garmin Connect can still be imported by hand.
+
+### 8.3 FIT, GPX and TCX import (Phase 2)
+
+Files arrive by upload (single files or a zip) or through a watched folder (`/data/import`). FIT files are decoded with Garmin's official SDK into a session summary, laps, streams and, for strength activities, sets. The same code handles files fetched by the Garmin connector.
+
+### 8.4 Matching and merging
+
+The same session can arrive more than once: logged by hand, imported from a spreadsheet, then synced from the watch. The matcher links records of compatible types whose start times overlap. For records without a time of day, it requires the same date and distance within about 5%. The result is one activity:
+
+- Measured fields (time, distance, heart rate, cadence, elevation, calories, route) come from the device.
+- Subjective and manual fields (effort, notes, terrain, gear chosen by hand, strength sets, symptoms) are never overwritten.
+- Merges can be undone and re-linked from the UI.
+
+For example, a strength session logged set-by-set in the app gains heart rate, duration and calories from the watch's recording of the same session.
+
+### 8.5 Weather and place names (Phase 2)
+
+- Weather at the start of an activity (temperature, humidity, wind, precipitation) comes from Open-Meteo's historical weather API, which is free for non-commercial use and needs no key. Coordinates are rounded to 0.1° (about 10 km) before being sent.
+- Place names ("Town, State") come from an offline reverse geocoder built on the GeoNames cities dataset, so coordinates never leave the server for this purpose.
+
+### 8.6 Notifications (Phase 3)
+
+Notifications go through ntfy, which is self-hostable and has apps for iOS and Android, including Android without Google services. Apprise can optionally be used for other services. Browser Web Push may come later, but on Android it depends on Google Play services. Example notifications: gear nearing retirement, a missing weigh-in, the weekly summary.
+
+### 8.7 LLM features and MCP (Phase 4)
+
+- **Tool layer:** a set of read-only query functions that return compact summaries: activities in a range, weekly volume, exercise progression, body and recovery trends, plan status, races and goals. Returning summaries instead of raw tables keeps small-context local models usable.
+- **MCP server:** the tool layer exposed over the Model Context Protocol (Python `mcp` SDK) at `/mcp`, authenticated with a personal access token, so any MCP-capable assistant can analyse the data. Write tools (e.g. "log this workout") are off by default.
+- **In-app coach:** a chat with tool calling. Providers are configured in settings: any OpenAI-compatible endpoint (Ollama, LM Studio, llama.cpp, vLLM or a hosted service) or Anthropic's API. API keys are encrypted at rest.
+- **Proposals, not writes:** generated plans and parsed natural-language logs are shown as proposed changes for the user to approve.
+- **Privacy:** per-category sharing controls and a preview of exactly what will be sent. A typical NAS cannot run a useful model, so local models run on another machine on the LAN (e.g. a desktop with a GPU). Cloud providers are used only by explicit opt-in.
+- Responses carry a not-medical-advice notice.
+
+### 8.8 Export and import (Phase 1)
+
+All data can leave the server in an open format and come back in the same format.
+
+- **Export:** a `.zip` with one CSV file per kind of record (`activities.csv`, `strength_sets.csv`, `exercises.csv`, `templates.csv`, `template_items.csv`, `gear.csv`, `measurements.csv`, `profile.csv`, …) and a `manifest.json` with the format version and export time. Files are UTF-8 with a header row; dates and times are ISO 8601; values are in SI units named in the column (`distance_m`, `duration_s`, `load_kg`); every row keeps its UUID, and references use those ids.
+- **Import:** accepts the whole `.zip` or a single CSV from it. Rows are matched by id: new ids are added, existing ones updated, so importing the same export twice changes nothing. Exercises, templates and supplements are also matched by name, so a fresh server's starter exercises are adopted rather than duplicated; device records are also matched by source and external id. Rows without an id are always added. Tables load in dependency order (exercises and gear before templates and activities; activities before sets, races and planned workouts). Every row is validated like an API request; a preview reports what would be added, updated or rejected, with file and line, and if any row is rejected nothing is saved. Import never deletes.
+- **Spreadsheets:** a training workbook (.xlsx) is converted to the same files on upload and then imported the same way, preview first. Sheets are recognised by name and columns by header; formulas made only of numbers are evaluated exactly (so `=160.5/2.2` is read as pounds), and ids are derived from each row so a second import changes nothing. openpyxl parses the file, with defusedxml guarding against hostile XML.
+- Personal access tokens and two-factor secrets are never exported.
+
+## 9. Security
+
+openVitae holds health data, and is designed to be safe when reachable from the internet through a reverse proxy.
+
+- First-run setup creates the owner account; registration is otherwise closed.
+- Passwords are hashed with argon2id. Optional TOTP two-factor sign-in, recommended for internet-facing installs, has single-use recovery codes and replay protection. Wrong codes are limited to 10 per day.
+- Sessions are server-side (revocable) and carried in an HttpOnly, Secure, SameSite=Lax cookie with idle and absolute expiry.
+- Failed logins are rate-limited per client address and per username.
+- CSRF protection: on top of SameSite cookies, state-changing requests must carry a custom header that cross-site pages cannot send.
+- Personal access tokens, for scripts and phone shortcuts, are sent as `Authorization: Bearer ovt_…` (a header cross-site pages can't send either, so such requests skip the CSRF header). Making one needs the password; it is shown once and only its SHA-256 is stored. A token is read-only (GET only) or read-and-write, may expire, and can be revoked. Tokens never reach sign-in, two-factor or token settings: those need a browser session.
+- Security headers: a strict Content Security Policy, frame denial, no referrer, and a restrictive permissions policy.
+- Forwarded headers are trusted only from configured proxy addresses.
+- Secrets kept in the database (two-factor seeds, later LLM keys) are encrypted with a server key generated on first run in `/data/secrets`. Connector tokens are files with owner-only permissions.
+- Backups contain health data and should be stored encrypted (e.g. an encrypted backup task on the NAS).
+
+## 10. Deployment
+
+- Image: `ghcr.io/sciomics/openvitae`, built for linux/amd64 and linux/arm64.
+- One container listening on port 8000, with one volume mounted at `/data`:
+
+  ```
+  /data
+  ├── openvitae.db     SQLite database (plus WAL files)
+  ├── files/           original FIT/GPX files and uploads
+  ├── import/          watched folder for FIT files
+  ├── backups/         database snapshots
+  └── secrets/         connector tokens and server key
+  ```
+
+- Configuration is through environment variables (`OPENVITAE_*`). `PUID`/`PGID` match the NAS user that owns the data folder, and `TZ` sets the timezone.
+- HTTPS is terminated by the reverse proxy (e.g. Synology DSM's built-in reverse proxy with a certificate for the app's subdomain). PWA installation requires HTTPS.
+- Startup: if migrations are pending, take a backup, apply them, then serve.
+- Backups: a nightly consistent snapshot of the database (`VACUUM INTO`), keeping the last 14 by default. Copy `/data` off the server with your usual backup tool.
+- Step-by-step Synology instructions are in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## 11. Frontend
+
+- Mobile-first layouts, large tap targets for logging mid-workout, and automatic dark mode.
+- Server state lives in TanStack Query; there is no separate client-side store of record.
+- API types are generated from the backend's OpenAPI schema (`scripts/gen-api.sh`). CI fails if they are out of date.
+- PWA: the app shell is cached for instant start. A workout in progress is saved on the device (IndexedDB) after every set and synced when the connection returns. Client-generated IDs mean retries can't duplicate sets. The server remains the source of truth.
+- Target platforms: iOS Safari (installed with Add to Home Screen) and Chromium-based Android browsers, including GrapheneOS's Vanadium. Both are tested before each release.
+
+## 12. Testing
+
+- Backend: pytest with a temporary SQLite database per test, API tests through the FastAPI test client, and a migration test checking that an upgraded empty database matches the models.
+- Importers and parsers are tested against synthetic fixtures generated in the test suite. **Real personal data never goes into the repository.**
+- Frontend: Vitest for logic.
+- End-to-end: Playwright tests (`frontend/e2e`) walk through the main flows in the built web app, on phone-sized Chromium and WebKit (the closest to iOS Safari): setup and sign-in with two-factor, activities and gear, body measurements with charts (also in dark mode), strength templates and workouts, supplements, export and import, and the PWA manifest and service worker. Each test starts the real server on a free port with an empty database, so tests are independent and run in parallel; data a test doesn't exercise is created through the API. All test data is made up.
+- CI on every push: lint, type check, tests (including the end-to-end tests), API-type freshness and a Docker build. Pushes to `main` and version tags publish multi-arch images.
+
+## 13. Open questions
+
+- **Strength sessions:** is a template usually done as one pass (each line is one set) or as several rounds? The model supports both; the answer decides the logging UI's default.
+- **Stream storage format:** compressed blob in SQLite or Parquet files. To be decided in Phase 2 with real FIT data.
+- **Licence:** AGPL-3.0, GPL-3.0 or MIT. To be decided before the public release.

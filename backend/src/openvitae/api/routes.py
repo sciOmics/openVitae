@@ -1,0 +1,48 @@
+from fastapi import APIRouter
+
+from openvitae.api import (
+    activities,
+    auth,
+    catalog,
+    data,
+    exercises,
+    fuel,
+    gear,
+    goals,
+    health,
+    measurements,
+    planning,
+    profile,
+    supplements,
+    symptoms,
+    templates,
+    tokens,
+    two_factor,
+    workouts,
+)
+
+v1_router = APIRouter(prefix="/v1")
+for module in (
+    auth,
+    two_factor,
+    tokens,
+    profile,
+    catalog,
+    activities,
+    gear,
+    measurements,
+    exercises,
+    templates,
+    workouts,
+    supplements,
+    fuel,
+    symptoms,
+    planning,
+    goals,
+    data,
+):
+    v1_router.include_router(module.router)
+
+api_router = APIRouter()
+api_router.include_router(health.router)
+api_router.include_router(v1_router)

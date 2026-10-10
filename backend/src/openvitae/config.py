@@ -1,0 +1,44 @@
+"""Runtime configuration, read from OPENVITAE_* environment variables."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="OPENVITAE_", env_file=".env", extra="ignore")
+
+    data_dir: Path = Path("data")
+    # Built web app to serve. When unset, only the API is served (e.g. during development).
+    static_dir: Path | None = None
+    host: str = "0.0.0.0"
+    port: int = 8000
+    log_level: str = "info"
+    # Proxy addresses whose X-Forwarded-* headers are trusted: comma-separated, or "*".
+    forwarded_allow_ips: str = "127.0.0.1"
+    # Send the session cookie over HTTPS only. Disable for plain-HTTP local development.
+    cookie_secure: bool = True
+    session_idle_days: int = 30
+    session_max_days: int = 90
+    backup_hour: int = 3
+    backup_keep: int = 14
+    scheduler_enabled: bool = True
+    api_docs_enabled: bool = True
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "openvitae.db"
+
+    @property
+    def backups_dir(self) -> Path:
+        return self.data_dir / "backups"
+
+    @property
+    def secrets_dir(self) -> Path:
+        return self.data_dir / "secrets"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

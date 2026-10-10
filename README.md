@@ -1,1 +1,61 @@
 # openVitae
+
+A self-hosted health and fitness tracker for people who train across disciplines: running, strength, martial arts and mobility, with body composition and recovery data alongside. It runs as a single Docker container on a home server or NAS and is used through an installable web app.
+
+> **Status:** early development. Not ready for general use yet.
+
+- [Roadmap](docs/ROADMAP.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Deploying on a Synology NAS](docs/DEPLOYMENT.md)
+
+## Bringing in your data
+
+**Settings → Your data → Import…** takes an openVitae export (.zip or one of its CSV files) or a training spreadsheet (.xlsx). A spreadsheet is read by sheet: Runs, Exercise, Body, Heart, Plan, Nutrition and Notes, with columns found by their headers. You see a preview of what would be added, with notes on what was guessed (such as activity types from names), before anything is saved. Weights typed in pounds (`=160.5/2.2`) are converted exactly, "NA" and "Not measured" become empty, and importing the same file again changes nothing.
+
+From the command line, `uv run openvitae convert-workbook Training.xlsx` writes the same import as a .zip you can inspect first.
+
+## Development
+
+You need [uv](https://docs.astral.sh/uv/), Node.js 22.22+ with pnpm, and optionally Docker.
+
+```sh
+# Terminal 1: API server on http://127.0.0.1:8000 (data is stored in backend/data/)
+cd backend
+cp .env.example .env
+uv sync
+uv run openvitae serve
+
+# Terminal 2: web app on http://localhost:5173 (forwards /api to the server)
+cd frontend
+pnpm install
+pnpm dev
+```
+
+| Task | Command |
+|---|---|
+| Backend tests and lint | `cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .` |
+| Frontend lint, tests, type check and build | `cd frontend && pnpm lint && pnpm test && pnpm build` |
+| End-to-end tests (see below) | `cd frontend && pnpm e2e` |
+| Regenerate API types after changing the API | `scripts/gen-api.sh` |
+| Create a migration after changing models | `cd backend && uv run openvitae makemigrations -m "describe the change"` |
+| Build the Docker image | `docker build -t openvitae:dev .` |
+
+Never commit personal data such as spreadsheets, exports or notes. The `.gitignore` blocks common cases.
+
+### End-to-end tests
+
+The Playwright tests in `frontend/e2e` click through the main flows in phone-sized Chromium and WebKit (the engine behind Safari on iPhones): sign-in with two-factor, activities and gear, body measurements, workouts, supplements, and export and import. They use the built web app and the real server, started with uv as in development, and each test starts its own server with an empty database.
+
+```sh
+cd frontend
+pnpm exec playwright install chromium webkit    # once, and again after upgrading Playwright
+pnpm e2e                                        # builds the web app first if the source changed
+pnpm e2e --project=chromium e2e/body.spec.ts    # one browser, one file
+pnpm exec playwright show-report                # the last run's report, with traces of failures
+```
+
+On Linux the browsers need some system libraries: `sudo pnpm exec playwright install-deps chromium webkit`. Without them, run Chromium only with `pnpm e2e --project=chromium`; CI runs both.
+
+## License
+
+To be decided before the first public release.

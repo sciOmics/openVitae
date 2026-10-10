@@ -1,0 +1,18 @@
+# Example deployment. On a Synology NAS, create a Container Manager project from this file;
+# see docs/DEPLOYMENT.md for the full walkthrough.
+services:
+  openvitae:
+    image: ghcr.io/sciomics/openvitae:main
+    container_name: openvitae
+    restart: unless-stopped
+    ports:
+      # Published on localhost only: browsers reach the app through the HTTPS reverse proxy.
+      - "127.0.0.1:8240:8000"
+    environment:
+      TZ: Etc/UTC # your timezone, e.g. America/New_York (used for the nightly backup time)
+      PUID: "1026" # user that owns the data folder; find it with `id <username>` on the NAS
+      PGID: "100"
+      # Only the reverse proxy on this host can reach the port, so trust its X-Forwarded-For.
+      OPENVITAE_FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - ./data:/data
