@@ -1467,6 +1467,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/martial-arts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Martial Arts
+         * @description Mat time per week and per discipline, each discipline's current rank (its latest rank
+         *     milestone), and the sessions and mat time since it. By default the last 26 weeks.
+         */
+        get: operations["martial_arts_api_v1_insights_martial_arts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -1946,6 +1967,35 @@ export interface components {
             supplement: components["schemas"]["SupplementOut"];
             /** Intakes */
             intakes: components["schemas"]["IntakeOut"][];
+        };
+        /** DisciplineSummary */
+        DisciplineSummary: {
+            /** Discipline */
+            discipline: string;
+            /** Name */
+            name: string;
+            /** Sessions */
+            sessions: number;
+            /** Mat S */
+            mat_s: number;
+            /** Untimed Sessions */
+            untimed_sessions: number;
+            /** Total Mat S */
+            total_mat_s: number;
+            /** Last Session */
+            last_session: string | null;
+            /** Rank */
+            rank: string | null;
+            /** Rank Milestone Id */
+            rank_milestone_id: string | null;
+            /** Promoted On */
+            promoted_on: string | null;
+            /** Days Since Promotion */
+            days_since_promotion: number | null;
+            /** Sessions Since Promotion */
+            sessions_since_promotion: number | null;
+            /** Mat S Since Promotion */
+            mat_s_since_promotion: number | null;
         };
         /** DistanceRecords */
         DistanceRecords: {
@@ -2754,6 +2804,29 @@ export interface components {
              * @default false
              */
             two_factor_required: boolean;
+        };
+        /** MartialArtsInsights */
+        MartialArtsInsights: {
+            /** Weeks */
+            weeks: components["schemas"]["MatWeek"][];
+            /** Disciplines */
+            disciplines: components["schemas"]["DisciplineSummary"][];
+        };
+        /** MatWeek */
+        MatWeek: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Sessions */
+            sessions: number;
+            /** Mat S */
+            mat_s: number;
+            /** By Discipline */
+            by_discipline: {
+                [key: string]: number;
+            };
         };
         /** MaxHeartRate */
         MaxHeartRate: {
@@ -7901,6 +7974,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityAnalysis"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    martial_arts_api_v1_insights_martial_arts_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MartialArtsInsights"];
                 };
             };
             /** @description Validation Error */

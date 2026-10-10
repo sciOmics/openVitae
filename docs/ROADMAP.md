@@ -116,7 +116,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [ ] Strength: sets per individual muscle (the library only knows the kind of exercise).
 - [x] Symptoms vs mileage, gear, terrain and load: each symptom's page shows the two weeks before it started against the eight weeks before those (running and load per week, longest run, the load ratio that day, terrain, the shoes and how far they'd gone), and weekly running around it with the symptom shaded.
 - [x] Goal projections: a measurement goal shows when its smoothed trend would reach the target at the rate of the last four weeks, and whether that's before its deadline.
-- [ ] Martial arts: mat hours and time since the last promotion.
+- [x] Martial arts (More → Martial arts): mat time per week, and per discipline the current rank (the latest rank milestone), how long ago it was awarded, the sessions and hours since, and the ranks before with how long each was held.
 - [x] Weekly report (More → Weekly report): sessions, time, running distance and load against the four weeks before, the kinds of training, the plan done, new running records, the weight trend, daily averages of sleep, HRV, resting heart rate and steps against the usual, and the week's symptoms; any week back.
 - [x] Notifications through ntfy (Settings → Connections): the weekly summary on Monday morning (or Sunday), and gear past its retirement distance; the topic's token is stored encrypted.
 - [ ] Notifications through Apprise; more alerts (e.g. a missing weigh-in).

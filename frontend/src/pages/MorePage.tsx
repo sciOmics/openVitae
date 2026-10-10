@@ -7,6 +7,7 @@ import {
   IconChevronRight,
   IconFirstAidKit,
   IconFlag,
+  IconKarate,
   IconPill,
   IconRun,
   IconSettings,
@@ -44,8 +45,14 @@ const LINKS = [
   {
     to: "/running",
     label: "Running",
-    description: "Race predictions, distance per week and aerobic efficiency",
+    description: "Race predictions, distance and heart-rate zones per week, aerobic efficiency",
     icon: IconRun,
+  },
+  {
+    to: "/martial-arts",
+    label: "Martial arts",
+    description: "Mat time per week, your ranks and the training since",
+    icon: IconKarate,
   },
   {
     to: "/records",
