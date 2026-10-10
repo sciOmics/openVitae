@@ -19,6 +19,7 @@ import {
   IconActivity,
   IconBarbell,
   IconBottle,
+  IconCalendarStats,
   IconChartLine,
   IconDots,
   IconFirstAidKit,
@@ -48,6 +49,7 @@ const PRIMARY: NavItem[] = [
   { to: "/body", label: "Body", icon: IconScale },
 ];
 const SECONDARY: NavItem[] = [
+  { to: "/report", label: "Weekly report", icon: IconCalendarStats },
   { to: "/insights", label: "Load and recovery", icon: IconChartLine },
   { to: "/goals", label: "Goals", icon: IconTarget },
   { to: "/races", label: "Races", icon: IconFlag },
@@ -62,7 +64,7 @@ const SECONDARY: NavItem[] = [
 const SIDEBAR_ITEMS = [...PRIMARY, ...SECONDARY];
 const TAB_ITEMS: NavItem[] = [
   ...PRIMARY,
-  { to: "/more", label: "More", icon: IconDots, also: ["/insights", "/goals", "/races", "/records", "/gear", "/fuel", "/settings", "/supplements", "/symptoms"] },
+  { to: "/more", label: "More", icon: IconDots, also: ["/report", "/insights", "/goals", "/races", "/records", "/gear", "/fuel", "/settings", "/supplements", "/symptoms"] },
 ];
 
 function isActive(item: NavItem, pathname: string): boolean {

@@ -1,6 +1,7 @@
 """Insights: training load across every kind of training, and how recovery is going."""
 
 import datetime as dt
+import uuid
 from collections import defaultdict
 from statistics import fmean
 from typing import Annotated, Literal
@@ -10,12 +11,15 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from openvitae.analysis import ewma, normal_range
+from openvitae.analysis import ewma, exponential_trend, normal_range
 from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
+from openvitae.api.measurements import _day_position
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
 from openvitae.catalog import activity_types, metrics
-from openvitae.models import Activity, Measurement, User
+from openvitae.models import Activity, BestEffort, Measurement, PlannedWorkout, Symptom, User
+from openvitae.services.efforts import DISTANCES
+from openvitae.services.planning import RUN_TYPES, status_of
 
 router = APIRouter(prefix="/insights", tags=["insights"], dependencies=[UserCatalog])
 
@@ -200,3 +204,232 @@ def recovery(
             )
         )
     return result
+
+
+# --- The week in one place ------------------------------------------------------------------
+
+# Daily numbers averaged over the week and compared with the four weeks before.
+WEEK_NUMBERS = ("sleep_duration", "hrv", "resting_hr", "steps")
+COMPARE_WEEKS = 4
+
+
+class CategoryWeek(BaseModel):
+    category: str
+    sessions: int
+    duration_s: float
+
+
+class WeekRecord(BaseModel):
+    """A best effort from this week that is still your fastest."""
+
+    activity_id: uuid.UUID
+    date: dt.date
+    distance_m: float
+    label: str
+    seconds: float
+
+
+class WeekNumber(BaseModel):
+    metric: str
+    name: str
+    unit: str
+    better: Literal["up", "down", "none"]
+    # Averages of the daily values: this week, and the four weeks before.
+    this_week: float | None
+    before: float | None
+
+
+class WeekSymptom(BaseModel):
+    id: uuid.UUID
+    kind: str
+    body_area: str | None
+    severity: int | None
+    started_on: dt.date
+    resolved_on: dt.date | None
+
+
+class WeekReport(BaseModel):
+    start: dt.date
+    end: dt.date
+    sessions: int
+    duration_s: float
+    by_category: list[CategoryWeek]
+    run_distance_m: float
+    # Weekly average over the four weeks before; None without any training then.
+    run_distance_before_m: float | None
+    longest_run_m: float | None
+    load: float
+    load_before: float | None
+    # Sessions without an effort, which don't count towards load.
+    unrated: int
+    planned: int
+    planned_done: int
+    records: list[WeekRecord]
+    # Change in the smoothed body-weight trend over the week (kg).
+    body_weight_change_kg: float | None
+    numbers: list[WeekNumber]
+    # Symptoms you had at some point during the week.
+    symptoms: list[WeekSymptom]
+
+
+def _load(activity: Activity) -> float:
+    minutes = (activity.moving_s or activity.duration_s or 0) / 60
+    return activity.rpe * minutes if activity.rpe is not None else 0.0
+
+
+def _weight_change(db: Session, user: User, start: dt.date, end: dt.date) -> float | None:
+    readings = sorted(
+        db.scalars(
+            select(Measurement).where(
+                Measurement.user_id == user.id,
+                Measurement.metric == "body_weight",
+                Measurement.local_date <= end,
+            )
+        ),
+        key=_day_position,
+    )
+    if not readings:
+        return None
+    trend = exponential_trend([_day_position(m) for m in readings], [m.value for m in readings])
+    before = [t for m, t in zip(readings, trend, strict=True) if m.local_date < start]
+    during = [m for m in readings if m.local_date >= start]
+    if not before or not during:
+        return None
+    return round(trend[-1] - before[-1], 2)
+
+
+def _daily_average(
+    db: Session, user: User, metric: str, first: dt.date, last: dt.date
+) -> float | None:
+    by_day: dict[dt.date, list[float]] = defaultdict(list)
+    for reading in db.scalars(
+        select(Measurement).where(
+            Measurement.user_id == user.id,
+            Measurement.metric == metric,
+            Measurement.local_date.between(first, last),
+        )
+    ):
+        by_day[reading.local_date].append(reading.value)
+    if not by_day:
+        return None
+    return round(fmean(fmean(values) for values in by_day.values()), 1)
+
+
+@router.get("/week")
+def week_report(user: CurrentUser, db: DbSession, start: DateQuery = None) -> WeekReport:
+    """One week (the one containing ``start``; by default this one) against the four before."""
+    week_start = get_profile(db, user).week_start
+    start = _week_start(start or _today(db, user), week_start)
+    end = start + dt.timedelta(days=6)
+    first_before = start - dt.timedelta(weeks=COMPARE_WEEKS)
+    activities = list(
+        db.scalars(
+            select(Activity).where(
+                Activity.user_id == user.id, Activity.local_date.between(first_before, end)
+            )
+        )
+    )
+    this_week = [a for a in activities if a.local_date >= start]
+    before = [a for a in activities if a.local_date < start]
+    types = activity_types()
+
+    categories: dict[str, CategoryWeek] = {}
+    for activity in this_week:
+        category = types[activity.type].category if activity.type in types else "other"
+        entry = categories.setdefault(
+            category, CategoryWeek(category=category, sessions=0, duration_s=0)
+        )
+        entry.sessions += 1
+        entry.duration_s += activity.moving_s or activity.duration_s or 0
+
+    def run_distance(group: list[Activity]) -> float:
+        return sum(a.distance_m or 0 for a in group if a.type in RUN_TYPES)
+
+    runs = [a.distance_m for a in this_week if a.type in RUN_TYPES and a.distance_m]
+    planned = list(
+        db.scalars(
+            select(PlannedWorkout).where(
+                PlannedWorkout.user_id == user.id, PlannedWorkout.date.between(start, end)
+            )
+        )
+    )
+    today = _today(db, user)
+    records = []
+    week_ids = {a.id: a for a in this_week if a.type in RUN_TYPES}
+    if week_ids:
+        efforts = db.scalars(select(BestEffort).where(BestEffort.activity_id.in_(week_ids)))
+        for effort in efforts:
+            faster = db.scalar(
+                select(func.count())
+                .select_from(BestEffort)
+                .join(Activity, Activity.id == BestEffort.activity_id)
+                .where(
+                    BestEffort.user_id == user.id,
+                    Activity.type.in_(RUN_TYPES),
+                    BestEffort.distance_m == effort.distance_m,
+                    BestEffort.seconds < effort.seconds,
+                )
+            )
+            if not faster:
+                activity = week_ids[effort.activity_id]
+                records.append(
+                    WeekRecord(
+                        activity_id=activity.id,
+                        date=activity.local_date,
+                        distance_m=effort.distance_m,
+                        label=DISTANCES.get(effort.distance_m, f"{effort.distance_m:g} m"),
+                        seconds=effort.seconds,
+                    )
+                )
+    records.sort(key=lambda record: record.distance_m)
+
+    symptoms = db.scalars(
+        select(Symptom)
+        .where(
+            Symptom.user_id == user.id,
+            Symptom.started_on <= end,
+            (Symptom.resolved_on.is_(None)) | (Symptom.resolved_on >= start),
+        )
+        .order_by(Symptom.started_on)
+    )
+    catalog = metrics()
+    any_before = bool(before)
+    return WeekReport(
+        start=start,
+        end=end,
+        sessions=len(this_week),
+        duration_s=sum(a.moving_s or a.duration_s or 0 for a in this_week),
+        by_category=sorted(categories.values(), key=lambda c: -c.duration_s),
+        run_distance_m=run_distance(this_week),
+        run_distance_before_m=run_distance(before) / COMPARE_WEEKS if any_before else None,
+        longest_run_m=max(runs, default=None),
+        load=round(sum(_load(a) for a in this_week), 1),
+        load_before=round(sum(_load(a) for a in before) / COMPARE_WEEKS, 1) if any_before else None,
+        unrated=sum(1 for a in this_week if a.rpe is None and (a.moving_s or a.duration_s)),
+        planned=len(planned),
+        planned_done=sum(1 for p in planned if status_of(p, today) == "completed"),
+        records=records,
+        body_weight_change_kg=_weight_change(db, user, start, end),
+        numbers=[
+            WeekNumber(
+                metric=key,
+                name=catalog[key].name,
+                unit=catalog[key].unit,
+                better=catalog[key].better,
+                this_week=_daily_average(db, user, key, start, end),
+                before=_daily_average(db, user, key, first_before, start - dt.timedelta(days=1)),
+            )
+            for key in WEEK_NUMBERS
+        ],
+        symptoms=[
+            WeekSymptom(
+                id=s.id,
+                kind=s.kind,
+                body_area=s.body_area,
+                severity=s.severity,
+                started_on=s.started_on,
+                resolved_on=s.resolved_on,
+            )
+            for s in symptoms
+        ],
+    )

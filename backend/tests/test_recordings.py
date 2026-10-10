@@ -510,3 +510,12 @@ def test_best_efforts_rank_runs_and_make_records(client: TestClient):
     client.delete(f"/api/v1/activities/{fast_id}")
     records = client.get("/api/v1/records").json()
     assert [e["activity_id"] for e in records[0]["efforts"]] == [slow]
+
+
+def test_the_weekly_report_lists_new_records(client: TestClient):
+    upload(client, ("slow.fit", fit_activity(speed=3.0, start=START - dt.timedelta(days=7))))
+    upload(client, ("fast.fit", fit_activity(speed=3.4, serial=9)))
+    report = client.get("/api/v1/insights/week", params={"start": "2026-05-02"}).json()
+    assert [r["label"] for r in report["records"]] == ["400 m", "1 km", "1 mile", "5 km"]
+    earlier = client.get("/api/v1/insights/week", params={"start": "2026-04-25"}).json()
+    assert earlier["records"] == []  # beaten since

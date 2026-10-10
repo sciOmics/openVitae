@@ -16,6 +16,7 @@ import { MorePage } from "./pages/MorePage";
 import { PlanPage } from "./pages/PlanPage";
 import { RacesPage } from "./pages/RacesPage";
 import { RecordsPage } from "./pages/RecordsPage";
+import { WeeklyReportPage } from "./pages/WeeklyReportPage";
 import { SchedulePage } from "./pages/SchedulePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
@@ -73,6 +74,7 @@ export function App() {
         <Route path="plan/schedule" element={<SchedulePage />} />
         <Route path="races" element={<RacesPage />} />
         <Route path="records" element={<RecordsPage />} />
+        <Route path="report" element={<WeeklyReportPage />} />
         <Route path="goals" element={<GoalsPage />} />
         <Route path="insights" element={<InsightsPage />} />
         <Route path="workouts" element={<WorkoutsPage />} />

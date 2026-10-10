@@ -2,6 +2,7 @@ import { Card, Container, NavLink, Stack, Title } from "@mantine/core";
 import {
   IconBarbell,
   IconBottle,
+  IconCalendarStats,
   IconChartLine,
   IconChevronRight,
   IconFirstAidKit,
@@ -15,6 +16,12 @@ import {
 import { Link } from "react-router";
 
 const LINKS = [
+  {
+    to: "/report",
+    label: "Weekly report",
+    description: "Your week against the four before",
+    icon: IconCalendarStats,
+  },
   {
     to: "/insights",
     label: "Load and recovery",

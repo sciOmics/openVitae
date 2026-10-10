@@ -247,7 +247,7 @@ Camera scanning reads barcodes and nutrition or supplement labels in the browser
 - The web app authenticates with a session cookie. Scripts and MCP clients use personal access tokens (Bearer), which are scoped and revocable.
 - Creates are idempotent. Clients may send the record's UUID, and repeating a request returns the existing record. This is what makes offline logging safe to retry.
 - List endpoints are paginated by time with cursors.
-- Insights (`/api/v1/insights/…`) are computed on request from the stored records, never stored: training load is effort × minutes per day (sessions without an effort are counted separately, not guessed), with 7- and 28-day exponentially weighted averages and their ratio once there are four weeks of history; the normal range for HRV and resting heart rate is the mean ± one standard deviation of the 60 days before each reading (at least 14 readings).
+- Insights (`/api/v1/insights/…`) are computed on request from the stored records, never stored: training load is effort × minutes per day (sessions without an effort are counted separately, not guessed), with 7- and 28-day exponentially weighted averages and their ratio once there are four weeks of history; the normal range for HRV and resting heart rate is the mean ± one standard deviation of the 60 days before each reading (at least 14 readings). The weekly report compares a week with the average of the four weeks before it.
 
 ## 8. Integrations
 
