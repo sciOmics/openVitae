@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Group,
+  NumberInput,
   PasswordInput,
   Skeleton,
   Stack,
@@ -31,10 +32,15 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
       token: "",
       weekly_summary: current.weekly_summary,
       gear_alerts: current.gear_alerts,
+      weigh_in: current.weigh_in_days != null,
+      weigh_in_days: current.weigh_in_days ?? 7,
+      load_alerts: current.load_alerts,
     },
     validate: {
       url: (value) =>
         /^https?:\/\/\S{4,}$/.test(value.trim()) ? null : "The full address, e.g. https://ntfy.sh/your-topic",
+      weigh_in_days: (value, all) =>
+        !all.weigh_in || (Number.isInteger(value) && value >= 1 && value <= 60) ? null : "1 to 60 days",
     },
   });
   const error = save.error ?? stop.error ?? test.error;
@@ -49,6 +55,8 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
             token: values.token.trim() ? values.token.trim() : null,
             weekly_summary: values.weekly_summary,
             gear_alerts: values.gear_alerts,
+            weigh_in_days: values.weigh_in ? values.weigh_in_days : null,
+            load_alerts: values.load_alerts,
           },
           {
             onSuccess: () => {
@@ -86,6 +94,28 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
           description="When gear passes the distance you planned to retire it at"
           {...form.getInputProps("gear_alerts", { type: "checkbox" })}
         />
+        <Switch
+          label="Weigh-in reminder"
+          description="When you haven't weighed in for a while; once each time"
+          {...form.getInputProps("weigh_in", { type: "checkbox" })}
+        />
+        {form.values.weigh_in && (
+          // Lined up with the switch's label: its track (38px) and the label's padding (12px).
+          <NumberInput
+            label="After how many days"
+            min={1}
+            max={60}
+            allowDecimal={false}
+            w={160}
+            ml={50}
+            {...form.getInputProps("weigh_in_days")}
+          />
+        )}
+        <Switch
+          label="Training load jumps"
+          description="When your load over the last week passes 1.5 times your usual; again only after it settles"
+          {...form.getInputProps("load_alerts", { type: "checkbox" })}
+        />
         <Group>
           <Button type="submit" loading={save.isPending}>
             Save notifications
@@ -114,7 +144,7 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
   );
 }
 
-/** Weekly summaries and gear alerts through ntfy. */
+/** Weekly summaries, gear alerts, weigh-in reminders and load alerts through ntfy. */
 export function NotificationsCard() {
   const current = useNotifications();
   return (
@@ -122,8 +152,8 @@ export function NotificationsCard() {
       <Stack gap="sm">
         <Text fw={500}>Notifications</Text>
         <Text size="sm" c="dimmed">
-          A summary of your week, and a word when shoes are worn out, through ntfy: an app for
-          iPhone and Android (it works without Google services too). Use your own ntfy server, or
+          A summary of your week and the alerts you choose, through ntfy: an app for iPhone and
+          Android (it works without Google services too). Use your own ntfy server, or
           a hard-to-guess topic on ntfy.sh: anyone who knows a public topic can read it.
         </Text>
         {current.data ? (

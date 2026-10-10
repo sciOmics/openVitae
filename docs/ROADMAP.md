@@ -119,7 +119,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Martial arts (More → Martial arts): mat time per week, and per discipline the current rank (the latest rank milestone), how long ago it was awarded, the sessions and hours since, and the ranks before with how long each was held.
 - [x] Weekly report (More → Weekly report): sessions, time, running distance and load against the four weeks before, the kinds of training, the plan done, new running records, the weight trend, daily averages of sleep, HRV, resting heart rate and steps against the usual, and the week's symptoms; any week back.
 - [x] Notifications through ntfy (Settings → Connections): the weekly summary on Monday morning (or Sunday), and gear past its retirement distance; the topic's token is stored encrypted.
-- [ ] Notifications through Apprise; more alerts (e.g. a missing weigh-in).
+- [x] More alerts, each opt-in and sent in the daytime: a weigh-in reminder after a chosen number of days, and a word when the training load jumps (load ratio over 1.5).
+- [ ] Notifications through Apprise.
 
 ## Phase 4: LLM coaching and MCP
 

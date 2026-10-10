@@ -23,3 +23,24 @@ test("notifications: saving a topic, keeping the token secret, and a test that f
   await card.getByRole("button", { name: "Stop" }).click();
   await expect(card.getByRole("button", { name: "Send a test" })).toHaveCount(0);
 });
+
+test("notifications: a weigh-in reminder and load alerts, kept after a reload", async ({ page }) => {
+  await page.goto("/");
+  await openMore(page, "Settings");
+  const card = page.locator(".mantine-Card-root", { hasText: "Weekly summary" });
+  await card.getByLabel("ntfy topic").fill(TOPIC);
+  // From the keyboard: at phone size the fixed header and tab bar can cover a switch.
+  await card.getByRole("switch", { name: "Weigh-in reminder" }).focus();
+  await page.keyboard.press("Space");
+  await card.getByLabel("After how many days").fill("10");
+  await card.getByRole("switch", { name: "Training load jumps" }).focus();
+  await page.keyboard.press("Space");
+  await card.getByRole("button", { name: "Save notifications" }).click();
+  await expectToast(page, "Notifications saved");
+
+  await page.reload();
+  const saved = page.locator(".mantine-Card-root", { hasText: "Weekly summary" });
+  await expect(saved.getByRole("switch", { name: "Weigh-in reminder" })).toBeChecked();
+  await expect(saved.getByLabel("After how many days")).toHaveValue("10");
+  await expect(saved.getByRole("switch", { name: "Training load jumps" })).toBeChecked();
+});
