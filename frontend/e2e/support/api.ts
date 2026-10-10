@@ -77,6 +77,13 @@ export function listSupplements(request: APIRequestContext) {
   return call<Schemas["SupplementOut"][]>(request, "GET", "/api/v1/supplements");
 }
 
+export function createSupplement(
+  request: APIRequestContext,
+  supplement: Pick<Schemas["SupplementIn"], "name" | "dose" | "unit"> & Partial<Schemas["SupplementIn"]>,
+) {
+  return call<Schemas["SupplementOut"]>(request, "POST", "/api/v1/supplements", supplement);
+}
+
 export function addIntake(request: APIRequestContext, intake: Schemas["IntakeIn"]) {
   return call<Schemas["IntakeOut"]>(request, "POST", "/api/v1/supplements/intakes", intake);
 }

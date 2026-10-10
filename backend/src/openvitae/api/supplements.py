@@ -5,8 +5,8 @@ import uuid
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -18,10 +18,12 @@ from openvitae.api.common import (
     local_to_utc,
     utc_to_local_time,
 )
-from openvitae.api.deps import CurrentUser, DbSession
+from openvitae.api.deps import AppSettings, CurrentUser, DbSession
+from openvitae.api.food import Barcode
 from openvitae.api.profile import get_profile
 from openvitae.ids import uuid7
 from openvitae.models import Supplement, SupplementIntake, User
+from openvitae.services.food_lookup import LookupFailed, look_up_supplement
 
 router = APIRouter(prefix="/supplements", tags=["supplements"])
 
@@ -47,6 +49,7 @@ class SupplementIn(BaseModel):
     calories: Calories | None = Field(default=None, description="Per dose")
     notes: Notes | None = None
     archived: bool = False
+    barcode: Barcode | None = None
 
 
 class SupplementUpdate(BaseModel):
@@ -58,6 +61,7 @@ class SupplementUpdate(BaseModel):
     calories: Calories | None = None
     notes: Notes | None = None
     archived: bool | None = None
+    barcode: Barcode | None = None
 
 
 class SupplementOut(SupplementIn):
@@ -67,6 +71,12 @@ class SupplementOut(SupplementIn):
     last_taken_on: dt.date | None
     # Consecutive days taken, up to today (or yesterday, if not yet taken today). Daily only.
     streak_days: int | None
+
+
+class SupplementBarcode(BaseModel):
+    # One of your supplements with that barcode; or else what Open Food Facts knows, to confirm.
+    supplement: SupplementOut | None
+    found: SupplementIn | None
 
 
 class IntakeIn(BaseModel):
@@ -152,6 +162,7 @@ def _outs(db: Session, user: User, supplements: list[Supplement]) -> list[Supple
             calories=s.calories,
             notes=s.notes,
             archived=s.archived,
+            barcode=s.barcode,
             last_taken_on=last.get(s.id),
             streak_days=_streak(taken.get(s.id, set()), today) if s.schedule == "daily" else None,
         )
@@ -201,6 +212,44 @@ def create_supplement(body: SupplementIn, user: CurrentUser, db: DbSession) -> S
     db.add(supplement)
     _commit(db)
     return _outs(db, user, [supplement])[0]
+
+
+@router.get("/barcode/{barcode}")
+def supplement_by_barcode(
+    barcode: Annotated[str, Path(pattern=r"^\d{6,14}$")],
+    request: Request,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+) -> SupplementBarcode:
+    """One of your supplements with this barcode, or else the product as Open Food Facts knows
+    it, to confirm and save as a new supplement. Only the barcode is sent there."""
+    mine = db.scalar(
+        select(Supplement)
+        .where(
+            Supplement.user_id == user.id,
+            Supplement.barcode == barcode,
+            Supplement.archived.is_(False),
+        )
+        .limit(1)
+    )
+    if mine is not None:
+        return SupplementBarcode(supplement=_outs(db, user, [mine])[0], found=None)
+    try:
+        found = look_up_supplement(
+            settings.food_lookup_url, barcode, request.app.state.food_lookup_get
+        )
+    except LookupFailed as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(error)) from None
+    try:
+        draft = SupplementIn.model_validate(found) if found else None
+    except ValidationError:
+        draft = None
+    if draft is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail="Open Food Facts doesn't know that barcode"
+        )
+    return SupplementBarcode(supplement=None, found=draft)
 
 
 @router.get("/day")

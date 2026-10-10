@@ -107,3 +107,58 @@ def test_names_are_unique_and_values_checked(owner_client: TestClient):
     assert owner_client.post("/api/v1/supplements", json=bad_dose).status_code == 422
     stranger = {"supplement_id": str(uuid.uuid4())}
     assert owner_client.post("/api/v1/supplements/intakes", json=stranger).status_code == 422
+
+
+WHEY_BARCODE = "5012345678900"
+
+
+def test_a_barcode_finds_your_supplement_or_fills_in_a_new_one(owner_client: TestClient):
+    from openvitae.services.food_lookup import LookupFailed
+
+    c = owner_client
+    whey = {
+        "product_name": "Whey protein",
+        "brands": "Hillside, Other",
+        "serving_size": "1 scoop (32 g)",
+        "serving_quantity": "32",
+        "nutriments": {"energy-kcal_100g": 380, "proteins_100g": 75},
+    }
+    creatine = {"product_name": "Creatine", "serving_size": "5 g", "serving_quantity": 5}
+    capsules = {"product_name": "Vitamin D3", "serving_size": "2 capsules"}
+    answers: list = [
+        {"status": 1, "product": product} for product in (whey, creatine, capsules)
+    ] + [{"status": 0}, LookupFailed("couldn't be reached")]
+    asked: list[str] = []
+
+    def lookup(url: str):
+        asked.append(url)
+        answer = answers.pop(0)
+        if isinstance(answer, LookupFailed):
+            raise answer
+        return answer
+
+    c.app.state.food_lookup_get = lookup
+    found = c.get(f"/api/v1/supplements/barcode/{WHEY_BARCODE}").json()
+    assert found["supplement"] is None
+    draft = found["found"]
+    assert (draft["name"], draft["dose"], draft["unit"]) == ("Whey protein (Hillside)", 1, "scoop")
+    # A scoop's worth, from the numbers per 100 g.
+    assert (draft["protein_g"], draft["calories"], draft["barcode"]) == (24, 121.6, WHEY_BARCODE)
+    saved = add(c, draft)
+    mine = c.get(f"/api/v1/supplements/barcode/{WHEY_BARCODE}").json()
+    assert mine["supplement"]["id"] == saved["id"] and len(asked) == 1  # yours: not asked again
+
+    plain = c.get("/api/v1/supplements/barcode/0012345678905").json()["found"]
+    assert (plain["dose"], plain["unit"], plain["protein_g"], plain["calories"]) == (
+        5,
+        "g",
+        None,
+        None,
+    )
+    vitamins = c.get("/api/v1/supplements/barcode/0012345678912").json()["found"]
+    assert (vitamins["name"], vitamins["dose"], vitamins["unit"]) == ("Vitamin D3", 2, "capsules")
+    assert c.get("/api/v1/supplements/barcode/0012345678929").status_code == 404
+    unreachable = c.get("/api/v1/supplements/barcode/0012345678936")
+    assert unreachable.status_code == 502
+    assert unreachable.json()["detail"] == "Open Food Facts couldn't be reached"
+    assert c.post("/api/v1/supplements", json={**CREATINE, "barcode": "12-34"}).status_code == 422
