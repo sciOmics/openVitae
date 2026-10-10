@@ -3139,6 +3139,13 @@ export interface components {
              * @default true
              */
             gear_alerts: boolean;
+            /** Weigh In Days */
+            weigh_in_days?: number | null;
+            /**
+             * Load Alerts
+             * @default false
+             */
+            load_alerts: boolean;
         };
         /** NotificationsOut */
         NotificationsOut: {
@@ -3152,6 +3159,10 @@ export interface components {
             weekly_summary: boolean;
             /** Gear Alerts */
             gear_alerts: boolean;
+            /** Weigh In Days */
+            weigh_in_days: number | null;
+            /** Load Alerts */
+            load_alerts: boolean;
         };
         /** PasswordAndCodeIn */
         PasswordAndCodeIn: {

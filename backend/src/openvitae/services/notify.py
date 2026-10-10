@@ -1,6 +1,7 @@
 """Notifications through ntfy (https://ntfy.sh, or a server you run): a summary of each week,
-and a word when shoes pass the distance you planned to retire them at. Off until a topic is
-set in Settings; what's sent is short and goes only to that topic."""
+a word when shoes pass the distance you planned to retire them at, and if you ask for them, a
+reminder to weigh in and a word when your training load jumps. Off until a topic is set in
+Settings; what's sent is short and goes only to that topic."""
 
 import datetime as dt
 import logging
@@ -9,23 +10,29 @@ import urllib.request
 from collections.abc import Callable
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from openvitae import __version__
 from openvitae.api.gear import _usage as gear_usage
-from openvitae.api.insights import WeekReport, week_report
+from openvitae.api.insights import WeekReport, training_load, week_report
 from openvitae.api.profile import get_profile
 from openvitae.catalog import bind_user_catalog
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
-from openvitae.models import Gear, NotificationSettings, User
+from openvitae.models import Gear, Measurement, NotificationSettings, User
 from openvitae.services.catalog import load_user_catalog
 
 log = logging.getLogger(__name__)
 
 # The weekly summary goes out on the first day of the week, from this hour (local time).
 SUMMARY_HOUR = 7
+# Reminders and load alerts wait for the day: from SUMMARY_HOUR until this hour.
+QUIET_FROM = 21
+# A load ratio above this is reported once, and again only after it has come back to
+# USUAL_RATIO or under (the top of the usual range on the Load and recovery screen).
+JUMP_RATIO = 1.5
+USUAL_RATIO = 1.3
 METRES_PER_MILE = 1609.344
 
 Sender = Callable[[str, str, str, str | None], None]
@@ -151,13 +158,72 @@ def _gear(
     entry.gear_alerted = sorted(alerted)
 
 
+def _weigh_in(
+    db: Session,
+    user: User,
+    entry: NotificationSettings,
+    settings: Settings,
+    local: dt.datetime,
+    sender: Sender,
+) -> None:
+    """Once per gap: when the latest weigh-in is ``weigh_in_days`` old. Never without one."""
+    last = db.scalar(
+        select(func.max(Measurement.local_date)).where(
+            Measurement.user_id == user.id, Measurement.metric == "body_weight"
+        )
+    )
+    if last is None or entry.weigh_in_reminded_for == last:
+        return
+    days = (local.date() - last).days
+    if days < (entry.weigh_in_days or 0) or not SUMMARY_HOUR <= local.hour < QUIET_FROM:
+        return
+    sender(
+        entry.url,
+        "Time to weigh in",
+        f"Your last weigh-in was {days} days ago, on {last.strftime('%a %b %-d')}.",
+        token_of(settings, entry),
+    )
+    entry.weigh_in_reminded_for = last
+
+
+def _load(
+    db: Session,
+    user: User,
+    entry: NotificationSettings,
+    settings: Settings,
+    local: dt.datetime,
+    sender: Sender,
+) -> None:
+    """When today's load ratio passes JUMP_RATIO; again once it has been back in range."""
+    today = local.date()
+    days = training_load(user, db, start=today, end=today).days
+    ratio = days[-1].ratio if days else None
+    if ratio is None:
+        return
+    if entry.load_alerted:
+        if ratio <= USUAL_RATIO:
+            entry.load_alerted = False
+        return
+    if ratio > JUMP_RATIO and SUMMARY_HOUR <= local.hour < QUIET_FROM:
+        sender(
+            entry.url,
+            "Your training load jumped",
+            f"Your load over the last week is {ratio:.2f} times your usual (the 28-day "
+            "average). Sharp rises like this go with more injuries; Load and recovery has "
+            "the details.",
+            token_of(settings, entry),
+        )
+        entry.load_alerted = True
+
+
 def run_notifications(
     settings: Settings,
     session_factory: sessionmaker,
     now: dt.datetime | None = None,
     sender: Sender = send,
 ) -> None:
-    """Send whatever is due: weekly summaries and gear alerts. Runs every hour."""
+    """Send whatever is due: weekly summaries, gear alerts, weigh-in reminders and load
+    alerts. Runs every hour."""
     now = now or dt.datetime.now(dt.UTC)
     with session_factory() as db:
         for entry in list(db.scalars(select(NotificationSettings))):
@@ -168,6 +234,11 @@ def run_notifications(
                     _weekly(db, user, entry, settings, now, sender)
                 if entry.gear_alerts:
                     _gear(db, user, entry, settings, sender)
+                local = now.astimezone(ZoneInfo(get_profile(db, user).timezone))
+                if entry.weigh_in_days:
+                    _weigh_in(db, user, entry, settings, local, sender)
+                if entry.load_alerts:
+                    _load(db, user, entry, settings, local, sender)
             except NotifyFailed as error:
                 log.warning("Notification for %s not sent: %s", user.username, error)
             db.commit()

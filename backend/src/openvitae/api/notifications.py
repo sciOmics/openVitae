@@ -1,4 +1,4 @@
-"""Where notifications go (an ntfy topic), what's sent, and a test message."""
+"""Where notifications go (an ntfy topic), which are sent, and a test message."""
 
 from typing import Annotated
 
@@ -23,12 +23,18 @@ def _check_url(url: str) -> str:
 TopicUrl = Annotated[str, Field(max_length=500), AfterValidator(_check_url)]
 
 
+WeighInDays = Annotated[int, Field(ge=1, le=60)]
+
+
 class NotificationsOut(BaseModel):
     enabled: bool
     url: str | None
     has_token: bool
     weekly_summary: bool
     gear_alerts: bool
+    # Days without a weigh-in before a reminder (none when null).
+    weigh_in_days: int | None
+    load_alerts: bool
 
 
 class NotificationsIn(BaseModel):
@@ -38,12 +44,20 @@ class NotificationsIn(BaseModel):
     token: Annotated[str, Field(max_length=200)] | None = None
     weekly_summary: bool = True
     gear_alerts: bool = True
+    weigh_in_days: WeighInDays | None = None
+    load_alerts: bool = False
 
 
 def _out(entry: NotificationSettings | None) -> NotificationsOut:
     if entry is None:
         return NotificationsOut(
-            enabled=False, url=None, has_token=False, weekly_summary=True, gear_alerts=True
+            enabled=False,
+            url=None,
+            has_token=False,
+            weekly_summary=True,
+            gear_alerts=True,
+            weigh_in_days=None,
+            load_alerts=False,
         )
     return NotificationsOut(
         enabled=True,
@@ -51,6 +65,8 @@ def _out(entry: NotificationSettings | None) -> NotificationsOut:
         has_token=entry.token_encrypted is not None,
         weekly_summary=entry.weekly_summary,
         gear_alerts=entry.gear_alerts,
+        weigh_in_days=entry.weigh_in_days,
+        load_alerts=entry.load_alerts,
     )
 
 
@@ -71,6 +87,10 @@ def save_notifications(
     entry.url = body.url
     entry.weekly_summary = body.weekly_summary
     entry.gear_alerts = body.gear_alerts
+    entry.weigh_in_days = body.weigh_in_days
+    if not body.load_alerts:
+        entry.load_alerted = False  # so turning it back on starts afresh
+    entry.load_alerts = body.load_alerts
     if body.token is not None:
         token = body.token.strip()
         entry.token_encrypted = encrypt(settings.secrets_dir, token) if token else None
@@ -96,7 +116,7 @@ def send_test(request: Request, user: CurrentUser, db: DbSession, settings: AppS
         request.app.state.notify_sender(
             entry.url,
             "openVitae",
-            "Notifications work: weekly summaries and gear alerts will arrive here.",
+            "Notifications work: what you chose in Settings will arrive here.",
             token_of(settings, entry),
         )
     except NotifyFailed as error:

@@ -44,6 +44,8 @@ def test_settings_keep_the_token_secret(owner_client: TestClient, outbox: Outbox
         "has_token": True,
         "weekly_summary": True,
         "gear_alerts": True,
+        "weigh_in_days": None,
+        "load_alerts": False,
     }
     assert "tk_secret" not in c.get("/api/v1/notifications").text
     assert c.post("/api/v1/notifications/test").status_code == 204
@@ -109,3 +111,78 @@ def test_shoes_past_their_retirement_distance(owner_client: TestClient, outbox: 
     [(_, title, body, _)] = outbox.sent
     assert title == "Daily trainers are due for retirement"
     assert "501.0 km" in body and "500.0 km" in body
+
+
+ONLY = {"url": TOPIC, "weekly_summary": False, "gear_alerts": False}
+
+
+def weigh_in(client: TestClient, day: str) -> None:
+    reading = {"metric": "body_weight", "value": 71.6, "date": day}
+    assert client.post("/api/v1/measurements", json=[reading]).status_code == 201
+
+
+def test_a_reminder_to_weigh_in_once_per_gap(owner_client: TestClient, outbox: Outbox):
+    c = owner_client
+    assert c.put("/api/v1/notifications", json={**ONLY, "weigh_in_days": 0}).status_code == 422
+    saved = c.put("/api/v1/notifications", json={**ONLY, "weigh_in_days": 5}).json()
+    assert saved["weigh_in_days"] == 5
+    run(c, outbox, dt.datetime(2026, 10, 6, 9, tzinfo=dt.UTC))
+    assert outbox.sent == []  # never weighed in: nothing to remind about
+
+    weigh_in(c, "2026-10-01")
+    run(c, outbox, dt.datetime(2026, 10, 5, 9, tzinfo=dt.UTC))  # 4 days
+    run(c, outbox, dt.datetime(2026, 10, 6, 6, tzinfo=dt.UTC))  # 5 days, but before 7
+    assert outbox.sent == []
+    run(c, outbox, dt.datetime(2026, 10, 6, 9, tzinfo=dt.UTC))
+    [(_, title, body, _)] = outbox.sent
+    assert title == "Time to weigh in"
+    assert body == "Your last weigh-in was 5 days ago, on Thu Oct 1."
+    run(c, outbox, dt.datetime(2026, 10, 8, 9, tzinfo=dt.UTC))
+    assert len(outbox.sent) == 1  # once per gap
+
+    weigh_in(c, "2026-10-08")
+    run(c, outbox, dt.datetime(2026, 10, 13, 22, tzinfo=dt.UTC))  # quiet in the evening
+    assert len(outbox.sent) == 1
+    run(c, outbox, dt.datetime(2026, 10, 14, 7, tzinfo=dt.UTC))
+    assert len(outbox.sent) == 2 and "6 days ago" in outbox.sent[-1][2]
+
+
+def train(client: TestClient, first: dt.date, last: dt.date, every: int, minutes: int, rpe: int):
+    day = first
+    while day <= last:
+        body = {"type": "run", "date": day.isoformat(), "duration_s": minutes * 60, "rpe": rpe}
+        assert client.post("/api/v1/activities", json={**body, "extra": {}}).status_code == 201
+        day += dt.timedelta(days=every)
+
+
+def ratio_on(client: TestClient, day: dt.date) -> float:
+    params = {"start": day.isoformat(), "end": day.isoformat()}
+    return client.get("/api/v1/insights/load", params=params).json()["days"][-1]["ratio"]
+
+
+def test_a_word_when_the_load_jumps_then_again_after_it_settles(
+    owner_client: TestClient, outbox: Outbox
+):
+    c = owner_client
+    c.put("/api/v1/notifications", json={**ONLY, "load_alerts": True})
+    D = dt.date
+    train(c, D(2026, 8, 20), D(2026, 9, 30), every=2, minutes=40, rpe=5)
+    run(c, outbox, dt.datetime(2026, 9, 30, 12, tzinfo=dt.UTC))
+    assert ratio_on(c, D(2026, 9, 30)) < 1.3 and outbox.sent == []
+
+    train(c, D(2026, 10, 1), D(2026, 10, 5), every=1, minutes=100, rpe=8)
+    assert ratio_on(c, D(2026, 10, 5)) > 1.5
+    run(c, outbox, dt.datetime(2026, 10, 5, 22, tzinfo=dt.UTC))  # quiet in the evening
+    assert outbox.sent == []
+    run(c, outbox, dt.datetime(2026, 10, 6, 7, 30, tzinfo=dt.UTC))
+    [(_, title, body, _)] = outbox.sent
+    assert title == "Your training load jumped"
+    assert f"{ratio_on(c, D(2026, 10, 6)):.2f} times your usual" in body
+    run(c, outbox, dt.datetime(2026, 10, 7, 9, tzinfo=dt.UTC))
+    assert len(outbox.sent) == 1  # still high: reported once
+
+    # Three easy weeks bring it back into range, which re-arms the alert for the next jump.
+    run(c, outbox, dt.datetime(2026, 10, 26, 9, tzinfo=dt.UTC))
+    train(c, D(2026, 10, 27), D(2026, 10, 31), every=1, minutes=100, rpe=8)
+    run(c, outbox, dt.datetime(2026, 10, 31, 9, tzinfo=dt.UTC))
+    assert len(outbox.sent) == 2

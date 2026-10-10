@@ -10684,6 +10684,24 @@
             "type": "boolean",
             "title": "Gear Alerts",
             "default": true
+          },
+          "weigh_in_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 60.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weigh In Days"
+          },
+          "load_alerts": {
+            "type": "boolean",
+            "title": "Load Alerts",
+            "default": false
           }
         },
         "type": "object",
@@ -10720,6 +10738,21 @@
           "gear_alerts": {
             "type": "boolean",
             "title": "Gear Alerts"
+          },
+          "weigh_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weigh In Days"
+          },
+          "load_alerts": {
+            "type": "boolean",
+            "title": "Load Alerts"
           }
         },
         "type": "object",
@@ -10728,7 +10761,9 @@
           "url",
           "has_token",
           "weekly_summary",
-          "gear_alerts"
+          "gear_alerts",
+          "weigh_in_days",
+          "load_alerts"
         ],
         "title": "NotificationsOut"
       },
