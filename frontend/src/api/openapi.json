@@ -10466,6 +10466,10 @@
               "sunday"
             ],
             "title": "Week Start"
+          },
+          "weather_lookup": {
+            "type": "boolean",
+            "title": "Weather Lookup"
           }
         },
         "type": "object",
@@ -10479,7 +10483,8 @@
           "weight_unit",
           "lifting_unit",
           "temperature_unit",
-          "week_start"
+          "week_start",
+          "weather_lookup"
         ],
         "title": "ProfileOut"
       },
@@ -10623,6 +10628,17 @@
               }
             ],
             "title": "Week Start"
+          },
+          "weather_lookup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weather Lookup"
           }
         },
         "type": "object",

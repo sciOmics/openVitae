@@ -37,6 +37,7 @@ class ProfileOut(BaseModel):
     lifting_unit: MassUnit
     temperature_unit: TemperatureUnit
     week_start: WeekStart
+    weather_lookup: bool
 
 
 class ProfileUpdate(BaseModel):
@@ -50,6 +51,7 @@ class ProfileUpdate(BaseModel):
     lifting_unit: MassUnit | None = None
     temperature_unit: TemperatureUnit | None = None
     week_start: WeekStart | None = None
+    weather_lookup: bool | None = None
 
 
 def new_profile(user: User, timezone: str | None = None) -> Profile:
@@ -83,6 +85,7 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         lifting_unit=profile.lifting_unit,
         temperature_unit=profile.temperature_unit,
         week_start=profile.week_start,
+        weather_lookup=profile.weather_lookup,
     )
 
 

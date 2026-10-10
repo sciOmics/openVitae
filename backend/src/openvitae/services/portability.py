@@ -259,6 +259,7 @@ def _profile_rows(db: Session, user: User):
         "lifting_unit": p.lifting_unit,
         "temperature_unit": p.temperature_unit,
         "week_start": p.week_start,
+        "weather_lookup": p.weather_lookup,
     }
 
 

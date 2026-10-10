@@ -32,6 +32,7 @@ import { useUnits } from "../hooks/useUnits";
 import { activityStats } from "../lib/activityStats";
 import { formatDayLabel, todayIso } from "../lib/dates";
 import { maxHeartRate } from "../lib/streams";
+import { weatherLine } from "../lib/weather";
 
 const TERRAIN_NAMES: Record<string, string> = {
   road: "Road",
@@ -124,6 +125,7 @@ function ActivityView({
     activity.location,
   ].filter(Boolean);
   const device = typeof activity.extra.device === "string" ? activity.extra.device : null;
+  const weather = weatherLine(activity.extra.weather, units);
   const strength = type?.category === "strength" || activity.set_count > 0;
 
   return (
@@ -134,6 +136,11 @@ function ActivityView({
         {context.length > 0 && (
           <Text size="sm" c="dimmed">
             {context.join(" · ")}
+          </Text>
+        )}
+        {weather && (
+          <Text size="sm" c="dimmed">
+            Weather: {weather}
           </Text>
         )}
 

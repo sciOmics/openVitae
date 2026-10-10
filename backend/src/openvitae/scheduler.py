@@ -11,6 +11,7 @@ from openvitae.backup import create_backup, prune_backups
 from openvitae.config import Settings
 from openvitae.services.garmin_sync import run_sync
 from openvitae.services.import_folder import scan_import_folder
+from openvitae.services.weather import look_up_weather
 
 
 def nightly_backup(settings: Settings) -> None:
@@ -48,6 +49,16 @@ def start_scheduler(settings: Settings, session_factory: sessionmaker) -> Backgr
             coalesce=True,
             max_instances=1,
             next_run_time=dt.datetime.now() + dt.timedelta(minutes=2),
+        )
+    if settings.weather_interval_minutes > 0:
+        scheduler.add_job(
+            look_up_weather,
+            IntervalTrigger(minutes=settings.weather_interval_minutes),
+            args=[settings, session_factory],
+            id="weather",
+            coalesce=True,
+            max_instances=1,
+            next_run_time=dt.datetime.now() + dt.timedelta(minutes=3),
         )
     scheduler.start()
     return scheduler

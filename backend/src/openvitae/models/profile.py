@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from openvitae.models.base import Base, Timestamps
@@ -29,3 +29,5 @@ class Profile(Timestamps, Base):
     lifting_unit: Mapped[str] = mapped_column(String(2), default="kg")  # new exercises: kg | lb
     temperature_unit: Mapped[str] = mapped_column(String(1), default="c")  # c | f
     week_start: Mapped[str] = mapped_column(String(6), default="monday")  # monday | sunday
+    # Look up the weather for activities with a route (sends the rounded area to Open-Meteo).
+    weather_lookup: Mapped[bool] = mapped_column(default=False, server_default=false())
