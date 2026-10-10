@@ -4,9 +4,10 @@ A self-hosted health and fitness tracker for people who train across disciplines
 
 > **Status:** early development. Not ready for general use yet.
 
+- [User guide](docs/guide/README.md): using openVitae day to day, with screenshots
+- [Deploying](docs/DEPLOYMENT.md): on a Synology NAS or any Docker host
 - [Roadmap](docs/ROADMAP.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Deploying on a Synology NAS](docs/DEPLOYMENT.md)
 
 ## Bringing in your data
 
@@ -55,6 +56,7 @@ pnpm dev
 | Regenerate API types after changing the API | `scripts/gen-api.sh` |
 | Create a migration after changing models | `cd backend && uv run openvitae makemigrations -m "describe the change"` |
 | Made-up data to try it out (a new server only; `--zip` writes an import file instead) | `cd backend && uv run openvitae demo` |
+| Remake the user guide's screenshots | `cd frontend && DOCS_SCREENSHOTS=1 pnpm e2e --project=chromium e2e/docs-screenshots.spec.ts` |
 | Build the Docker image | `docker build -t openvitae:dev .` |
 
 Never commit personal data such as spreadsheets, exports or notes. The `.gitignore` blocks common cases.

@@ -1,0 +1,64 @@
+# Plans, races and goals
+
+## The plan
+
+<img src="images/plan.png" width="300" alt="The plan: the next race, distance planned and done per week, and the weeks' workouts">
+
+**Activities → Plan** shows your training week by week: what you planned, what you did, and how they line up. At the top are your next race and a chart of the distance you planned and ran each week; below are the weeks themselves, with **Show earlier weeks** and **Show later weeks** to move further.
+
+### Planning a workout
+
+**Plan workout** takes:
+
+- the date and the time of day (morning, evening or any time);
+- the type, a title, and targets such as a distance or a duration;
+- for strength, the template to do;
+- tags and notes;
+- **Repeat weekly**, to plan the same workout on that day for a number of weeks.
+
+A planned workout is marked **Done** when an activity of the same type is logged on its day, and **Missed** once its day has passed without one. You can also mark one done or skipped yourself. Activities you did without planning them show as **Unplanned**. Today's plan, and what's next, are on Home.
+
+### Training plans
+
+A training plan groups planned workouts into a block, such as a marathon build, optionally aimed at a race. The **Plans** menu creates and edits them, and the box beside it shows one plan's workouts at a time.
+
+With the [coach](coach.md) set up, **Draft** asks it for the next weeks of a plan. It looks at your last six weeks of training and what's already planned. You pick which of its workouts to add.
+
+### The weekly schedule
+
+**Plans → Weekly schedule** is for the week that repeats: strength on Mondays and Thursdays, a long run on Saturdays. A slot is a day, a time of day and a workout: a type, a template, or a **rotation**, which suggests whichever of its templates you did least recently. The schedule fills in the plan and Home with the next workout of each slot, without your having to plan every week.
+
+## Races
+
+<img src="images/races.png" width="300" alt="An upcoming race with its countdown, goal time and fueling plan">
+
+**More → Races** lists your races, upcoming ones first, with a countdown. A race has a date, a distance (presets for the usual ones), a kind (road, trail, ultra, track), a status (Interested, Registered, Finished, Did not start, Did not finish), a goal time, a website and notes. Once it's run, add your finish time and link the activity you logged. The next race also shows on Home and at the top of the plan.
+
+### Fueling plans
+
+**Fueling plan** on a race works out what to take and when, from products in your [fuel library](activities.md#fuel). Choose:
+
+- the products, which are taken in turn;
+- how many grams of carbohydrate an hour you aim for;
+- when you'll start;
+- an optional limit on caffeine;
+- your expected time (the goal time, unless you change it).
+
+The schedule, its totals and carbohydrate, sodium and caffeine per hour update as you change things. Nothing is planned in the last ten minutes. Practise the plan on long training runs first.
+
+## Goals
+
+<img src="images/goals.png" width="300" alt="Goals: a body-weight goal with its progress and projection, and an achieved lift goal">
+
+**More → Goals and milestones** keeps goals of four kinds:
+
+- **Body:** a measurement to reach, at most or at least a value, such as a body weight or a resting heart rate. Progress follows the trend, so one good morning doesn't mark it done. If you're heading toward it, the goal says when you'd get there at the rate of the last four weeks, and whether that's before your deadline.
+- **Run:** a distance in a time, such as 10 km in 50:00. Any run at least that long counts, using your fastest time over that distance within it.
+- **Lift:** an estimated one-rep maximum for an exercise, worked out from your sets.
+- **Other:** anything else, done on a date you set, or when you finish a race you pick.
+
+Each goal counts from a start date, can have a deadline (**By**), and shows how far along you are. Reached goals move to **Achieved**.
+
+## Milestones
+
+Milestones mark moments worth remembering: a rank or grade (a new belt), a membership, an achievement, or anything else, on a date or over a period. Pick a type of training for a milestone, and it shows the training you've done since, such as hours on the mat since your last promotion.
