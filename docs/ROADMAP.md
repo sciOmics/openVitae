@@ -154,14 +154,14 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 
 ## Phase 6: Public release
 
-- Install, upgrade, backup and reverse-proxy documentation.
-- Onboarding wizard (units, profile, goals, first connector).
-- Multi-user accounts and OIDC single sign-on.
-- Generic CSV/XLSX import with column mapping.
-- A bundled exercise database from a source whose licence allows it.
-- Demo mode with generated data.
-- Licence, CONTRIBUTING guide, issue templates, versioning and migration policy.
-- Security review.
+- [ ] Install, upgrade, backup and reverse-proxy documentation.
+- [x] Onboarding: after setup, welcome steps for units and the time zone, a few facts (birth date, height, max heart rate, today's weight), a body-weight goal, and where data comes from (Settings for Garmin, two-factor sign-in and restoring an export; Activities for importing files). Each step is saved as it's left, and any can be skipped.
+- [ ] Multi-user accounts and OIDC single sign-on.
+- [ ] Generic CSV/XLSX import with column mapping.
+- [ ] A bundled exercise database from a source whose licence allows it.
+- [ ] Demo mode with generated data.
+- [ ] Licence, CONTRIBUTING guide, issue templates, versioning and migration policy.
+- [ ] Security review.
 
 ## Later and ideas
 

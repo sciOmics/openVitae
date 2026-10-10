@@ -13,9 +13,10 @@ import {
 } from "@mantine/core";
 import { IconBarbell, IconPlus, IconShieldLock } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { useActivities, useActivityTypes } from "../api/activities";
 import type { User } from "../api/client";
+import { useProfile } from "../api/profile";
 import { useTemplates } from "../api/strength";
 import { ActivityRow } from "../components/activities/ActivityRow";
 import { BodyTodayCard } from "../components/body/BodyTodayCard";
@@ -34,6 +35,10 @@ export function HomePage({ user }: { user: User }) {
   const templates = useTemplates();
   const upNext = templates.data?.find((t) => t.up_next && !t.archived);
   const [inProgress] = useState(() => loadDraft("new"));
+  const profile = useProfile();
+
+  // A new account goes through the welcome steps first (or skips them).
+  if (profile.data && !profile.data.onboarded) return <Navigate to="/welcome" replace />;
 
   return (
     <Container size="sm" p={0}>

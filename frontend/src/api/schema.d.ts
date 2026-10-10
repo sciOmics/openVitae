@@ -4757,6 +4757,8 @@ export interface components {
             carbs_target_g: number | null;
             /** Fat Target G */
             fat_target_g: number | null;
+            /** Onboarded */
+            onboarded: boolean;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -4790,6 +4792,8 @@ export interface components {
             carbs_target_g?: number | null;
             /** Fat Target G */
             fat_target_g?: number | null;
+            /** Onboarded */
+            onboarded?: boolean | null;
         };
         /** ProposedActivity */
         ProposedActivity: {

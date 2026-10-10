@@ -32,6 +32,7 @@ const BodyPage = lazy(() => import("./pages/BodyPage").then((m) => ({ default: m
 const EnergyPage = lazy(() => import("./pages/EnergyPage").then((m) => ({ default: m.EnergyPage })));
 const FoodPage = lazy(() => import("./pages/FoodPage").then((m) => ({ default: m.FoodPage })));
 const RecipesPage = lazy(() => import("./pages/RecipesPage").then((m) => ({ default: m.RecipesPage })));
+const WelcomePage = lazy(() => import("./pages/WelcomePage").then((m) => ({ default: m.WelcomePage })));
 const CoachPage = lazy(() => import("./pages/CoachPage").then((m) => ({ default: m.CoachPage })));
 const ChartsPage = lazy(() => import("./pages/ChartsPage").then((m) => ({ default: m.ChartsPage })));
 const MartialArtsPage = lazy(() =>
@@ -81,6 +82,7 @@ export function App() {
     <Routes>
       <Route element={<AppLayout user={user} />}>
         <Route index element={<HomePage user={user} />} />
+        <Route path="welcome" element={<WelcomePage />} />
         <Route path="activities" element={<ActivitiesPage />} />
         <Route path="activities/new" element={<ActivityFormPage />} />
         <Route path="activities/:activityId" element={<ActivityPage />} />

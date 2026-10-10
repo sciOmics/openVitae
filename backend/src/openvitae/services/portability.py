@@ -277,6 +277,7 @@ def _profile_rows(db: Session, user: User):
         "protein_target_g": p.protein_target_g,
         "carbs_target_g": p.carbs_target_g,
         "fat_target_g": p.fat_target_g,
+        "onboarded": p.onboarded,
     }
 
 

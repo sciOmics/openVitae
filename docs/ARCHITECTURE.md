@@ -349,7 +349,7 @@ All data can leave the server in an open format and come back in the same format
 
 openVitae holds health data, and is designed to be safe when reachable from the internet through a reverse proxy.
 
-- First-run setup creates the owner account; registration is otherwise closed.
+- First-run setup creates the owner account; registration is otherwise closed. The welcome steps that follow are marked done on the profile, so Home sends a new account there once (accounts from before them count as done).
 - Passwords are hashed with argon2id. Optional TOTP two-factor sign-in, recommended for internet-facing installs, has single-use recovery codes and replay protection. Wrong codes are limited to 10 per day.
 - Sessions are server-side (revocable) and carried in an HttpOnly, Secure, SameSite=Lax cookie with idle and absolute expiry.
 - Failed logins are rate-limited per client address and per username.
