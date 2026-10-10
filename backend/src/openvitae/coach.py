@@ -85,6 +85,11 @@ CATEGORIES: dict[str, Category] = {
         "Planned workouts, races, goals and milestones",
         ("plan", "goals_and_milestones"),
     ),
+    "food": Category(
+        "Food",
+        "What you ate, its calories and macros, and your daily targets",
+        ("nutrition",),
+    ),
 }
 
 

@@ -239,6 +239,8 @@ Original FIT, GPX and TCX files from uploads, the import folder and connectors a
 
 Foods (from Open Food Facts, USDA FoodData Central or custom), recipes, meal entries with quantities, and calorie and macro targets. Energy balance combines intake, the watch's expenditure estimate and the weight trend.
 
+So far: a **food** has its nutrition per serving (calories, protein, carbs, fat, fiber), what a serving is and, when known, its weight, an optional barcode and where it came from. A **food entry** is servings of a food on a day and meal (breakfast, lunch, dinner, snack), or a quick entry with numbers of its own; its numbers are copied in when logged, so editing or deleting the food later doesn't rewrite what was eaten, and changing an entry's servings scales them. Daily targets for calories, protein, carbs and fat live in the profile. Daily totals add the nutrition of supplements taken (per dose, in proportion to the amount), so protein shakes count.
+
 Camera scanning reads barcodes and nutrition or supplement labels in the browser, and always shows the result for confirmation before saving. The server's Permissions-Policy currently blocks the camera (`camera=()`); this feature changes it to `camera=(self)`.
 
 ## 7. API

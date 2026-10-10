@@ -6,6 +6,7 @@ from openvitae.models.catalog import CustomActivityType, CustomMetric
 from openvitae.models.chart import SavedChart
 from openvitae.models.coach import CoachMessage, CoachSettings
 from openvitae.models.connection import Connection, ConnectorItem
+from openvitae.models.food import Food, FoodEntry
 from openvitae.models.fuel import FuelProduct
 from openvitae.models.goals import Goal, Milestone
 from openvitae.models.measurement import Measurement
@@ -34,6 +35,8 @@ __all__ = [
     "CustomActivityType",
     "CustomMetric",
     "Exercise",
+    "Food",
+    "FoodEntry",
     "FuelProduct",
     "Gear",
     "Goal",

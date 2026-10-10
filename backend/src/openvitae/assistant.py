@@ -31,6 +31,7 @@ from openvitae.api import (
     catalog,
     charts,
     exercises,
+    food,
     goals,
     insights,
     measurements,
@@ -335,6 +336,24 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
                 return _dump(charts.chart_series(user, db, series, start, end, bucket))
             except HTTPException as error:
                 return {"error": str(error.detail)}
+
+        return await run(ctx, work)
+
+    @server.tool(annotations=READ_ONLY)
+    async def nutrition(
+        ctx: Context, start: dt.date | None = None, end: dt.date | None = None
+    ) -> dict[str, Any]:
+        """Food: calories, protein, carbs, fat and fiber eaten each day (supplements with
+        nutrition, such as protein shakes, included), with the daily targets; for up to three
+        days, what was eaten too. Default: today."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            result = food.nutrition(user, db, start, end)
+            found = _dump(result)
+            if len(result.days) <= 3:
+                first, last = result.days[0].date, result.days[-1].date
+                found["eaten"] = _dump(food.list_entries(user, db, first, last))
+            return found
 
         return await run(ctx, work)
 

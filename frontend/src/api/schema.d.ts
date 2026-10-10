@@ -1006,6 +1006,131 @@ export interface paths {
         patch: operations["update_supplement_api_v1_supplements__supplement_id__patch"];
         trace?: never;
     };
+    "/api/v1/foods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Foods
+         * @description Foods by name; archived ones only when asked for.
+         */
+        get: operations["list_foods_api_v1_foods_get"];
+        put?: never;
+        /** Create Food */
+        post: operations["create_food_api_v1_foods_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent Foods
+         * @description The foods logged in the last 60 days, the most often logged first, for logging again.
+         */
+        get: operations["recent_foods_api_v1_foods_recent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/foods/{food_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Food
+         * @description What was logged with it stays, with its numbers.
+         */
+        delete: operations["delete_food_api_v1_foods__food_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Food
+         * @description What was already logged keeps its numbers.
+         */
+        patch: operations["update_food_api_v1_foods__food_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/food-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Entries
+         * @description By day and meal, in the order logged. By default today.
+         */
+        get: operations["list_entries_api_v1_food_entries_get"];
+        put?: never;
+        /** Create Entry */
+        post: operations["create_entry_api_v1_food_entries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/food-entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Entry */
+        delete: operations["delete_entry_api_v1_food_entries__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Entry */
+        patch: operations["update_entry_api_v1_food_entries__entry_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/nutrition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nutrition
+         * @description Totals for each day (by default today), with the targets from the profile. Supplements
+         *     with nutrition per dose count too, in proportion to the amount taken.
+         */
+        get: operations["nutrition_api_v1_nutrition_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fuel": {
         parameters: {
             query?: never;
@@ -2130,7 +2255,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "profile" | "training" | "body" | "symptoms" | "plans";
+            key: "profile" | "training" | "body" | "symptoms" | "plans" | "food";
             /** Label */
             label: string;
             /** Description */
@@ -2273,7 +2398,7 @@ export interface components {
              *       "plans"
              *     ]
              */
-            shared: ("profile" | "training" | "body" | "symptoms" | "plans")[];
+            shared: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[];
             /**
              * Weekly Review
              * @default false
@@ -2293,7 +2418,7 @@ export interface components {
             /** Has Key */
             has_key: boolean;
             /** Shared */
-            shared: ("profile" | "training" | "body" | "symptoms" | "plans")[];
+            shared: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[];
             /** Weekly Review */
             weekly_review: boolean;
             /** Categories */
@@ -2426,6 +2551,104 @@ export interface components {
             start_s: number;
             /** Rank */
             rank: number | null;
+        };
+        /** EntryIn */
+        EntryIn: {
+            /**
+             * Id
+             * @description Optional client-generated id; repeating a create is harmless.
+             */
+            id?: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Meal
+             * @enum {string}
+             */
+            meal: "breakfast" | "lunch" | "dinner" | "snack";
+            /** Food Id */
+            food_id?: string | null;
+            /**
+             * Servings
+             * @default 1
+             */
+            servings: number;
+            /** Name */
+            name?: string | null;
+            /** Calories */
+            calories?: number | null;
+            /** Protein G */
+            protein_g?: number | null;
+            /** Carbs G */
+            carbs_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Fiber G */
+            fiber_g?: number | null;
+            /** Note */
+            note?: string | null;
+        };
+        /** EntryOut */
+        EntryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Meal
+             * @enum {string}
+             */
+            meal: "breakfast" | "lunch" | "dinner" | "snack";
+            /** Food Id */
+            food_id: string | null;
+            /** Name */
+            name: string;
+            /** Servings */
+            servings: number;
+            /** Calories */
+            calories: number;
+            /** Protein G */
+            protein_g: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Note */
+            note: string | null;
+        };
+        /** EntryUpdate */
+        EntryUpdate: {
+            /** Date */
+            date?: string | null;
+            /** Meal */
+            meal?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
+            /** Servings */
+            servings?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Calories */
+            calories?: number | null;
+            /** Protein G */
+            protein_g?: number | null;
+            /** Carbs G */
+            carbs_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Fiber G */
+            fiber_g?: number | null;
+            /** Note */
+            note?: string | null;
         };
         /** ExerciseIn */
         ExerciseIn: {
@@ -2583,6 +2806,112 @@ export interface components {
             date: string | null;
             /** Type */
             type: string | null;
+        };
+        /** FoodIn */
+        FoodIn: {
+            /** Name */
+            name: string;
+            /** Brand */
+            brand?: string | null;
+            /**
+             * Serving
+             * @default 1 serving
+             */
+            serving: string;
+            /** Serving G */
+            serving_g?: number | null;
+            /**
+             * Calories
+             * @description kcal
+             */
+            calories: number;
+            /** Protein G */
+            protein_g?: number | null;
+            /** Carbs G */
+            carbs_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Fiber G */
+            fiber_g?: number | null;
+            /** Barcode */
+            barcode?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+        };
+        /** FoodOut */
+        FoodOut: {
+            /** Name */
+            name: string;
+            /** Brand */
+            brand: string | null;
+            /**
+             * Serving
+             * @default 1 serving
+             */
+            serving: string;
+            /** Serving G */
+            serving_g: number | null;
+            /**
+             * Calories
+             * @description kcal
+             */
+            calories: number;
+            /** Protein G */
+            protein_g: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Barcode */
+            barcode: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Source */
+            source: string;
+        };
+        /** FoodUpdate */
+        FoodUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Brand */
+            brand?: string | null;
+            /** Serving */
+            serving?: string | null;
+            /** Serving G */
+            serving_g?: number | null;
+            /** Calories */
+            calories?: number | null;
+            /** Protein G */
+            protein_g?: number | null;
+            /** Carbs G */
+            carbs_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Fiber G */
+            fiber_g?: number | null;
+            /** Barcode */
+            barcode?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Archived */
+            archived?: boolean | null;
         };
         /**
          * FuelIn
@@ -3610,6 +3939,26 @@ export interface components {
             /** Load Alerts */
             load_alerts: boolean;
         };
+        /** Nutrition */
+        Nutrition: {
+            /** Days */
+            days: components["schemas"]["NutritionDay"][];
+            targets: components["schemas"]["Targets"];
+        };
+        /** NutritionDay */
+        NutritionDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Entries */
+            entries: number;
+            food: components["schemas"]["Totals"];
+            /** Supplements */
+            supplements: components["schemas"]["SupplementPart"][];
+            total: components["schemas"]["Totals"];
+        };
         /** PasswordAndCodeIn */
         PasswordAndCodeIn: {
             /** Password */
@@ -3932,6 +4281,14 @@ export interface components {
             week_start: "monday" | "sunday";
             /** Weather Lookup */
             weather_lookup: boolean;
+            /** Calorie Target */
+            calorie_target: number | null;
+            /** Protein Target G */
+            protein_target_g: number | null;
+            /** Carbs Target G */
+            carbs_target_g: number | null;
+            /** Fat Target G */
+            fat_target_g: number | null;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -3957,6 +4314,14 @@ export interface components {
             week_start?: ("monday" | "sunday") | null;
             /** Weather Lookup */
             weather_lookup?: boolean | null;
+            /** Calorie Target */
+            calorie_target?: number | null;
+            /** Protein Target G */
+            protein_target_g?: number | null;
+            /** Carbs Target G */
+            carbs_target_g?: number | null;
+            /** Fat Target G */
+            fat_target_g?: number | null;
         };
         /** ProposedActivity */
         ProposedActivity: {
@@ -4117,6 +4482,19 @@ export interface components {
             activity_id?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** RecentFood */
+        RecentFood: {
+            food: components["schemas"]["FoodOut"];
+            /** Times */
+            times: number;
+            /** Servings */
+            servings: number;
+            /**
+             * Meal
+             * @enum {string}
+             */
+            meal: "breakfast" | "lunch" | "dinner" | "snack";
         };
         /** RecordEffort */
         RecordEffort: {
@@ -4633,6 +5011,22 @@ export interface components {
             /** Streak Days */
             streak_days: number | null;
         };
+        /**
+         * SupplementPart
+         * @description A supplement taken that day with nutrition in it (a protein shake, say).
+         */
+        SupplementPart: {
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: number;
+            /** Unit */
+            unit: string;
+            /** Calories */
+            calories: number;
+            /** Protein G */
+            protein_g: number;
+        };
         /** SupplementUpdate */
         SupplementUpdate: {
             /** Name */
@@ -4766,6 +5160,17 @@ export interface components {
             unchanged: number;
             /** Rejected */
             rejected: number;
+        };
+        /** Targets */
+        Targets: {
+            /** Calories */
+            calories: number | null;
+            /** Protein G */
+            protein_g: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
         };
         /** TemplateIn */
         TemplateIn: {
@@ -4930,6 +5335,19 @@ export interface components {
             };
             /** Result */
             result: string;
+        };
+        /** Totals */
+        Totals: {
+            /** Calories */
+            calories: number;
+            /** Protein G */
+            protein_g: number;
+            /** Carbs G */
+            carbs_g: number;
+            /** Fat G */
+            fat_g: number;
+            /** Fiber G */
+            fiber_g: number;
         };
         /**
          * TrainingWindow
@@ -7346,6 +7764,317 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_foods_api_v1_foods_get: {
+        parameters: {
+            query?: {
+                /** @description Part of a name or brand */
+                q?: string | null;
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_food_api_v1_foods_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recent_foods_api_v1_foods_recent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentFood"][];
+                };
+            };
+        };
+    };
+    delete_food_api_v1_foods__food_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_food_api_v1_foods__food_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoodUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_entries_api_v1_food_entries_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_entry_api_v1_food_entries_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_entry_api_v1_food_entries__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_entry_api_v1_food_entries__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nutrition_api_v1_nutrition_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Nutrition"];
                 };
             };
             /** @description Validation Error */

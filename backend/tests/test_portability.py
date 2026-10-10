@@ -90,6 +90,12 @@ def seed_everything(client: TestClient) -> None:
     )
     chart = {"series": ["measurement:body_weight", "training:distance:type:run"], "smoothing": 7}
     client.post("/api/v1/charts", json={"name": "Weight and running", "spec": chart})
+    oats = {"name": "Rolled oats", "serving": "1/2 cup", "calories": 152, "protein_g": 5.4}
+    oats = client.post("/api/v1/foods", json=oats).json()
+    client.post(
+        "/api/v1/food-entries",
+        json={"date": "2026-10-09", "meal": "breakfast", "food_id": oats["id"], "servings": 2},
+    )
 
 
 def export(client: TestClient) -> bytes:
@@ -212,6 +218,9 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     assert fresh_client.get("/api/v1/symptoms").json()[0]["body_area"] == "Left knee"
     (chart,) = fresh_client.get("/api/v1/charts").json()
     assert chart["spec"]["series"][1] == "training:distance:type:run"
+    (food,) = fresh_client.get("/api/v1/foods").json()
+    (eaten,) = fresh_client.get("/api/v1/food-entries", params={"start": "2026-10-09"}).json()
+    assert (eaten["food_id"], eaten["calories"]) == (food["id"], 304)
 
     again = upload(fresh_client, "export.zip", archive).json()
     assert all(c["added"] == c["updated"] == 0 for c in again["tables"].values())
