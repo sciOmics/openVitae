@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, unwrap, type FoodEntryInput, type FoodEntryUpdate, type FoodInput } from "./client";
+import {
+  api,
+  unwrap,
+  type FoodEntryInput,
+  type FoodEntryUpdate,
+  type FoodInput,
+  type RecipeInput,
+} from "./client";
 
 // Everything about food sits under one key: any change refreshes the day, the totals and the
 // lists of foods together.
@@ -95,5 +102,34 @@ export function useBarcodeLookup() {
 export function useUsdaSearch() {
   return useMutation({
     mutationFn: (q: string) => unwrap(api.GET("/api/v1/foods/search-usda", { params: { query: { q } } })),
+  });
+}
+
+/** Recipes, with what's in them. They're among the foods too. */
+export function useRecipes() {
+  return useQuery({
+    queryKey: [...foodKey, "recipes"],
+    queryFn: () => unwrap(api.GET("/api/v1/recipes")),
+  });
+}
+
+/** A new recipe, or a whole recipe saved again. */
+export function useSaveRecipe() {
+  const onSuccess = useRefresh();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string | null; body: RecipeInput }) =>
+      id
+        ? unwrap(api.PUT("/api/v1/recipes/{recipe_id}", { params: { path: { recipe_id: id } }, body }))
+        : unwrap(api.POST("/api/v1/recipes", { body })),
+    onSuccess,
+  });
+}
+
+export function useDeleteRecipe() {
+  const onSuccess = useRefresh();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE("/api/v1/recipes/{recipe_id}", { params: { path: { recipe_id: id } } })),
+    onSuccess,
   });
 }

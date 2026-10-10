@@ -18,6 +18,7 @@ from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
 from openvitae.models import Activity, Food, FoodEntry, FuelTaken, Measurement, SupplementIntake
 from openvitae.services.food_lookup import LookupFailed, look_up, search_usda
+from openvitae.services.recipes import RecipeProblem, follow
 
 router = APIRouter(tags=["food"])
 
@@ -73,6 +74,8 @@ class FoodOut(FoodIn):
     )
 
     id: uuid.UUID
+    # For a recipe, how many servings it makes (see /recipes).
+    makes: float | None = None
 
 
 class BarcodeResult(BaseModel):
@@ -328,18 +331,28 @@ def create_food(body: FoodIn, user: CurrentUser, db: DbSession) -> FoodOut:
 
 @router.patch("/foods/{food_id}")
 def update_food(food_id: uuid.UUID, body: FoodUpdate, user: CurrentUser, db: DbSession) -> FoodOut:
-    """What was already logged keeps its numbers."""
+    """What was already logged keeps its numbers; recipes with the food in them follow it."""
     food = get_owned(db, Food, food_id, user)
     required = frozenset({"name", "serving", "calories", "archived"})
-    for name, value in changed_fields(body, required=required).items():
+    changes = changed_fields(body, required=required)
+    if food.makes is not None and changes.keys() & set(NUTRIENTS):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="A recipe's numbers add up from its ingredients",
+        )
+    for name, value in changes.items():
         setattr(food, name, value.strip() if name == "name" else value)
+    try:
+        follow(db, food)
+    except RecipeProblem as problem:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(problem)) from None
     db.commit()
     return FoodOut.model_validate(food)
 
 
 @router.delete("/foods/{food_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_food(food_id: uuid.UUID, user: CurrentUser, db: DbSession) -> None:
-    """What was logged with it stays, with its numbers."""
+    """What was logged with it stays, with its numbers, and so do recipes with it in them."""
     db.delete(get_owned(db, Food, food_id, user))
     db.commit()
 

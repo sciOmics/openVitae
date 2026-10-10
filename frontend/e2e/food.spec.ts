@@ -1,4 +1,4 @@
-import { addMeasurements } from "./support/api";
+import { addMeasurements, createFood } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { openMore } from "./support/ui";
@@ -109,4 +109,70 @@ test("food: a barcode finds your own food, and a lookup that can't be made says 
   await expect(add.getByText("None of your foods match.")).toBeVisible();
   await add.getByRole("button", { name: "Search USDA FoodData Central for “rice”" }).click();
   await expect(add.getByText(/USDA FoodData Central couldn't be reached/)).toBeVisible();
+});
+
+test("food: a recipe adds up its ingredients, follows a change, and is logged by the serving", async ({ page }) => {
+  await createFood(page.request, {
+    name: "Red lentils",
+    serving: "1/4 cup",
+    serving_g: 48,
+    calories: 170,
+    protein_g: 12.9,
+    carbs_g: 29.6,
+  });
+  await createFood(page.request, { name: "Olive oil", serving: "1 tbsp", calories: 120, fat_g: 13.6 });
+
+  await page.goto("/food");
+  await page.getByRole("link", { name: "Recipes" }).click();
+  await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+  await page.getByRole("button", { name: "New recipe" }).click();
+  const editor = page.getByRole("dialog", { name: "New recipe" });
+  await editor.getByLabel("Name").fill("Lentil soup");
+  await editor.getByLabel("Makes").fill("4");
+  await editor.getByLabel("A serving").fill("1 bowl");
+
+  // Lentils weighed out in grams.
+  await editor.getByRole("button", { name: "Add ingredient" }).click();
+  await editor.getByPlaceholder("Search your foods").fill("lentils");
+  await editor.getByRole("button", { name: /Red lentils/ }).click();
+  await editor.getByText("Grams", { exact: true }).click();
+  await editor.getByRole("textbox", { name: "Grams" }).fill("192");
+  await editor.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(editor.getByText("4 × 1/4 cup (192 g)")).toBeVisible();
+
+  // Oil by the spoonful, and something that isn't one of your foods.
+  await editor.getByRole("button", { name: "Add ingredient" }).click();
+  await editor.getByPlaceholder("Search your foods").fill("oil");
+  await editor.getByRole("button", { name: /Olive oil/ }).click();
+  await editor.getByRole("textbox", { name: "Servings" }).fill("1.5");
+  await editor.getByRole("button", { name: "Add", exact: true }).click();
+  await editor.getByRole("button", { name: "Add ingredient" }).click();
+  await editor.getByRole("button", { name: "Something else" }).click();
+  await editor.getByLabel("Name").fill("Stock cube");
+  await editor.getByLabel("Calories").fill("10");
+  await editor.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(editor.getByText("218 kcal · 12.9 g protein · 29.6 g carbs · 5.1 g fat")).toBeVisible();
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByRole("button", { name: /Lentil soup/ })).toContainText("218 kcal / 1 bowl");
+
+  // Less oil.
+  await page.getByRole("button", { name: /Lentil soup/ }).click();
+  const edit = page.getByRole("dialog", { name: "Lentil soup" });
+  await edit.getByRole("button", { name: /Olive oil/ }).click();
+  await edit.getByRole("textbox", { name: "Servings" }).fill("1");
+  await edit.getByRole("button", { name: "Done" }).click();
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: /Lentil soup/ })).toContainText("203 kcal / 1 bowl");
+
+  // A recipe is logged like any food.
+  await page.goto("/food");
+  await page.getByRole("button", { name: "Add to dinner" }).click();
+  const add = page.getByRole("dialog", { name: "Add food" });
+  await add.getByText("Search", { exact: true }).click();
+  await add.getByPlaceholder("Search your foods").fill("soup");
+  await add.getByRole("button", { name: /Lentil soup/ }).click();
+  await add.getByLabel("Servings").fill("2");
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Dinner" })).toContainText("405");
 });

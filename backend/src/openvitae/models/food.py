@@ -34,6 +34,32 @@ class Food(UUIDPrimaryKey, Timestamps, Base):
     external_id: Mapped[str | None] = mapped_column(String(100))
     notes: Mapped[str | None] = mapped_column(Text)
     archived: Mapped[bool] = mapped_column(default=False)
+    # For a recipe, how many servings it makes: its numbers add up from its ingredients.
+    makes: Mapped[float | None]
+
+
+class RecipeIngredient(UUIDPrimaryKey, Base):
+    """What goes into a recipe: servings of a food, with the numbers for that amount (they
+    follow the food, and stay as they were if it's deleted), or a name and numbers of its own.
+    Owned by its recipe."""
+
+    __tablename__ = "recipe_ingredients"
+
+    recipe_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("foods.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    food_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("foods.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    servings: Mapped[float] = mapped_column(default=1)
+    # For the amount used.
+    calories: Mapped[float]
+    protein_g: Mapped[float | None]
+    carbs_g: Mapped[float | None]
+    fat_g: Mapped[float | None]
+    fiber_g: Mapped[float | None]
 
 
 class FoodEntry(UUIDPrimaryKey, Timestamps, Base):

@@ -1101,14 +1101,14 @@ export interface paths {
         post?: never;
         /**
          * Delete Food
-         * @description What was logged with it stays, with its numbers.
+         * @description What was logged with it stays, with its numbers, and so do recipes with it in them.
          */
         delete: operations["delete_food_api_v1_foods__food_id__delete"];
         options?: never;
         head?: never;
         /**
          * Update Food
-         * @description What was already logged keeps its numbers.
+         * @description What was already logged keeps its numbers; recipes with the food in them follow it.
          */
         patch: operations["update_food_api_v1_foods__food_id__patch"];
         trace?: never;
@@ -1191,6 +1191,53 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recipes
+         * @description Recipes by name; archived ones only when asked for. They're among the foods too.
+         */
+        get: operations["list_recipes_api_v1_recipes_get"];
+        put?: never;
+        /** Create Recipe */
+        post: operations["create_recipe_api_v1_recipes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipes/{recipe_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recipe */
+        get: operations["get_recipe_api_v1_recipes__recipe_id__get"];
+        /**
+         * Update Recipe
+         * @description Replaces the recipe. What was already logged keeps its numbers; recipes with this one in
+         *     them follow it.
+         */
+        put: operations["update_recipe_api_v1_recipes__recipe_id__put"];
+        post?: never;
+        /**
+         * Delete Recipe
+         * @description What was logged with it keeps its numbers, and so do recipes with it in them.
+         */
+        delete: operations["delete_recipe_api_v1_recipes__recipe_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3062,6 +3109,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Makes */
+            makes: number | null;
         };
         /** FoodUpdate */
         FoodUpdate: {
@@ -3595,6 +3644,52 @@ export interface components {
             error_count: number;
             /** Notes */
             notes: string[];
+        };
+        /** IngredientIn */
+        IngredientIn: {
+            /** Food Id */
+            food_id?: string | null;
+            /**
+             * Servings
+             * @description Servings of the food
+             * @default 1
+             */
+            servings: number;
+            /** Name */
+            name?: string | null;
+            /** Calories */
+            calories?: number | null;
+            /** Protein G */
+            protein_g?: number | null;
+            /** Carbs G */
+            carbs_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Fiber G */
+            fiber_g?: number | null;
+        };
+        /** IngredientOut */
+        IngredientOut: {
+            /** Food Id */
+            food_id: string | null;
+            /** Name */
+            name: string;
+            /** Servings */
+            servings: number;
+            /** Serving */
+            serving: string | null;
+            /** Serving G */
+            serving_g: number | null;
+            /** Calories */
+            calories: number;
+            /** Protein G */
+            protein_g: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
         };
         /** IntakeIn */
         IntakeIn: {
@@ -4726,6 +4821,60 @@ export interface components {
              * @enum {string}
              */
             meal: "breakfast" | "lunch" | "dinner" | "snack";
+        };
+        /** RecipeIn */
+        RecipeIn: {
+            /** Name */
+            name: string;
+            /**
+             * Serving
+             * @default 1 serving
+             */
+            serving: string;
+            /**
+             * Makes
+             * @description How many servings the recipe makes
+             */
+            makes: number;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /** Ingredients */
+            ingredients: components["schemas"]["IngredientIn"][];
+        };
+        /** RecipeOut */
+        RecipeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Serving */
+            serving: string;
+            /** Makes */
+            makes: number;
+            /** Notes */
+            notes: string | null;
+            /** Archived */
+            archived: boolean;
+            /** Calories */
+            calories: number;
+            /** Protein G */
+            protein_g: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Ingredients */
+            ingredients: components["schemas"]["IngredientOut"][];
         };
         /** RecordEffort */
         RecordEffort: {
@@ -8452,6 +8601,165 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EnergyBalance"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recipes_api_v1_recipes_get: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_recipe_api_v1_recipes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recipe_api_v1_recipes__recipe_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_recipe_api_v1_recipes__recipe_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_recipe_api_v1_recipes__recipe_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -36,6 +36,7 @@ from openvitae.api.goals import ALL_KIND_FIELDS, KIND_FIELDS, GoalIn, MilestoneI
 from openvitae.api.measurements import MeasurementIn
 from openvitae.api.planning import PlanIn, PlannedIn, RaceIn, SlotIn
 from openvitae.api.profile import ProfileUpdate, get_profile
+from openvitae.api.recipes import IngredientIn, Makes
 from openvitae.api.supplements import IntakeIn, SupplementIn
 from openvitae.api.symptoms import SymptomIn
 from openvitae.api.templates import TemplateIn, TemplateItemIn
@@ -57,6 +58,7 @@ from openvitae.models import (
     Milestone,
     PlannedWorkout,
     Race,
+    RecipeIngredient,
     SavedChart,
     ScheduleSlot,
     StrengthSet,
@@ -89,6 +91,8 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
 - List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles,
   spec, fuel_plan) hold JSON.
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
+- Recipes are foods with "makes" (how many servings); recipe_ingredients.csv lists what goes
+  in them, with the numbers for the amount used.
 
 To restore or move your data, import this .zip (or any single .csv from it) in
 Settings -> Your data. Rows are matched by id, so importing the same file twice changes nothing.
@@ -921,7 +925,11 @@ def _taken_load(ctx: Context, row: dict[str, Any]) -> str:
     )
 
 
-FOOD_FIELDS = list(FoodIn.model_fields)
+class FoodRow(FoodIn):
+    makes: Makes | None = None  # a recipe's
+
+
+FOOD_FIELDS = list(FoodRow.model_fields)
 
 
 def _food_rows(db: Session, user: User):
@@ -935,8 +943,51 @@ def _food_rows(db: Session, user: User):
 
 def _food_load(ctx: Context, row: dict[str, Any]) -> str:
     row_id = _uuid(row.get("id"), "id")
-    values = {**_validated(FoodIn, row).model_dump(), "external_id": row.get("external_id")}
+    values = {**_validated(FoodRow, row).model_dump(), "external_id": row.get("external_id")}
     return _upsert(ctx, Food, row_id, values)
+
+
+INGREDIENT_COLUMNS = ["id", "recipe_id", "position", "food_id", "name", "servings", *NUTRIENTS]
+
+
+def _ingredient_rows(db: Session, user: User):
+    items = db.scalars(
+        select(RecipeIngredient)
+        .join(Food, Food.id == RecipeIngredient.recipe_id)
+        .where(Food.user_id == user.id)
+        .order_by(Food.name, Food.id, RecipeIngredient.position)
+    )
+    for item in items:
+        yield {column: getattr(item, column) for column in INGREDIENT_COLUMNS}
+
+
+def _ingredient_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(IngredientIn, row)
+    recipe_id = _owned(ctx, Food, _uuid(row.get("recipe_id"), "recipe_id"), "recipe")
+    if recipe_id is None or ctx.db.get(Food, recipe_id).makes is None:
+        raise RowError("recipe_id: not a recipe (its food has no makes)")
+    if body.name is None or body.calories is None:
+        raise RowError("name and calories are required")
+    try:
+        position = int(row.get("position") or 0)
+    except ValueError:
+        raise RowError("position: not a whole number") from None
+    values = {
+        "recipe_id": recipe_id,
+        "position": position,
+        "food_id": _owned(ctx, Food, body.food_id, "food"),
+        "name": body.name,
+        "servings": body.servings,
+        **{n: getattr(body, n) for n in NUTRIENTS},
+    }
+    return _upsert(
+        ctx,
+        RecipeIngredient,
+        row_id,
+        values,
+        owner=lambda item: ctx.db.get(Food, item.recipe_id).user_id,
+    )
 
 
 ENTRY_COLUMNS = ["id", "date", "meal", "food_id", "name", "servings", *NUTRIENTS, "note"]
@@ -1074,6 +1125,7 @@ TABLES = [
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
     Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
     Table("foods.csv", ["id", *FOOD_FIELDS, "external_id"], _food_rows, _food_load),
+    Table("recipe_ingredients.csv", INGREDIENT_COLUMNS, _ingredient_rows, _ingredient_load),
     Table("food_entries.csv", ENTRY_COLUMNS, _food_entry_rows, _food_entry_load),
 ]
 TABLE_FILES = {table.file: table for table in TABLES}

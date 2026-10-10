@@ -26,39 +26,12 @@ import {
 import { canScan } from "../../lib/barcode";
 import { amount, MEALS, type Meal } from "../../lib/food";
 import { BarcodeScanner } from "./BarcodeScanner";
+import { FoodRow } from "./FoodRow";
 
 type Mode = "recent" | "search" | "new" | "quick";
 
 const blank = (value: number | string) => value === "" || value === null;
 const grams = (value: number | string) => (blank(value) ? null : Number(value));
-
-/** A food to pick from a list: its name, serving and calories. */
-function FoodRow({ food, note, onPick }: { food: Food; note?: string; onPick: () => void }) {
-  return (
-    <UnstyledButton onClick={onPick} py={6} style={{ display: "block", width: "100%" }}>
-      <Group justify="space-between" wrap="nowrap" gap="xs">
-        <div style={{ minWidth: 0 }}>
-          <Text size="sm" fw={500} truncate>
-            {food.name}
-            {food.brand && (
-              <Text span size="sm" c="dimmed">
-                {" "}
-                {food.brand}
-              </Text>
-            )}
-          </Text>
-          <Text size="xs" c="dimmed">
-            {food.serving}
-            {note && ` · ${note}`}
-          </Text>
-        </div>
-        <Text size="sm" style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-          {amount(food.calories, "kcal")} kcal
-        </Text>
-      </Group>
-    </UnstyledButton>
-  );
-}
 
 /** How many servings of a picked food, then it's logged. */
 function Servings({
@@ -290,7 +263,12 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
           />
           <Stack gap={0}>
             {(found.data ?? []).map((food) => (
-              <FoodRow key={food.id} food={food} onPick={() => setPicked({ food, servings: 1 })} />
+              <FoodRow
+                key={food.id}
+                food={food}
+                note={food.makes ? "recipe" : undefined}
+                onPick={() => setPicked({ food, servings: 1 })}
+              />
             ))}
             {found.data?.length === 0 && (
               <Text size="sm" c="dimmed">
