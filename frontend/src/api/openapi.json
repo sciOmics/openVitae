@@ -3555,6 +3555,74 @@
         }
       }
     },
+    "/api/v1/nutrition/energy": {
+      "get": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Energy Balance",
+        "description": "Each day's intake, the watch's estimate of energy burned and the weight trend, with an\nestimate of what's actually burned from the last four weeks. By default the eight weeks up\nto yesterday: today isn't over.",
+        "operationId": "energy_balance_api_v1_nutrition_energy_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnergyBalance"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fuel": {
       "get": {
         "tags": [
@@ -8349,6 +8417,148 @@
           "rank"
         ],
         "title": "EffortOut"
+      },
+      "EnergyBalance": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/EnergyDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnergyEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "estimate",
+          "missing"
+        ],
+        "title": "EnergyBalance"
+      },
+      "EnergyDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "intake": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intake"
+          },
+          "burned": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Burned"
+          },
+          "weight_trend": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Trend"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "intake",
+          "burned",
+          "weight_trend"
+        ],
+        "title": "EnergyDay"
+      },
+      "EnergyEstimate": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last"
+          },
+          "burned": {
+            "type": "number",
+            "title": "Burned"
+          },
+          "logged_days": {
+            "type": "integer",
+            "title": "Logged Days"
+          },
+          "intake": {
+            "type": "number",
+            "title": "Intake"
+          },
+          "weight_change_kg": {
+            "type": "number",
+            "title": "Weight Change Kg"
+          },
+          "watch": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "burned",
+          "logged_days",
+          "intake",
+          "weight_change_kg",
+          "watch"
+        ],
+        "title": "EnergyEstimate",
+        "description": "What's actually burned a day, worked out from what was eaten and how the weight moved\nover the last four weeks."
       },
       "EntryIn": {
         "properties": {

@@ -1,3 +1,5 @@
+import { addMeasurements } from "./support/api";
+import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { openMore } from "./support/ui";
 
@@ -52,4 +54,29 @@ test("food: targets, a new food, the same again from recent, a quick entry, then
   await edit.getByLabel("Servings").fill("0.5");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("795 of 2,600 kcal")).toBeVisible();
+});
+
+test("food: energy balance works out what's burned from what was eaten and the weight", async ({ page }) => {
+  // Four weeks up to yesterday: 2,400 kcal on 24 of the days, weight down 0.2 kg a week, and
+  // the watch saying 2,700 burned.
+  for (let days = 1; days <= 28; days += 1) {
+    if (days % 7 === 3) continue;
+    const entry = { date: localDate(-days), meal: "dinner", name: "Dinner", calories: 2400 };
+    const response = await page.request.post("/api/v1/food-entries", {
+      data: entry,
+      headers: { "X-Requested-With": "openvitae-e2e" },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  await addMeasurements(page.request, [
+    ...[91.5, 91.3, 91.1, 90.9].map((value, i) => ({ metric: "body_weight", value, date: localDate(-28 + 7 * i) })),
+    ...Array.from({ length: 28 }, (_, i) => ({ metric: "energy_out", value: 2700, date: localDate(-1 - i) })),
+  ]);
+  await page.goto("/food");
+  await page.getByRole("link", { name: /Energy balance/ }).click();
+  await expect(page.getByRole("heading", { name: "Energy balance" })).toBeVisible();
+  await expect(page.getByText("About 2,620 kcal a day")).toBeVisible();
+  await expect(page.getByText("Your watch estimates 2,700 kcal.")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Calories eaten and burned/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Body weight trend/ })).toBeVisible();
 });

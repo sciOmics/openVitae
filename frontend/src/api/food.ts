@@ -73,3 +73,12 @@ export function useDeleteEntry() {
     onSuccess,
   });
 }
+
+/** Intake, the watch's estimate of energy burned and the weight trend, a day at a time, with
+ * an estimate of what's actually burned. */
+export function useEnergyBalance(start: string, end: string) {
+  return useQuery({
+    queryKey: [...foodKey, "energy", start, end, "measurements"],
+    queryFn: () => unwrap(api.GET("/api/v1/nutrition/energy", { params: { query: { start, end } } })),
+  });
+}

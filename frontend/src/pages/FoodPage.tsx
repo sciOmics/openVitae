@@ -1,6 +1,7 @@
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Button,
   Card,
   Center,
@@ -16,6 +17,7 @@ import {
 } from "@mantine/core";
 import { IconChevronLeft, IconChevronRight, IconPlus, IconTarget } from "@tabler/icons-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import type { FoodEntry, NutritionDay, NutritionTargets } from "../api/client";
 import { useFoodEntries, useNutrition } from "../api/food";
 import { AddFoodModal } from "../components/food/AddFoodModal";
@@ -204,6 +206,9 @@ export function FoodPage() {
         ) : (
           <>
             <Totals day={day} targets={nutrition.data.targets} />
+            <Anchor component={Link} to="/food/balance" size="sm" style={{ alignSelf: "flex-end" }}>
+              Energy balance: eaten, burned and your weight
+            </Anchor>
             {MEALS.map((m) => (
               <MealCard
                 key={m.value}

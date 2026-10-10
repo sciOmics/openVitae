@@ -1131,6 +1131,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nutrition/energy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Energy Balance
+         * @description Each day's intake, the watch's estimate of energy burned and the weight trend, with an
+         *     estimate of what's actually burned from the last four weeks. By default the eight weeks up
+         *     to yesterday: today isn't over.
+         */
+        get: operations["energy_balance_api_v1_nutrition_energy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fuel": {
         parameters: {
             query?: never;
@@ -2551,6 +2573,55 @@ export interface components {
             start_s: number;
             /** Rank */
             rank: number | null;
+        };
+        /** EnergyBalance */
+        EnergyBalance: {
+            /** Days */
+            days: components["schemas"]["EnergyDay"][];
+            estimate: components["schemas"]["EnergyEstimate"] | null;
+            /** Missing */
+            missing: string | null;
+        };
+        /** EnergyDay */
+        EnergyDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Intake */
+            intake: number | null;
+            /** Burned */
+            burned: number | null;
+            /** Weight Trend */
+            weight_trend: number | null;
+        };
+        /**
+         * EnergyEstimate
+         * @description What's actually burned a day, worked out from what was eaten and how the weight moved
+         *     over the last four weeks.
+         */
+        EnergyEstimate: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Burned */
+            burned: number;
+            /** Logged Days */
+            logged_days: number;
+            /** Intake */
+            intake: number;
+            /** Weight Change Kg */
+            weight_change_kg: number;
+            /** Watch */
+            watch: number | null;
         };
         /** EntryIn */
         EntryIn: {
@@ -8075,6 +8146,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Nutrition"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    energy_balance_api_v1_nutrition_energy_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnergyBalance"];
                 };
             };
             /** @description Validation Error */

@@ -83,6 +83,7 @@ class FakeGarmin:
             "summary": {
                 "restingHeartRate": resting,
                 "totalSteps": 9120,
+                "totalKilocalories": 2836.0,
                 "averageStressLevel": -1,  # Garmin's "not enough data"
                 "bodyBatteryHighestValue": 84,
             },
@@ -244,6 +245,7 @@ def test_linking_fetches_recent_activities_and_daily_numbers(client: TestClient,
     assert readings(client, "vo2max")[today] == 51.3
     assert readings(client, "body_battery")[today] == 84
     assert readings(client, "steps")[today] == 9120
+    assert readings(client, "energy_out")[today] == 2836
     assert readings(client, "stress") == {}  # "not enough data" isn't a reading
 
 

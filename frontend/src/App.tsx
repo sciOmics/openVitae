@@ -29,6 +29,7 @@ import { WorkoutsPage } from "./pages/WorkoutsPage";
 
 // Loaded on first visit: it carries the charting library, which most screens don't need.
 const BodyPage = lazy(() => import("./pages/BodyPage").then((m) => ({ default: m.BodyPage })));
+const EnergyPage = lazy(() => import("./pages/EnergyPage").then((m) => ({ default: m.EnergyPage })));
 const FoodPage = lazy(() => import("./pages/FoodPage").then((m) => ({ default: m.FoodPage })));
 const CoachPage = lazy(() => import("./pages/CoachPage").then((m) => ({ default: m.CoachPage })));
 const ChartsPage = lazy(() => import("./pages/ChartsPage").then((m) => ({ default: m.ChartsPage })));
@@ -92,6 +93,7 @@ export function App() {
         <Route path="charts" element={<ChartsPage />} />
         <Route path="coach" element={<CoachPage />} />
         <Route path="food" element={<FoodPage />} />
+        <Route path="food/balance" element={<EnergyPage />} />
         <Route path="report" element={<WeeklyReportPage />} />
         <Route path="goals" element={<GoalsPage />} />
         <Route path="insights" element={<InsightsPage />} />

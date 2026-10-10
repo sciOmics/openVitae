@@ -307,6 +307,7 @@ def day_values(session: GarminSession, day: dt.date) -> dict[str, float]:
     values: dict[str, float | None] = {
         "resting_hr": _number(summary.get("restingHeartRate")),
         "steps": _number(summary.get("totalSteps")),
+        "energy_out": _number(summary.get("totalKilocalories")),
         "stress": _number(summary.get("averageStressLevel")),
         "body_battery": _number(summary.get("bodyBatteryHighestValue")),
         "hrv": _number(hrv.get("lastNightAvg")),
