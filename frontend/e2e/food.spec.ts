@@ -1,4 +1,5 @@
 import { addMeasurements, createFood } from "./support/api";
+import { filmBarcode } from "./support/camera";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { openMore } from "./support/ui";
@@ -175,4 +176,17 @@ test("food: a recipe adds up its ingredients, follows a change, and is logged by
   await add.getByLabel("Servings").fill("2");
   await add.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("region", { name: "Dinner" })).toContainText("405");
+});
+
+test("food: the app's own barcode reader finds a food from its packet", async ({ page }) => {
+  await createFood(page.request, { name: "Granola bar", serving: "1 bar", calories: 180, barcode: "4006381333931" });
+  await page.addInitScript(filmBarcode, "4006381333931");
+  await page.goto("/food");
+  await page.getByRole("button", { name: "Add to snacks" }).click();
+  const add = page.getByRole("dialog", { name: "Add food" });
+  await add.getByText("New food", { exact: true }).click();
+  await add.getByRole("button", { name: "Scan" }).click();
+  await expect(add.getByText("1 bar: 180 kcal")).toBeVisible({ timeout: 15_000 });
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Snacks" })).toContainText("Granola bar");
 });

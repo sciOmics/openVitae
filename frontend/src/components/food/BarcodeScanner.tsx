@@ -1,6 +1,6 @@
 import { Alert, Modal, Stack, Text } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
-import { detectorClass } from "../../lib/barcode";
+import { loadDetector, type Detector } from "../../lib/barcode";
 
 /** Reads a barcode with the camera; the camera stops as soon as it's closed. */
 export function BarcodeScanner({
@@ -31,9 +31,9 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
     let stream: MediaStream | null = null;
     let timer: number | undefined;
     let stopped = false;
-    const Detector = detectorClass();
     async function start() {
-      if (!Detector) return;
+      const reader = loadDetector();
+      reader.catch(() => undefined); // handled below, once the camera is open
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
       } catch {
@@ -46,7 +46,14 @@ function Camera({ onCode }: { onCode: (code: string) => void }) {
       }
       video.current.srcObject = stream;
       await video.current.play().catch(() => undefined);
-      const detector = new Detector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+      let detector: Detector;
+      try {
+        detector = await reader;
+      } catch {
+        setError("The barcode reader couldn't be loaded. Type the barcode instead.");
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const scan = async () => {
         if (stopped || !video.current) return;
         try {

@@ -78,6 +78,9 @@ test("supplements: scanning one you have logs it, and a new barcode starts a new
     const held = window as unknown as { heldBarcode: string; BarcodeDetector: unknown };
     held.heldBarcode = "5012345678900";
     held.BarcodeDetector = class {
+      static async getSupportedFormats() {
+        return ["ean_13", "ean_8", "upc_a", "upc_e"];
+      }
       async detect() {
         return [{ rawValue: held.heldBarcode }];
       }
