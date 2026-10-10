@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from openvitae.backup import create_backup, prune_backups
 from openvitae.config import Settings
+from openvitae.services.garmin_sync import run_sync
 from openvitae.services.import_folder import scan_import_folder
 
 
@@ -37,6 +38,16 @@ def start_scheduler(settings: Settings, session_factory: sessionmaker) -> Backgr
             max_instances=1,
             # First look shortly after starting, then every interval.
             next_run_time=dt.datetime.now() + dt.timedelta(seconds=30),
+        )
+    if settings.garmin_sync_minutes > 0:
+        scheduler.add_job(
+            run_sync,
+            IntervalTrigger(minutes=settings.garmin_sync_minutes),
+            args=[settings, session_factory],
+            id="garmin-sync",
+            coalesce=True,
+            max_instances=1,
+            next_run_time=dt.datetime.now() + dt.timedelta(minutes=2),
         )
     scheduler.start()
     return scheduler

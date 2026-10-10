@@ -57,6 +57,8 @@ class MetricOut(BaseModel):
     # A user's own metric (the others are built in), and whether it's hidden from pickers.
     custom: bool
     archived: bool
+    # Usually recorded by a watch: worth offering only once there are readings.
+    device: bool
 
 
 class MeasurementIn(BaseModel):

@@ -1263,6 +1263,89 @@ export interface paths {
         patch: operations["update_milestone_api_v1_milestones__milestone_id__patch"];
         trace?: never;
     };
+    "/api/v1/connections/garmin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Garmin */
+        get: operations["read_garmin_api_v1_connections_garmin_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Unlink Garmin
+         * @description Forget the sign-in and stop syncing. What was already fetched stays.
+         */
+        delete: operations["unlink_garmin_api_v1_connections_garmin_delete"];
+        options?: never;
+        head?: never;
+        /** Update Garmin */
+        patch: operations["update_garmin_api_v1_connections_garmin_patch"];
+        trace?: never;
+    };
+    "/api/v1/connections/garmin/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign In To Garmin
+         * @description Sign in with your Garmin Connect email and password. They're sent to Garmin and not
+         *     kept; if Garmin asks for a code, send it to /code.
+         */
+        post: operations["sign_in_to_garmin_api_v1_connections_garmin_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/garmin/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Garmin Code
+         * @description The two-factor code Garmin sent by email or shows in its app.
+         */
+        post: operations["send_garmin_code_api_v1_connections_garmin_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/garmin/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Garmin Now
+         * @description Start a sync in the background; poll GET for when it's done.
+         */
+        post: operations["sync_garmin_now_api_v1_connections_garmin_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/export": {
         parameters: {
             query?: never;
@@ -1856,6 +1939,78 @@ export interface components {
             /** Archived */
             archived?: boolean | null;
         };
+        /** GarminCodeIn */
+        GarminCodeIn: {
+            /** Code */
+            code: string;
+        };
+        /** GarminLoginIn */
+        GarminLoginIn: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /**
+         * GarminSettings
+         * @description Only the fields sent are changed. Set history_from to fetch history back to that day.
+         */
+        GarminSettings: {
+            /** Sync Activities */
+            sync_activities?: boolean | null;
+            /** Sync Wellness */
+            sync_wellness?: boolean | null;
+            /** History From */
+            history_from?: string | null;
+        };
+        /** GarminStatus */
+        GarminStatus: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_connected" | "waiting_for_code" | "connected" | "signed_out";
+            /** Account Name */
+            account_name: string | null;
+            /**
+             * Sync Activities
+             * @default true
+             */
+            sync_activities: boolean;
+            /**
+             * Sync Wellness
+             * @default true
+             */
+            sync_wellness: boolean;
+            /**
+             * Syncing
+             * @default false
+             */
+            syncing: boolean;
+            /** Last Sync At */
+            last_sync_at: string | null;
+            /** Last Attempt At */
+            last_attempt_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Paused Until */
+            paused_until: string | null;
+            /** Activities Until */
+            activities_until: string | null;
+            /** Wellness Until */
+            wellness_until: string | null;
+            /** History From */
+            history_from: string | null;
+            /** Activities History To */
+            activities_history_to: string | null;
+            /** Wellness History To */
+            wellness_history_to: string | null;
+            /**
+             * Activities Fetched
+             * @default 0
+             */
+            activities_fetched: number;
+        };
         /** GearIn */
         GearIn: {
             /**
@@ -2384,6 +2539,8 @@ export interface components {
             custom: boolean;
             /** Archived */
             archived: boolean;
+            /** Device */
+            device: boolean;
         };
         /** MetricSummary */
         MetricSummary: {
@@ -6698,6 +6855,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_garmin_api_v1_connections_garmin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GarminStatus"];
+                };
+            };
+        };
+    };
+    unlink_garmin_api_v1_connections_garmin_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_garmin_api_v1_connections_garmin_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GarminSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GarminStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_to_garmin_api_v1_connections_garmin_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GarminLoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GarminStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_garmin_code_api_v1_connections_garmin_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GarminCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GarminStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_garmin_now_api_v1_connections_garmin_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GarminStatus"];
                 };
             };
         };

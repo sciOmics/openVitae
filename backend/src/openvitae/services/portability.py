@@ -75,7 +75,8 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
 - Measured values are in SI units, named in the column: _m (metres), _s (seconds),
   _kg (kilograms, per implement for strength sets), _c (degrees Celsius).
   measurements.csv values are in each metric's unit: body_weight kg, body_fat %, waist cm,
-  resting_hr bpm, hrv ms.
+  resting_hr bpm, hrv ms, sleep_duration hours, vo2max ml/kg/min, steps a count; scores
+  (sleep_score, training_readiness, body_battery, stress) are out of 100.
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
 - List and detail columns (default_for, aliases, extra, tags) hold JSON.
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).

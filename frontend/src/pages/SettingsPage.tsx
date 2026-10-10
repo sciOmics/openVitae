@@ -2,6 +2,7 @@ import { Container, Stack, Title } from "@mantine/core";
 import { AccessTokensCard } from "../components/settings/AccessTokensCard";
 import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
 import { DataCard } from "../components/settings/DataCard";
+import { GarminCard } from "../components/settings/GarminCard";
 import { OwnCatalogCard } from "../components/settings/OwnCatalogCard";
 import { ProfileCard } from "../components/settings/ProfileCard";
 import { TwoFactorCard } from "../components/settings/TwoFactorCard";
@@ -13,6 +14,10 @@ export function SettingsPage() {
         <Title order={2}>Settings</Title>
         <ProfileCard />
         <OwnCatalogCard />
+        <Title order={4} mt="sm">
+          Connections
+        </Title>
+        <GarminCard />
         <Title order={4} mt="sm">
           Security
         </Title>

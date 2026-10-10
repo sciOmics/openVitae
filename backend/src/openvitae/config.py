@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = True
     # Minutes between looks in the import folder for new recordings; 0 turns that off.
     import_interval_minutes: int = 5
+    # Minutes between syncs with Garmin Connect (for accounts linked to it); 0 turns that off.
+    garmin_sync_minutes: int = 60
+    # Seconds between requests to Garmin Connect, to stay well within what it tolerates.
+    garmin_request_delay_s: float = 1.0
     api_docs_enabled: bool = True
 
     @property

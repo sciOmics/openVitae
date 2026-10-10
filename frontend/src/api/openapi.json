@@ -4272,6 +4272,185 @@
         }
       }
     },
+    "/api/v1/connections/garmin": {
+      "get": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Read Garmin",
+        "operationId": "read_garmin_api_v1_connections_garmin_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarminStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Unlink Garmin",
+        "description": "Forget the sign-in and stop syncing. What was already fetched stays.",
+        "operationId": "unlink_garmin_api_v1_connections_garmin_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Update Garmin",
+        "operationId": "update_garmin_api_v1_connections_garmin_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GarminSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarminStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections/garmin/login": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Sign In To Garmin",
+        "description": "Sign in with your Garmin Connect email and password. They're sent to Garmin and not\nkept; if Garmin asks for a code, send it to /code.",
+        "operationId": "sign_in_to_garmin_api_v1_connections_garmin_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GarminLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarminStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections/garmin/code": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Send Garmin Code",
+        "description": "The two-factor code Garmin sent by email or shows in its app.",
+        "operationId": "send_garmin_code_api_v1_connections_garmin_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GarminCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarminStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/connections/garmin/sync": {
+      "post": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Sync Garmin Now",
+        "description": "Start a sync in the background; poll GET for when it's done.",
+        "operationId": "sync_garmin_now_api_v1_connections_garmin_sync_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarminStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/export": {
       "get": {
         "tags": [
@@ -6627,6 +6806,255 @@
         "type": "object",
         "title": "FuelUpdate"
       },
+      "GarminCodeIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 4,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "GarminCodeIn"
+      },
+      "GarminLoginIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "GarminLoginIn"
+      },
+      "GarminSettings": {
+        "properties": {
+          "sync_activities": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sync Activities"
+          },
+          "sync_wellness": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sync Wellness"
+          },
+          "history_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History From"
+          }
+        },
+        "type": "object",
+        "title": "GarminSettings",
+        "description": "Only the fields sent are changed. Set history_from to fetch history back to that day."
+      },
+      "GarminStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_connected",
+              "waiting_for_code",
+              "connected",
+              "signed_out"
+            ],
+            "title": "State"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "sync_activities": {
+            "type": "boolean",
+            "title": "Sync Activities",
+            "default": true
+          },
+          "sync_wellness": {
+            "type": "boolean",
+            "title": "Sync Wellness",
+            "default": true
+          },
+          "syncing": {
+            "type": "boolean",
+            "title": "Syncing",
+            "default": false
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "activities_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activities Until"
+          },
+          "wellness_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wellness Until"
+          },
+          "history_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History From"
+          },
+          "activities_history_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activities History To"
+          },
+          "wellness_history_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wellness History To"
+          },
+          "activities_fetched": {
+            "type": "integer",
+            "title": "Activities Fetched",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "account_name",
+          "sync_activities",
+          "sync_wellness",
+          "syncing",
+          "last_sync_at",
+          "last_attempt_at",
+          "last_error",
+          "paused_until",
+          "activities_until",
+          "wellness_until",
+          "history_from",
+          "activities_history_to",
+          "wellness_history_to",
+          "activities_fetched"
+        ],
+        "title": "GarminStatus"
+      },
       "GearIn": {
         "properties": {
           "kind": {
@@ -8515,6 +8943,10 @@
           "archived": {
             "type": "boolean",
             "title": "Archived"
+          },
+          "device": {
+            "type": "boolean",
+            "title": "Device"
           }
         },
         "type": "object",
@@ -8528,7 +8960,8 @@
           "min_value",
           "max_value",
           "custom",
-          "archived"
+          "archived",
+          "device"
         ],
         "title": "MetricOut"
       },

@@ -252,22 +252,23 @@ Camera scanning reads barcodes and nutrition or supplement labels in the browser
 
 ### 8.1 Connectors
 
-A connector is a plugin with three parts: a configuration and authentication flow, a sync job that keeps a cursor, and a mapping into the common data model. A status page shows each connector's last successful sync and any error. All connectors share one pipeline: archive the raw file or payload, parse it, upsert by (source, external id), then run activity matching (§8.4).
+A connector has three parts: a sign-in flow, a sync job that keeps cursors, and a mapping into the common data model. Each person's link is a `connections` row (status, cursors, last sync, last error, a pause after rate limiting); `connector_items` records every remote record fetched and what it became, so nothing is fetched twice, and an activity you deleted isn't brought back. Files from a connector go through the same pipeline as uploads (§8.3), so they are archived, parsed, de-duplicated and matched (§8.4) the same way. Settings → Connections shows each link's state, last sync and any error, with Sync now.
 
 ### 8.2 Garmin Connect (Phase 2)
 
 Garmin offers no API for individuals; its developer program only accepts businesses and institutions. openVitae therefore uses the unofficial `garminconnect` library, which logs in the way Garmin's mobile app does. In March 2026 a change to Garmin's login broke `garth`, the login library most Python Garmin tools relied on, and `garminconnect` 0.3 replaced it with its own login. Garmin could break it again at any time, so:
 
-- The library version is pinned and upgraded deliberately.
-- The user enters their Garmin password once in the web UI, plus an MFA code if enabled. Only the resulting tokens are stored, in `/data/secrets` with owner-only permissions; the password is never stored.
-- Login or API failures mark the connector as needing attention. Nothing else in the app depends on it.
-- Requests are sequential and throttled, and back off on HTTP 429. History backfills run slowly in the background.
+- The library version is pinned (`garminconnect==0.3.16`) and upgraded deliberately. Everything that touches it is in `services/garmin.py`; the sync works against a small session interface, which the tests fake.
+- The user enters their Garmin password once in the web UI (Settings → Connections; browser sessions only, never access tokens). It is passed to Garmin and dropped. When Garmin asks for a two-factor code, the library keeps the half-finished sign-in in its client object, so that object waits in memory for up to 10 minutes (5 tries) for the code. Only the resulting tokens are stored, as `/data/secrets/garmin/<user id>/garmin_tokens.json`, written by the library with owner-only permissions (0600 in a 0700 folder) and never through a symlink. The library refreshes them when they near expiry.
+- When Garmin stops accepting the tokens, the link shows "signed out" and asks for a new sign-in; when it answers 429, syncing pauses for an hour (Sync now tries once anyway); other failures are shown and retried next time. Nothing else in the app depends on the connector.
+- Requests are sequential, one a second (`OPENVITAE_GARMIN_REQUEST_DELAY_S`), and a sync runs every hour (`OPENVITAE_GARMIN_SYNC_MINUTES`), plus on demand. Each run handles at most 25 activities and 14 days of daily data: first what's new, then history.
+- History: a new link fetches the last 30 days; picking an earlier "fetch history since" day makes later runs work back to it, a 30-day window of activities and a batch of days at a time.
 
 What is synced:
 
-- **Activities:** the summary plus the original FIT file, which goes through the FIT pipeline (§8.3). For strength activities, the watch's set data is used only when no manual log exists.
-- **Daily wellness:** resting heart rate, overnight HRV and HRV status, sleep (duration, score, stages), Body Battery, stress, steps, VO2 max, training readiness, training status and load, race predictions. The last few days are re-fetched on each sync because Garmin finalises sleep and HRV after waking.
-- **Gear:** Garmin gear records, so synced activities pick up the right shoes automatically.
+- **Activities:** the original FIT file of each new activity, imported through the recordings pipeline (§8.3), with Garmin's activity name as the title when there is none. Activities typed in on Garmin's website have no file and come from their summary instead (type, time, distance, heart rate, calories). A failed download stops the run rather than settling for the summary.
+- **Daily wellness**, as measurements dated by Garmin's calendar day: resting heart rate, overnight HRV, sleep duration and score, Body Battery (the day's high), average stress, steps, VO2 max and the morning training readiness. The last three days are fetched again on each sync, because Garmin finalises sleep and HRV after waking. A reading entered by hand for the same metric and day wins; Garmin's "not enough data" values are skipped.
+- Not yet: strength sets from the watch (to be used only when no manual log exists), Garmin gear records (so synced activities pick up the right shoes), training status and load, race predictions.
 
 Optional write-back (later): manual weigh-ins can be pushed to Garmin Connect so its calorie and VO2 max calculations use current weight, and planned workouts can be pushed to the watch.
 
@@ -343,7 +344,7 @@ openVitae holds health data, and is designed to be safe when reachable from the 
 - Personal access tokens, for scripts and phone shortcuts, are sent as `Authorization: Bearer ovt_…` (a header cross-site pages can't send either, so such requests skip the CSRF header). Making one needs the password; it is shown once and only its SHA-256 is stored. A token is read-only (GET only) or read-and-write, may expire, and can be revoked. Tokens never reach sign-in, two-factor or token settings: those need a browser session.
 - Security headers: a strict Content Security Policy, frame denial, no referrer, and a restrictive permissions policy.
 - Forwarded headers are trusted only from configured proxy addresses.
-- Secrets kept in the database (two-factor seeds, later LLM keys) are encrypted with a server key generated on first run in `/data/secrets`. Connector tokens are files with owner-only permissions.
+- Secrets kept in the database (two-factor seeds, later LLM keys) are encrypted with a server key generated on first run in `/data/secrets`. Connector tokens are files with owner-only permissions; connector passwords are never stored.
 - Backups contain health data and should be stored encrypted (e.g. an encrypted backup task on the NAS).
 
 ## 10. Deployment
@@ -357,7 +358,7 @@ openVitae holds health data, and is designed to be safe when reachable from the 
   ├── files/           original FIT, GPX and TCX recordings
   ├── import/          recordings put here are imported, then moved to imported/ or failed/
   ├── backups/         database snapshots
-  └── secrets/         connector tokens and server key
+  └── secrets/         server key, and connector tokens (garmin/<user id>/)
   ```
 
 - Configuration is through environment variables (`OPENVITAE_*`). `PUID`/`PGID` match the NAS user that owns the data folder, and `TZ` sets the timezone.

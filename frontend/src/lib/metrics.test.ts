@@ -23,8 +23,19 @@ describe("metric display", () => {
 
 describe("your own metrics", () => {
   it("show in the unit and precision they were defined with", () => {
-    rememberMetrics([{ key: "my_ferritin", unit: "ng/mL", decimals: 0, custom: true }]);
+    rememberMetrics([{ key: "my_ferritin", unit: "ng/mL", decimals: 0 }]);
     expect(formatMetric(85.4, metricDisplay("my_ferritin", "lb"))).toBe("85 ng/mL");
     expect(metricDisplay("my_unknown", "kg").unit).toBe("");
+  });
+});
+
+describe("metrics from devices", () => {
+  it("use the catalog's unit, and scores have none", () => {
+    rememberMetrics([
+      { key: "sleep_duration", unit: "h", decimals: 1 },
+      { key: "sleep_score", unit: "", decimals: 0 },
+    ]);
+    expect(formatMetric(7.42, metricDisplay("sleep_duration", "kg"))).toBe("7.4 h");
+    expect(formatMetric(81.6, metricDisplay("sleep_score", "kg"))).toBe("82");
   });
 });

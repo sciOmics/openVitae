@@ -23,7 +23,12 @@ import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import type { Metric, SeriesPoint } from "../api/client";
 import { useGoals } from "../api/goals";
-import { useCreateMeasurements, useMeasurementSeries, useMetrics } from "../api/measurements";
+import {
+  useCreateMeasurements,
+  useMeasurementSeries,
+  useMeasurementSummary,
+  useMetrics,
+} from "../api/measurements";
 import { useProfile } from "../api/profile";
 import { MetricChart } from "../components/body/MetricChart";
 import { MetricSummary } from "../components/body/MetricSummary";
@@ -175,6 +180,7 @@ export function BodyPage() {
   const [editing, setEditing] = useState<SeriesPoint | null>(null);
   const series = useMeasurementSeries(metricKey);
   const goals = useGoals();
+  const summary = useMeasurementSummary();
 
   if (!metrics.data || !units.ready) {
     return (
@@ -184,6 +190,11 @@ export function BodyPage() {
     );
   }
   const metric = metrics.data.find((m) => m.key === metricKey)!;
+  // Numbers a watch records (sleep, steps…) are offered once there are readings of them.
+  const withReadings = new Set(summary.data?.map((s) => s.metric));
+  const offered = metrics.data.filter(
+    (m) => m.key === metricKey || (!m.archived && (!m.device || withReadings.has(m.key))),
+  );
   const display = metricDisplay(metricKey, units.mass);
   // The nearest open goal for this measurement, drawn on the chart.
   const goal = goals.data?.find(
@@ -210,7 +221,7 @@ export function BodyPage() {
           <ScrollArea type="never">
             <Chip.Group value={metricKey} onChange={(value) => setMetricKey(value as string)}>
               <Group gap="xs" wrap="nowrap">
-                {metrics.data.filter((m) => !m.archived || m.key === metricKey).map((m) => (
+                {offered.map((m) => (
                   <Chip key={m.key} value={m.key} size="sm">
                     {m.name}
                   </Chip>

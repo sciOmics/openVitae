@@ -262,7 +262,9 @@ def _default_gear(db: Session, user_id: uuid.UUID, type_: str, day: dt.date) -> 
 # --- Importing -------------------------------------------------------------------------------
 
 
-def _complete(activity: Activity, parsed: ParsedActivity, day: dt.date, zone: str) -> None:
+def _complete(
+    activity: Activity, parsed: ParsedActivity, day: dt.date, zone: str, source: str = SOURCE
+) -> None:
     """Add a recording's measurements to an activity that already exists.
 
     An activity entered by hand takes the device's measurements and start time; one that
@@ -284,19 +286,24 @@ def _complete(activity: Activity, parsed: ParsedActivity, day: dt.date, zone: st
     if parsed.device and "device" not in activity.extra:
         activity.extra = {**activity.extra, "device": parsed.device}
     if by_hand:
-        activity.source = SOURCE
+        activity.source = source
         activity.external_id = parsed.external_id
 
 
 def _add_or_complete(
-    db: Session, user: User, parsed: ParsedActivity, profile_zone: str, exclude: set[uuid.UUID]
+    db: Session,
+    user: User,
+    parsed: ParsedActivity,
+    profile_zone: str,
+    exclude: set[uuid.UUID],
+    source: str = SOURCE,
 ) -> tuple[Activity, Status]:
     day, zone = local_timing(parsed, profile_zone)
     activity_type = resolve_type(parsed)
     existing = db.scalar(
         select(Activity).where(
             Activity.user_id == user.id,
-            Activity.source == SOURCE,
+            Activity.source == source,
             Activity.external_id == parsed.external_id,
         )
     )
@@ -311,7 +318,7 @@ def _add_or_complete(
         )
         existing = find_same_session(db, user.id, recorded, exclude=exclude)
     if existing is not None and existing.id not in exclude:
-        _complete(existing, parsed, day, zone)
+        _complete(existing, parsed, day, zone, source)
         db.flush()
         return existing, "merged"
 
@@ -324,7 +331,7 @@ def _add_or_complete(
         timezone=zone,
         gear_id=_default_gear(db, user.id, activity_type, day),
         extra={"device": parsed.device} if parsed.device else {},
-        source=SOURCE,
+        source=source,
         external_id=parsed.external_id,
         **{name: plausible(name, getattr(parsed, name)) for name in DEVICE_FIELDS},
         **{name: plausible(name, getattr(parsed, name)) for name in PERSONAL_FIELDS},
@@ -490,6 +497,17 @@ def import_upload(
             log.exception("Importing %s failed", item.name)
             outcomes.append(Outcome(item.name, "failed", "Something went wrong importing it"))
     return outcomes
+
+
+def import_summary(
+    db: Session, user: User, parsed: ParsedActivity, source: str
+) -> tuple[Activity, Status]:
+    """An activity known only from a service's summary (no file to keep): added, or used to
+    complete the activity logged for the same session. The caller commits."""
+    profile_zone = get_profile(db, user).timezone  # before any change: creating it commits
+    activity, status = _add_or_complete(db, user, parsed, profile_zone, set(), source)
+    link_activity(db, activity)
+    return activity, status
 
 
 def remove_files(files_dir: Path, paths: list[str]) -> None:
