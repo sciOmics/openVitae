@@ -103,6 +103,12 @@ FIT, GPX and TCX files can be uploaded under Activities → Import. For many fil
 
 openVitae keeps its own copy of every recording in `data/files`, so the files in `import/imported/` can be deleted once you've checked the activities.
 
+## 9. Garmin Connect (optional)
+
+In Settings → Connections, sign in with your Garmin Connect email and password, and the code Garmin sends if you use two-step verification. The password goes to Garmin and isn't stored; openVitae keeps only the sign-in Garmin gives back, in `data/secrets/garmin`. From then on, new activities (as their original FIT files) and daily numbers (resting heart rate, HRV, sleep, steps and more) arrive about once an hour, or when you press Sync now. A new link fetches the last 30 days; to fetch more, pick a "fetch history since" day and it's fetched a batch at each sync.
+
+Garmin offers no official access for individuals, so this uses an unofficial library that signs in like Garmin's app. If Garmin changes something and syncing stops, the card says so; files exported from Garmin Connect can still be imported (section 8).
+
 ## Updating
 
 Over SSH:
@@ -150,6 +156,8 @@ sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 | `OPENVITAE_BACKUP_KEEP` | `14` | Number of nightly backups to keep |
 | `OPENVITAE_API_DOCS_ENABLED` | `true` | Serve interactive API docs at `/api/docs` |
 | `OPENVITAE_IMPORT_INTERVAL_MINUTES` | `5` | How often the import folder is checked; `0` turns it off |
+| `OPENVITAE_GARMIN_SYNC_MINUTES` | `60` | How often linked Garmin Connect accounts are synced; `0` turns it off |
+| `OPENVITAE_GARMIN_REQUEST_DELAY_S` | `1.0` | Seconds between requests to Garmin Connect |
 
 ## Troubleshooting
 

@@ -3,6 +3,7 @@
 from openvitae.models.activity import Activity, Gear
 from openvitae.models.base import Base
 from openvitae.models.catalog import CustomActivityType, CustomMetric
+from openvitae.models.connection import Connection, ConnectorItem
 from openvitae.models.fuel import FuelProduct
 from openvitae.models.goals import Goal, Milestone
 from openvitae.models.measurement import Measurement
@@ -22,6 +23,8 @@ __all__ = [
     "ActivityStream",
     "AuthSession",
     "Base",
+    "Connection",
+    "ConnectorItem",
     "CustomActivityType",
     "CustomMetric",
     "Exercise",

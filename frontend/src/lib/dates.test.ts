@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  formatAgo,
   formatWeekLabel,
   formatWeekRange,
   todayIso,
@@ -53,3 +54,14 @@ describe("dates", () => {
     expect(todayIso(new Date(2026, 9, 9, 23, 30))).toBe("2026-10-09");
   });
 });
+
+describe("formatAgo", () => {
+  const now = new Date("2026-10-09T12:00:00Z");
+  it("says how long ago, then the date", () => {
+    expect(formatAgo("2026-10-09T11:59:40Z", now)).toBe("just now");
+    expect(formatAgo("2026-10-09T11:35:00Z", now)).toBe("25 min ago");
+    expect(formatAgo("2026-10-09T08:50:00Z", now)).toBe("3 h ago");
+    expect(formatAgo("2026-10-07T08:00:00Z", now)).toMatch(/Oct\s*7|7\s*Oct/);
+  });
+});
+

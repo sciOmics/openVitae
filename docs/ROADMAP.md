@@ -91,10 +91,11 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Matching recordings to activities logged by hand or imported from the spreadsheet: same session when times overlap (or, for date-only entries, same day with distance within 5%). Device measurements fill in the activity; effort, notes, gear and type stay.
 - [ ] Undoing a match, and matching synced records (the Garmin backfill vs imported history).
 - [x] Activity detail page: the numbers, the route (drawn without map tiles), pace or speed, heart rate and elevation charts with a shared hover, splits per kilometre or mile and the device's laps, time in heart-rate zones (from a max heart rate in Settings, or estimated from age), notes, sets, symptoms and the original files.
-- [ ] Connector framework: configuration, status page, sync cursors, error reporting.
-- [ ] Garmin Connect: login with MFA in the web UI, token storage, scheduled and on-demand sync, throttled history backfill.
-- [ ] Activities from Garmin Connect: summary and original FIT file; strength sets; gear mapping.
-- [ ] Daily wellness: resting HR, HRV, sleep, Body Battery, stress, steps, VO2 max, training readiness, training status and load, race predictions.
+- [x] Connections: a link per person with status, cursors, last sync and errors; a record of what was fetched, so nothing comes twice and deleted activities stay deleted; Settings → Connections with Sync now.
+- [x] Garmin Connect: sign-in with two-step verification in the web UI (password never stored; tokens in the secrets folder), hourly and on-demand sync, one request a second, pausing when Garmin asks, history back to a chosen day in batches.
+- [x] Activities from Garmin Connect as their original FIT files (matched with what was logged by hand), or from the summary for ones typed in on the website.
+- [x] Daily wellness from Garmin Connect: resting HR, HRV, sleep duration and score, Body Battery, stress, steps, VO2 max, training readiness; a reading entered by hand wins.
+- [ ] From Garmin Connect, still to come: strength sets, gear mapping, training status and load, race predictions.
 - [ ] Weather (Open-Meteo) and offline place names.
 - [ ] Optional: push manual weigh-ins to Garmin Connect.
 

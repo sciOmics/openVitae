@@ -4,6 +4,7 @@ from openvitae.api import (
     activities,
     auth,
     catalog,
+    connections,
     data,
     exercises,
     fuel,
@@ -41,6 +42,7 @@ for module in (
     symptoms,
     planning,
     goals,
+    connections,
     data,
 ):
     v1_router.include_router(module.router)

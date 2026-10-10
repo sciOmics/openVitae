@@ -1,5 +1,7 @@
 """Application factory."""
 
+import threading
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -12,7 +14,12 @@ from openvitae.db import create_db_engine
 from openvitae.middleware import install_middleware
 from openvitae.scheduler import start_scheduler
 from openvitae.security import LoginThrottle, TwoFactorChallenges
+from openvitae.services.garmin import GarminLogins, open_session
 from openvitae.web import mount_web_app
+
+
+def _in_background(task: Callable[[], None]) -> None:
+    threading.Thread(target=task, name="openvitae-task", daemon=True).start()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -50,6 +57,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # password (3 valid codes in a million at any moment).
     app.state.two_factor_throttle = LoginThrottle(max_failures=10, window_seconds=86400)
     app.state.two_factor_challenges = TwoFactorChallenges()
+    # Garmin Connect: sign-ins waiting for a code, how sessions are opened, and where syncs
+    # started from a request run (tests swap these for fakes).
+    app.state.garmin_logins = GarminLogins()
+    app.state.garmin_opener = open_session
+    app.state.run_background = _in_background
 
     install_middleware(app)
     app.include_router(api_router, prefix="/api")
