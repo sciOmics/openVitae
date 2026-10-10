@@ -1,0 +1,320 @@
+"""The tool layer for assistants: read-only questions about your data, served over the Model
+Context Protocol (MCP) at ``/mcp``, so an assistant such as Claude can look things up.
+
+Tools return compact summaries rather than raw tables, so small local models can use them too,
+and they reuse the API's own functions, so the answers match what the app shows. Each request
+needs a personal access token (Settings → Security) as ``Authorization: Bearer ovt_…``; tools
+only read, so a read-only token is enough.
+"""
+
+import datetime as dt
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+import anyio
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, sessionmaker
+from starlette.datastructures import Headers
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from openvitae import __version__
+from openvitae.api import (
+    activities,
+    catalog,
+    exercises,
+    goals,
+    insights,
+    measurements,
+    planning,
+    profile,
+    recordings,
+    records,
+    symptoms,
+    workouts,
+)
+from openvitae.catalog import bind_user_catalog, metrics
+from openvitae.models import AccessToken, Exercise, User
+from openvitae.models.base import utcnow
+from openvitae.security import hash_token
+from openvitae.services.catalog import load_user_catalog
+
+INSTRUCTIONS = """\
+openVitae is one person's training and health log. Dates are local calendar days (YYYY-MM-DD).
+Values are SI: metres, seconds, kilograms, °C, unless a field says otherwise; get_profile says
+which units the person prefers to see. Load is effort (RPE, 1 to 10) times minutes. Pace is
+seconds per kilometre. Start with weekly_report or list_activities for recent training. Your
+answers are not medical advice: suggest seeing a professional for anything worrying."""
+
+READ_ONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
+USER_KEY = "openvitae_user_id"
+
+
+def _compact(value: Any) -> Any:
+    """Drop empty fields, so summaries stay small."""
+    if isinstance(value, dict):
+        return {k: _compact(v) for k, v in value.items() if v not in (None, [], {}, "")}
+    if isinstance(value, list):
+        return [_compact(v) for v in value]
+    return value
+
+
+def _dump(model: Any) -> Any:
+    if isinstance(model, list):
+        return [_dump(m) for m in model]
+    return _compact(model.model_dump(mode="json"))
+
+
+class TokenGate:
+    """Lets a request through to the MCP app only with a valid personal access token, and
+    tells the tools whose data to read."""
+
+    def __init__(self, app: ASGIApp, session_factory: sessionmaker):
+        self.app = app
+        self.session_factory = session_factory
+
+    def _user_id(self, token: str) -> uuid.UUID | None:
+        with self.session_factory() as db:
+            found = db.scalar(
+                select(AccessToken).where(AccessToken.token_hash == hash_token(token))
+            )
+            now = utcnow()
+            if found is None or (found.expires_at is not None and found.expires_at <= now):
+                return None
+            found.last_used_at = now
+            db.commit()
+            return found.user_id
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        authorization = Headers(scope=scope).get("authorization", "")
+        scheme, _, token = authorization.partition(" ")
+        user_id = None
+        if scheme.lower() == "bearer" and token.strip():
+            user_id = await anyio.to_thread.run_sync(self._user_id, token.strip())
+        if user_id is None:
+            response = JSONResponse(
+                {
+                    "error": "invalid_token",
+                    "error_description": "Send a personal access token from Settings → "
+                    "Security as: Authorization: Bearer ovt_…",
+                },
+                status_code=401,
+                headers={"WWW-Authenticate": 'Bearer realm="openVitae"'},
+            )
+            await response(scope, receive, send)
+            return
+        scope.setdefault("state", {})[USER_KEY] = user_id
+        await self.app(scope, receive, send)
+
+
+def build_assistant(session_factory: sessionmaker) -> MCPServer:
+    server = MCPServer(name="openVitae", instructions=INSTRUCTIONS, version=__version__)
+
+    async def run(ctx: Context, work: Callable[[Session, User], Any]) -> Any:
+        """Run ``work`` in a worker thread with a database session and the person's own
+        activity types and metrics."""
+        request = ctx.request_context.request
+        user_id = request.scope["state"][USER_KEY]
+
+        def job() -> Any:
+            with session_factory() as db:
+                user = db.get(User, user_id)
+                bind_user_catalog(*load_user_catalog(db, user.id))
+                return work(db, user)
+
+        return await anyio.to_thread.run_sync(job)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_profile(ctx: Context) -> dict[str, Any]:
+        """The person's profile: time zone, preferred units, height, max heart rate."""
+        return await run(ctx, lambda db, user: _dump(profile.read_profile(user, db)))
+
+    @server.tool(annotations=READ_ONLY)
+    async def list_types_and_metrics(ctx: Context) -> dict[str, Any]:
+        """The activity types (key, name, kind, whether distance applies) and the measurements
+        (key, name, unit, which way is better) this person uses."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            return {
+                "activity_types": _dump(catalog.list_activity_types()),
+                "metrics": _dump(catalog.list_metrics()),
+            }
+
+        return await run(ctx, work)
+
+    @server.tool(annotations=READ_ONLY)
+    async def list_activities(
+        ctx: Context,
+        start: dt.date | None = None,
+        end: dt.date | None = None,
+        type: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        """Activities between two days (newest first, at most ``limit``, up to 500): type,
+        title, time, distance, climb, heart rate, effort (RPE), pace, notes. ``type`` is an
+        activity type key such as run, trail_run, strength or bjj."""
+        keep = (
+            "id", "date", "start_time", "type", "title", "duration_s", "moving_s",
+            "distance_m", "elevation_gain_m", "avg_hr", "max_hr", "avg_cadence", "calories",
+            "rpe", "pace_s_per_km", "temperature_c", "terrain", "location", "notes", "set_count",
+        )  # fmt: skip
+
+        def work(db: Session, user: User) -> list[dict[str, Any]]:
+            found = activities.list_activities(user, db, start, end, type, min(limit, 500))
+            return [
+                _compact({k: v for k, v in a.model_dump(mode="json").items() if k in keep})
+                for a in found
+            ]
+
+        return await run(ctx, work)
+
+    @server.tool(annotations=READ_ONLY)
+    async def get_activity(ctx: Context, activity_id: uuid.UUID) -> dict[str, Any]:
+        """One activity in full: its numbers, the laps the device recorded, its best efforts
+        (fastest 1 km, 5 km… within it, with rank among all runs) and its strength sets."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            activity = activities.read_activity(activity_id, user, db)
+            result = _dump(activity)
+            result["laps"] = _dump(recordings.list_laps(activity_id, user, db))
+            result["best_efforts"] = _dump(records.activity_best_efforts(activity_id, user, db))
+            if activity.set_count:
+                result["sets"] = _dump(workouts.read_workout(activity_id, user, db).sets)
+            return _compact(result)
+
+        return await run(ctx, work)
+
+    @server.tool(annotations=READ_ONLY)
+    async def weekly_report(ctx: Context, week_of: dt.date | None = None) -> dict[str, Any]:
+        """One week (the one containing ``week_of``; this week by default) against the four
+        before: sessions, time, running distance, load, the plan, new running records, the
+        weight trend, sleep, HRV, resting heart rate and steps, and symptoms."""
+        return await run(ctx, lambda db, user: _dump(insights.week_report(user, db, week_of)))
+
+    @server.tool(annotations=READ_ONLY)
+    async def training_load(
+        ctx: Context, start: dt.date | None = None, end: dt.date | None = None
+    ) -> dict[str, Any]:
+        """Training load per week (effort times minutes, by kind of training) and, per day for
+        the last four weeks of the range, the 7-day and 28-day averages and their ratio
+        (0.8 to 1.3 is the usual range; above 1.5 is a sharp rise). Default: the last 26 weeks."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            series = insights.training_load(user, db, start, end)
+            return {"weeks": _dump(series.weeks), "recent_days": _dump(series.days[-28:])}
+
+        return await run(ctx, work)
+
+    @server.tool(annotations=READ_ONLY)
+    async def recovery(
+        ctx: Context, start: dt.date | None = None, end: dt.date | None = None
+    ) -> list[dict[str, Any]]:
+        """Overnight HRV and resting heart rate: daily readings, 7-day averages and the normal
+        range (mean ± one standard deviation of the 60 days before). Default: the last 26
+        weeks; ask for a shorter range for less data."""
+        return await run(ctx, lambda db, user: _dump(insights.recovery(user, db, start, end)))
+
+    @server.tool(annotations=READ_ONLY)
+    async def measurement_series(
+        ctx: Context, metric: str, start: dt.date | None = None, end: dt.date | None = None
+    ) -> dict[str, Any]:
+        """Readings of one measurement (a metric key such as body_weight, body_fat, sleep_duration,
+        steps or vo2max; see list_types_and_metrics) with its smoothed trend."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            if metric not in metrics():
+                return {"error": f"No measurement {metric!r}", "metrics": list(metrics())}
+            return _dump(measurements.measurement_series(user, db, metric, start, end))
+
+        return await run(ctx, work)
+
+    @server.tool(annotations=READ_ONLY)
+    async def latest_measurements(ctx: Context) -> list[dict[str, Any]]:
+        """Every measurement with readings: the latest value, its trend and the change over 30
+        days."""
+        return await run(ctx, lambda db, user: _dump(measurements.measurement_summary(user, db)))
+
+    @server.tool(annotations=READ_ONLY)
+    async def running_records(ctx: Context) -> list[dict[str, Any]]:
+        """The five fastest runs over each standard distance (400 m to the marathon), from
+        recordings."""
+        return await run(ctx, lambda db, user: _dump(records.running_records(user, db)))
+
+    @server.tool(annotations=READ_ONLY)
+    async def goals_and_milestones(ctx: Context) -> dict[str, Any]:
+        """Goals with their progress, deadlines and projections, and milestones (ranks,
+        memberships) with the training since each."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            return {
+                "goals": _dump(goals.list_goals(user, db)),
+                "milestones": _dump(goals.list_milestones(user, db)),
+            }
+
+        return await run(ctx, work)
+
+    @server.tool(annotations=READ_ONLY)
+    async def plan(
+        ctx: Context, start: dt.date | None = None, end: dt.date | None = None
+    ) -> dict[str, Any]:
+        """Planned workouts between two days, with whether each was done, skipped or missed,
+        and the races."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            return {
+                "planned_workouts": _dump(planning.list_planned_workouts(user, db, start, end)),
+                "races": _dump(planning.list_races(user, db)),
+            }
+
+        return await run(ctx, work)
+
+    @server.tool(annotations=READ_ONLY)
+    async def list_symptoms(ctx: Context) -> list[dict[str, Any]]:
+        """Pain, injuries and illness: where, how bad (1 to 10), since when and until when,
+        and the activity they came from. Ongoing ones first."""
+        return await run(ctx, lambda db, user: _dump(symptoms.list_symptoms(user, db)))
+
+    @server.tool(annotations=READ_ONLY)
+    async def strength_progress(ctx: Context, exercise: str) -> dict[str, Any]:
+        """One exercise's history (by name, e.g. "bench press"): each session's sets, top set
+        and estimated one-rep max, and the records."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            found = db.scalars(
+                select(Exercise)
+                .where(
+                    Exercise.user_id == user.id,
+                    func.lower(Exercise.name).contains(exercise.lower()),
+                )
+                .order_by(func.length(Exercise.name))
+            ).first()
+            if found is None:
+                names = [e.name for e in exercises.list_exercises(user, db)]
+                return {"error": f"No exercise called {exercise!r}", "exercises": names}
+            return _dump(exercises.exercise_progress(found.id, user, db))
+
+        return await run(ctx, work)
+
+    return server
+
+
+def mount_assistant(app: Any, session_factory: sessionmaker) -> MCPServer:
+    """Serve the tools at exactly ``/mcp`` (no redirect for clients that post there)."""
+    server = build_assistant(session_factory)
+    mcp_app = server.streamable_http_app(
+        streamable_http_path="/mcp",
+        stateless_http=True,
+        json_response=True,
+        # The token gate protects the endpoint; a Host check would refuse the reverse proxy.
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
+    handler = next(route.endpoint for route in mcp_app.routes if route.path == "/mcp")
+    app.add_route("/mcp", TokenGate(handler, session_factory), include_in_schema=False)
+    return server

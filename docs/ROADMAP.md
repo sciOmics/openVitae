@@ -120,17 +120,17 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 
 ## Phase 4: LLM coaching and MCP
 
-- Tool layer of read-only queries that return summaries.
-- MCP server at `/mcp`, authenticated with personal access tokens.
-- LLM provider settings:
+- [x] Tool layer of read-only queries that return compact summaries (profile, types and metrics, activities, one activity with laps, best efforts and sets, the weekly report, training load, recovery, measurement series and latest values, running records, goals and milestones, the plan and races, symptoms, strength progress), reusing the API's own functions.
+- [x] MCP server at `/mcp` (Streamable HTTP), authenticated with personal access tokens; a read-only token is enough.
+- [ ] LLM provider settings:
   - OpenAI-compatible endpoints (local or hosted) and Anthropic's API;
   - encrypted API keys;
   - per-category sharing controls and a preview of what will be sent.
-- Coach chat with tool calling.
-- A weekly review generated on a schedule.
-- Plan drafting as proposals the user approves.
-- Natural-language logging ("bench 3×8 @ 135 lb") with confirmation.
-- Optional: push planned workouts to the watch.
+- [ ] Coach chat with tool calling.
+- [ ] A weekly review generated on a schedule.
+- [ ] Plan drafting as proposals the user approves.
+- [ ] Natural-language logging ("bench 3×8 @ 135 lb") with confirmation.
+- [ ] Optional: push planned workouts to the watch.
 
 ## Phase 5: Food and calorie tracking
 
