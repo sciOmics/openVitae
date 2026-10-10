@@ -171,6 +171,10 @@ export function AccessTokensCard() {
           For scripts and phone shortcuts that log a weigh-in or fetch your data. Tokens skip the
           two-factor step, so make them read only unless they need to change things.
         </Text>
+        <Text size="sm" c="dimmed">
+          Assistants that speak MCP, such as Claude, can look through your data at{" "}
+          <Code>{`${window.location.origin}/mcp`}</Code> with a read-only token.
+        </Text>
         {list.length === 0 ? (
           <Group gap="xs" c="dimmed">
             <IconKey size={16} />

@@ -1,0 +1,95 @@
+"""The assistant tools over MCP at /mcp, spoken to the way an MCP client does."""
+
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from .recordings import fit_activity
+from .test_tokens import make_token, without_session
+
+PROTOCOL = "2025-06-18"
+
+
+@pytest.fixture
+def token(owner_client: TestClient) -> str:
+    owner_client.patch("/api/v1/profile", json={"timezone": "UTC"})
+    return make_token(owner_client, name="Assistant", scope="read")["token"]
+
+
+def rpc(client: TestClient, token: str | None, method: str, params: dict | None = None):
+    headers = {"Accept": "application/json, text/event-stream", "MCP-Protocol-Version": PROTOCOL}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    return client.post("/mcp", headers=headers, json=body)
+
+
+def call(client: TestClient, token: str, tool: str, **arguments: Any) -> Any:
+    response = rpc(client, token, "tools/call", {"name": tool, "arguments": arguments})
+    assert response.status_code == 200, response.text
+    result = response.json()["result"]
+    assert not result["isError"], result
+    structured = result["structuredContent"]
+    return structured.get("result", structured)
+
+
+def test_the_tools_need_a_token(owner_client: TestClient, token: str):
+    c = without_session(owner_client)
+    assert rpc(c, None, "tools/list").status_code == 401
+    refused = rpc(c, "ovt_made-up", "tools/list")
+    assert refused.status_code == 401 and "Bearer" in refused.headers["www-authenticate"]
+
+    hello = rpc(
+        c,
+        token,
+        "initialize",
+        {
+            "protocolVersion": PROTOCOL,
+            "capabilities": {},
+            "clientInfo": {"name": "t", "version": "1"},
+        },
+    )
+    assert hello.status_code == 200
+    assert "not medical advice" in hello.json()["result"]["instructions"]
+    tools = {t["name"]: t for t in rpc(c, token, "tools/list").json()["result"]["tools"]}
+    assert {"weekly_report", "list_activities", "get_activity", "recovery"} <= set(tools)
+    assert all(t["annotations"]["readOnlyHint"] for t in tools.values())
+
+
+def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
+    c = owner_client
+    c.post(
+        "/api/v1/activity-files", files=[("files", ("run.fit", fit_activity(sub_sport="trail")))]
+    )
+    c.post(
+        "/api/v1/activities",
+        json={"type": "bjj", "date": "2026-05-01", "duration_s": 5400, "rpe": 7, "extra": {}},
+    )
+    c.post(
+        "/api/v1/measurements",
+        json=[{"metric": "body_weight", "value": 70, "date": "2026-05-01"}],
+    )
+    c = without_session(c)
+
+    runs = call(c, token, "list_activities", type="trail_run")
+    assert len(runs) == 1 and runs[0]["distance_m"] == 5400
+    assert "notes" not in runs[0]  # empty fields are left out
+
+    run = call(c, token, "get_activity", activity_id=runs[0]["id"])
+    assert [lap["position"] for lap in run["laps"]] == [0, 1]
+    assert run["best_efforts"][0]["label"] == "400 m"
+
+    week = call(c, token, "weekly_report", week_of="2026-05-02")
+    assert week["sessions"] == 2 and week["run_distance_m"] == 5400
+
+    weight = call(c, token, "measurement_series", metric="body_weight")
+    assert weight["points"][0]["value"] == 70
+    unknown = call(c, token, "measurement_series", metric="shoe_size")
+    assert "body_weight" in unknown["metrics"]
+
+    missing = call(c, token, "strength_progress", exercise="Underwater basket weaving")
+    assert "error" in missing and missing["exercises"]
+    records = call(c, token, "running_records")
+    assert records[0]["label"] == "400 m"
+    assert call(c, token, "get_profile")["timezone"] == "UTC"

@@ -93,6 +93,15 @@ curl -X POST -H "Authorization: Bearer ovt_…" -H "Content-Type: application/js
 
 In the Shortcuts app, use "Get contents of URL" with the same header. The API is described at `/api/docs` on your server.
 
+Assistants that speak MCP (the Model Context Protocol), such as Claude, can read your data through `https://fitness.example.com/mcp` with a read-only token. In Claude Code, for example:
+
+```sh
+claude mcp add --transport http openvitae https://fitness.example.com/mcp \
+  --header "Authorization: Bearer ovt_…"
+```
+
+The tools only read: the weekly report, activities, training load, recovery, measurements, records, goals, the plan and symptoms.
+
 ## 8. Recordings from a watch or app (optional)
 
 FIT, GPX and TCX files can be uploaded under Activities → Import. For many files at once, such as a whole-account export from Garmin Connect (a .zip with zips inside), use the import folder instead:

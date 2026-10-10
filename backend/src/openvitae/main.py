@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from openvitae import __version__
 from openvitae.api.routes import api_router
+from openvitae.assistant import mount_assistant
 from openvitae.config import Settings, get_settings
 from openvitae.db import create_db_engine
 from openvitae.middleware import install_middleware
@@ -29,12 +30,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     session_factory = sessionmaker(engine, expire_on_commit=False)
 
     @asynccontextmanager
-    async def lifespan(_app: FastAPI):
+    async def lifespan(app: FastAPI):
         scheduler = (
             start_scheduler(settings, session_factory) if settings.scheduler_enabled else None
         )
         try:
-            yield
+            # The assistant tools (MCP) handle their requests through this session manager.
+            async with app.state.assistant.session_manager.run():
+                yield
         finally:
             if scheduler is not None:
                 scheduler.shutdown(wait=False)
@@ -65,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     install_middleware(app)
     app.include_router(api_router, prefix="/api")
+    app.state.assistant = mount_assistant(app, session_factory)
     if settings.static_dir is not None:
         mount_web_app(app, settings.static_dir)
     return app
