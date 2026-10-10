@@ -31,6 +31,7 @@ import { WorkoutsPage } from "./pages/WorkoutsPage";
 const BodyPage = lazy(() => import("./pages/BodyPage").then((m) => ({ default: m.BodyPage })));
 const EnergyPage = lazy(() => import("./pages/EnergyPage").then((m) => ({ default: m.EnergyPage })));
 const FoodPage = lazy(() => import("./pages/FoodPage").then((m) => ({ default: m.FoodPage })));
+const RecipesPage = lazy(() => import("./pages/RecipesPage").then((m) => ({ default: m.RecipesPage })));
 const CoachPage = lazy(() => import("./pages/CoachPage").then((m) => ({ default: m.CoachPage })));
 const ChartsPage = lazy(() => import("./pages/ChartsPage").then((m) => ({ default: m.ChartsPage })));
 const MartialArtsPage = lazy(() =>
@@ -94,6 +95,7 @@ export function App() {
         <Route path="coach" element={<CoachPage />} />
         <Route path="food" element={<FoodPage />} />
         <Route path="food/balance" element={<EnergyPage />} />
+        <Route path="food/recipes" element={<RecipesPage />} />
         <Route path="report" element={<WeeklyReportPage />} />
         <Route path="goals" element={<GoalsPage />} />
         <Route path="insights" element={<InsightsPage />} />

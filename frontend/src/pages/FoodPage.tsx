@@ -215,9 +215,14 @@ export function FoodPage() {
         ) : (
           <>
             <Totals day={day} targets={nutrition.data.targets} />
-            <Anchor component={Link} to="/food/balance" size="sm" style={{ alignSelf: "flex-end" }}>
-              Energy balance: eaten, burned and your weight
-            </Anchor>
+            <Group justify="space-between" gap="xs">
+              <Anchor component={Link} to="/food/recipes" size="sm">
+                Recipes
+              </Anchor>
+              <Anchor component={Link} to="/food/balance" size="sm">
+                Energy balance: eaten, burned and your weight
+              </Anchor>
+            </Group>
             {MEALS.map((m) => (
               <MealCard
                 key={m.value}

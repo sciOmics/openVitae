@@ -22,7 +22,7 @@ Assistants that speak MCP, such as Claude, can read your data at `/mcp` with a p
 
 The same page sets up notifications: a summary of each week and the alerts you choose (worn-out shoes, a missed weigh-in, a jump in training load), through ntfy or, with Apprise, Telegram, Signal, email and many other services.
 
-**More → Food** logs what you eat by meal, from your own foods (or a quick entry), against daily calorie and macro targets; protein shakes logged as supplements count too. Its energy balance compares what you eat with what your watch says you burn and with your weight trend, and estimates what you actually burn.
+**More → Food** logs what you eat by meal, from your own foods and recipes (or a quick entry), against daily calorie and macro targets; protein shakes logged as supplements count too. New foods can come from a barcode, looked up in Open Food Facts, or from a search of USDA FoodData Central. Its energy balance compares what you eat with what your watch says you burn and with your weight trend, and estimates what you actually burn.
 
 ## The coach
 

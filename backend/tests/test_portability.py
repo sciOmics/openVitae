@@ -100,6 +100,10 @@ def seed_everything(client: TestClient) -> None:
         "/api/v1/food-entries",
         json={"date": "2026-10-09", "meal": "breakfast", "food_id": oats["id"], "servings": 2},
     )
+    overnight = [{"food_id": oats["id"], "servings": 2}, {"name": "Milk", "calories": 122}]
+    client.post(
+        "/api/v1/recipes", json={"name": "Overnight oats", "makes": 2, "ingredients": overnight}
+    )
 
 
 def export(client: TestClient) -> bytes:
@@ -227,9 +231,15 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     assert chart["spec"]["series"][1] == "training:distance:type:run"
     fuel = fresh_client.get(f"/api/v1/activities/{run['id']}/fuel").json()
     assert (fuel["items"][0]["minute"], fuel["totals"]["carbs_g"]) == (45, 25)
-    (food,) = fresh_client.get("/api/v1/foods").json()
+    recipe, food = fresh_client.get("/api/v1/foods").json()  # by name
     (eaten,) = fresh_client.get("/api/v1/food-entries", params={"start": "2026-10-09"}).json()
     assert (eaten["food_id"], eaten["calories"]) == (food["id"], 304)
+    (restored,) = fresh_client.get("/api/v1/recipes").json()
+    assert (restored["id"], restored["makes"], restored["calories"]) == (recipe["id"], 2, 213)
+    assert [(i["food_id"], i["name"], i["calories"]) for i in restored["ingredients"]] == [
+        (food["id"], "Rolled oats", 304),
+        (None, "Milk", 122),
+    ]
 
     again = upload(fresh_client, "export.zip", archive).json()
     assert all(c["added"] == c["updated"] == 0 for c in again["tables"].values())

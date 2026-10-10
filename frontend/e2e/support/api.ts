@@ -57,6 +57,13 @@ export function updateProfile(request: APIRequestContext, changes: Schemas["Prof
   return call<Schemas["ProfileOut"]>(request, "PATCH", "/api/v1/profile", changes);
 }
 
+export function createFood(
+  request: APIRequestContext,
+  food: Pick<Schemas["FoodIn"], "name" | "calories"> & Partial<Schemas["FoodIn"]>,
+) {
+  return call<Schemas["FoodOut"]>(request, "POST", "/api/v1/foods", food);
+}
+
 export function addMeasurements(request: APIRequestContext, readings: Schemas["MeasurementIn"][]) {
   return call<Schemas["MeasurementOut"][]>(request, "POST", "/api/v1/measurements", readings);
 }
