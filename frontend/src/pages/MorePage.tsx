@@ -3,6 +3,7 @@ import {
   IconBarbell,
   IconBottle,
   IconCalendarStats,
+  IconChartDots,
   IconChartLine,
   IconChevronRight,
   IconFirstAidKit,
@@ -29,6 +30,12 @@ const LINKS = [
     label: "Load and recovery",
     description: "Training load over the weeks, HRV and resting heart rate",
     icon: IconChartLine,
+  },
+  {
+    to: "/charts",
+    label: "Charts",
+    description: "Any measurement or training total over time, side by side",
+    icon: IconChartDots,
   },
   {
     to: "/goals",

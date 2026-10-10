@@ -20,6 +20,9 @@ const LIGHT = {
   // Three ordered steps of the accent's hue, from least to most (e.g. easy, moderate, hard),
   // checked with the palette validator's ordinal mode: the light end clears 2:1.
   ordinal: ["#86b6ef", "#2a78d6", "#104281"],
+  // Up to three series told apart by hue, always in this order; checked all-pairs with the
+  // palette validator. The aqua is under 3:1 on white, so charts using it offer a table too.
+  categorical: ["#2a78d6", "#eb6834", "#1baf7a"],
 };
 
 const DARK: typeof LIGHT = {
@@ -34,6 +37,7 @@ const DARK: typeof LIGHT = {
   tooltip: "#2e2e2e",
   tooltipBorder: "rgba(255, 255, 255, 0.10)",
   ordinal: ["#256abf", "#5598e7", "#9ec5f4"],
+  categorical: ["#3987e5", "#d95926", "#199e70"],
 };
 
 export type ChartTheme = typeof LIGHT;

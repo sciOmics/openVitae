@@ -1488,6 +1488,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/charts/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chart Series
+         * @description One series for the chart builder. ``measurement:<metric>`` is each day's average of
+         *     the metric's readings (days without one are left out). ``training:<measure>:<scope>``
+         *     totals distance, duration, load, sessions or elevation gain per day, week or month, every
+         *     one from the first session in the range on (zeros included), over ``all`` training, a
+         *     ``category:<key>`` or a ``type:<key>``. By default the last 26 weeks.
+         */
+        get: operations["chart_series_api_v1_charts_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Charts
+         * @description Kept charts, by name.
+         */
+        get: operations["list_charts_api_v1_charts_get"];
+        put?: never;
+        /** Create Chart */
+        post: operations["create_chart_api_v1_charts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/{chart_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Chart */
+        delete: operations["delete_chart_api_v1_charts__chart_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Chart */
+        patch: operations["update_chart_api_v1_charts__chart_id__patch"];
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -1946,6 +2009,90 @@ export interface components {
             sessions: number;
             /** Duration S */
             duration_s: number;
+        };
+        /** ChartIn */
+        ChartIn: {
+            /** Name */
+            name: string;
+            spec: components["schemas"]["ChartSpec"];
+        };
+        /** ChartOut */
+        ChartOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            spec: components["schemas"]["ChartSpec"];
+        };
+        /** ChartPoint */
+        ChartPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
+        };
+        /** ChartSeries */
+        ChartSeries: {
+            /** Series */
+            series: string;
+            /** Label */
+            label: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "measurement" | "training";
+            /**
+             * Bucket
+             * @enum {string}
+             */
+            bucket: "day" | "week" | "month";
+            /** Points */
+            points: components["schemas"]["ChartPoint"][];
+        };
+        /**
+         * ChartSpec
+         * @description What the chart builder shows: up to three series over a range of days.
+         */
+        ChartSpec: {
+            /** Series */
+            series: string[];
+            /**
+             * Range
+             * @default 182
+             * @enum {string}
+             */
+            range: "91" | "182" | "365" | "730" | "all" | "custom";
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /**
+             * Bucket
+             * @default week
+             * @enum {string}
+             */
+            bucket: "day" | "week" | "month";
+            /**
+             * Smoothing
+             * @default 0
+             * @enum {integer}
+             */
+            smoothing: 0 | 7 | 28 | 90;
+        };
+        /** ChartUpdate */
+        ChartUpdate: {
+            /** Name */
+            name?: string | null;
+            spec?: components["schemas"]["ChartSpec"] | null;
         };
         /** CodeIn */
         CodeIn: {
@@ -8041,6 +8188,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MartialArtsInsights"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chart_series_api_v1_charts_series_get: {
+        parameters: {
+            query: {
+                /** @description e.g. measurement:hrv or training:distance:type:run */
+                series: string;
+                start?: string | null;
+                end?: string | null;
+                bucket?: "day" | "week" | "month";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartSeries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_charts_api_v1_charts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartOut"][];
+                };
+            };
+        };
+    };
+    create_chart_api_v1_charts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_chart_api_v1_charts__chart_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_chart_api_v1_charts__chart_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chart_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChartUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartOut"];
                 };
             };
             /** @description Validation Error */

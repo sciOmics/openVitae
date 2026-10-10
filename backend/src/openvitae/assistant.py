@@ -8,11 +8,13 @@ only read, so a read-only token is enough.
 """
 
 import datetime as dt
+import re
 import uuid
 from collections.abc import Callable
 from typing import Any
 
 import anyio
+from fastapi import HTTPException
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
@@ -26,6 +28,7 @@ from openvitae import __version__
 from openvitae.api import (
     activities,
     catalog,
+    charts,
     exercises,
     goals,
     insights,
@@ -302,6 +305,30 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
         return await run(
             ctx, lambda db, user: _dump(insights.running_insights(user, db, start, end))
         )
+
+    @server.tool(annotations=READ_ONLY)
+    async def series(
+        ctx: Context,
+        series: str,
+        start: dt.date | None = None,
+        end: dt.date | None = None,
+        bucket: charts.Bucket = "week",
+    ) -> dict[str, Any]:
+        """Any measurement or training total over time, as the chart builder draws it.
+        ``measurement:<metric>`` (keys from list_types_and_metrics) gives each day's average;
+        ``training:<distance|duration|load|sessions|elevation>:<all|category:<key>|type:<key>>``
+        totals per day, week or month (``bucket``), zeros included. Default: the last 26
+        weeks."""
+
+        def work(db: Session, user: User) -> dict[str, Any]:
+            if not re.fullmatch(charts.SERIES_PATTERN, series):
+                return {"error": f"Unknown series: {series}"}
+            try:
+                return _dump(charts.chart_series(user, db, series, start, end, bucket))
+            except HTTPException as error:
+                return {"error": str(error.detail)}
+
+        return await run(ctx, work)
 
     @server.tool(annotations=READ_ONLY)
     async def martial_arts(
