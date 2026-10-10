@@ -1,11 +1,28 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createActivity } from "./support/api";
+import { createActivity, listMeasurements, setUpCoach } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { expectToast, openMore } from "./support/ui";
+import { expectToast, openMore, selectOption } from "./support/ui";
 
-type ChatRequest = { tools?: { function: { name: string } }[]; messages: { role: string; content: string | null }[] };
+type ChatRequest = {
+  tools?: { function: { name: string } }[];
+  tool_choice?: { function?: { name: string } } | string;
+  messages: { role: string; content: string | null }[];
+};
+
+/** What the stand-in model "reads" from any note. */
+const NOTE_FORM = {
+  workout: {
+    title: "Upper",
+    sets: [
+      { exercise: "Bench press", sets: 3, reps: 8, weight: 135, unit: "lb" },
+      { exercise: "Zercher squat", sets: 2, reps: 5, weight: 60, unit: "kg" },
+    ],
+  },
+  activities: [{ type: "bike", minutes: 20, rpe: 3 }],
+  measurements: [{ metric: "body_weight", value: 162.4, unit: "lb" }],
+};
 
 /**
  * A stand-in for an OpenAI-compatible model on this computer: it asks for the weekly report,
@@ -20,7 +37,16 @@ async function fakeModel(): Promise<{ server: Server; url: string; requests: Cha
       const chat = JSON.parse(body) as ChatRequest;
       requests.push(chat);
       const looked = chat.messages.some((m) => m.role === "tool");
-      const message = !chat.tools
+      const form = typeof chat.tool_choice === "object" && chat.tool_choice.function?.name === "propose_log";
+      const message = form
+        ? {
+            role: "assistant",
+            content: null,
+            tool_calls: [
+              { id: "f1", type: "function", function: { name: "propose_log", arguments: JSON.stringify(NOTE_FORM) } },
+            ],
+          }
+        : !chat.tools
         ? { role: "assistant", content: "Ready." }
         : looked
           ? { role: "assistant", content: "You ran 8.0 km this week, all of it easy." }
@@ -87,6 +113,45 @@ test("coach: set up with a model on the network, then asked about the week", asy
       "Reply with one short sentence.",
       "Say that you're ready.",
     ]);
+  } finally {
+    model.server.close();
+  }
+});
+
+test("coach: a note read into a workout, a ride and a weigh-in, checked, then logged", async ({ page }) => {
+  const model = await fakeModel();
+  try {
+    await setUpCoach(page.request, {
+      provider: "openai",
+      base_url: model.url,
+      model: "fake-model",
+      shared: ["profile", "training", "body", "plans"],
+      weekly_review: false,
+    });
+    await page.goto("/coach");
+    await page.getByRole("button", { name: "Log a note" }).click();
+    const dialog = page.getByRole("dialog", { name: "Log from a note" });
+    await dialog
+      .getByLabel("What did you do?")
+      .fill("Bench 3x8 @ 135, zercher squats 2x5 @ 60 kg, then 20 min easy bike. Weighed 162.4 lb");
+    await dialog.getByRole("button", { name: "Read it" }).click();
+
+    await expect(dialog.getByText("Bench press: 8 × 135 lb, 3 sets")).toBeVisible();
+    await expect(dialog.getByText("Bike ride · 20m · effort 3")).toBeVisible();
+    await expect(dialog.getByText(/Body weight: 73\.7 kg/)).toBeVisible();
+    await expect(dialog.getByText("Zercher squat isn't in your exercise library: pick the exercise.")).toBeVisible();
+    // Nothing is saved until the squat has an exercise from the library.
+    await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+    await selectOption(page, dialog.getByRole("combobox", { name: /Zercher squat/ }), "Back squat");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expectToast(page, "Logged");
+    await expect(dialog).toBeHidden();
+
+    const logged = await page.request.get("/api/v1/activities");
+    const types = ((await logged.json()) as { type: string }[]).map((a) => a.type).sort();
+    expect(types).toEqual(["bike", "strength"]);
+    const weights = await listMeasurements(page.request, "body_weight");
+    expect(weights.map((w) => Math.round(w.value * 10) / 10)).toEqual([73.7]);
   } finally {
     model.server.close();
   }

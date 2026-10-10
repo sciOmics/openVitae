@@ -10,9 +10,27 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 from sqlalchemy import delete, select
 
 from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
-from openvitae.coach import CATEGORIES, CoachFailed, ask, instructions, model_of, shared_tools
+from openvitae.api.planning import _today
+from openvitae.catalog import bind_user_catalog
+from openvitae.coach import (
+    CATEGORIES,
+    CoachFailed,
+    ask,
+    fill_in,
+    instructions,
+    model_of,
+    shared_tools,
+)
 from openvitae.crypto import encrypt
 from openvitae.models import CoachMessage, CoachSettings, User
+from openvitae.services.catalog import load_user_catalog
+from openvitae.services.note_log import (
+    TOOL,
+    TOOL_DESCRIPTION,
+    LogProposal,
+    reader_instructions,
+    to_proposal,
+)
 
 router = APIRouter(prefix="/coach", tags=["coach"])
 
@@ -283,3 +301,58 @@ async def ask_coach(
     except CoachFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"No answer: {error}") from None
     return await anyio.to_thread.run_sync(_save, request, user.id, question, reply)
+
+
+class NoteIn(BaseModel):
+    text: Annotated[str, Field(min_length=1, max_length=4000)]
+    # The day the note is about, unless it says otherwise (default: today).
+    date: dt.date | None = None
+
+
+def _note_context(
+    request: Request, user_id: uuid.UUID, day: dt.date | None
+) -> tuple[CoachSettings | None, str, dict[str, Any], dt.date]:
+    with request.app.state.session_factory() as db:
+        user = db.get(User, user_id)
+        bind_user_catalog(*load_user_catalog(db, user_id))
+        entry = db.get(CoachSettings, user_id)
+        if entry is not None:
+            db.expunge(entry)
+        today = _today(db, user)
+        day = day or today
+        shared = entry is not None and bool({"profile", "training"} & set(entry.shared))
+        system, schema = reader_instructions(db, user, day, today, shared)
+        return entry, system, schema, day
+
+
+def _proposal(request: Request, user_id: uuid.UUID, form: dict[str, Any], day: dt.date):
+    with request.app.state.session_factory() as db:
+        bind_user_catalog(*load_user_catalog(db, user_id))
+        return to_proposal(db, db.get(User, user_id), form, day)
+
+
+@router.post("/read-note")
+async def read_note(
+    body: NoteIn, request: Request, user: CurrentUser, settings: AppSettings
+) -> LogProposal:
+    """Read a note ("bench 3x8 @ 135 lb, 20 min easy bike, weighed 162.4") into a workout,
+    activities and measurements to log, for the person to confirm: nothing is saved. The note
+    goes to the coach's model, with the exercise names when training or the profile is shared."""
+    entry, system, schema, day = await anyio.to_thread.run_sync(
+        _note_context, request, user.id, body.date
+    )
+    if entry is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Set up the coach in Settings first")
+    try:
+        form = await fill_in(
+            model_of(entry, settings),
+            request.app.state.coach_post,
+            system,
+            body.text.strip(),
+            TOOL,
+            TOOL_DESCRIPTION,
+            schema,
+        )
+    except CoachFailed as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Not read: {error}") from None
+    return await anyio.to_thread.run_sync(_proposal, request, user.id, form, day)

@@ -16,11 +16,12 @@ import {
   Textarea,
   Title,
 } from "@mantine/core";
-import { IconSend } from "@tabler/icons-react";
+import { IconNotes, IconSend } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { CoachMessage } from "../api/client";
 import { useAskCoach, useClearCoach, useCoachMessages, useCoachSettings } from "../api/coach";
+import { NoteLogModal } from "../components/coach/NoteLogModal";
 import { lookedAt, toolLabel } from "../lib/coach";
 
 function Question({ text }: { text: string }) {
@@ -89,6 +90,7 @@ export function CoachPage() {
   const ask = useAskCoach();
   const clear = useClearCoach();
   const [text, setText] = useState("");
+  const [noting, setNoting] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const count = messages.data?.length ?? 0;
 
@@ -136,11 +138,16 @@ export function CoachPage() {
       <Stack>
         <Group justify="space-between">
           <Title order={2}>Coach</Title>
-          {count > 0 && (
-            <Button variant="subtle" color="gray" size="compact-sm" loading={clear.isPending} onClick={() => clear.mutate()}>
-              Clear
+          <Group gap="xs">
+            <Button variant="light" size="compact-sm" leftSection={<IconNotes size={14} />} onClick={() => setNoting(true)}>
+              Log a note
             </Button>
-          )}
+            {count > 0 && (
+              <Button variant="subtle" color="gray" size="compact-sm" loading={clear.isPending} onClick={() => clear.mutate()}>
+                Clear
+              </Button>
+            )}
+          </Group>
         </Group>
         {count === 0 && !ask.isPending && (
           <Text size="sm" c="dimmed">
@@ -198,6 +205,7 @@ export function CoachPage() {
           for pain or anything worrying, see a professional.
         </Text>
       </Stack>
+      <NoteLogModal opened={noting} onClose={() => setNoting(false)} />
     </Container>
   );
 }

@@ -56,3 +56,12 @@ export function useClearCoach() {
     onSuccess: () => queryClient.setQueryData<CoachMessage[]>(messagesKey, []),
   });
 }
+
+/** The coach's model reads a note into a workout, activities and measurements to confirm:
+ * nothing is saved. */
+export function useReadNote() {
+  return useMutation({
+    mutationFn: (body: { text: string; date: string }) =>
+      unwrap(api.POST("/api/v1/coach/read-note", { body })),
+  });
+}
