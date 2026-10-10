@@ -1,9 +1,10 @@
-"""Finding foods elsewhere: a packaged food by its barcode in Open Food Facts
+"""Finding foods elsewhere: a packaged food or supplement by its barcode in Open Food Facts
 (https://openfoodfacts.org), and generic foods by name in USDA FoodData Central
 (https://fdc.nal.usda.gov). Only the barcode or the search is sent; what comes back is a food to
 confirm, not saved."""
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -60,14 +61,28 @@ def _number(value: Any) -> float | None:
     return round(number, 1) if number >= 0 else None
 
 
-def look_up(base_url: str, barcode: str, get: GetJson = get_json) -> dict[str, Any] | None:
-    """The food for a barcode, as the fields of a new food (per serving when the product says
-    what a serving is, else per 100 g), or None when it isn't known."""
+def _product(base_url: str, barcode: str, get: GetJson) -> dict[str, Any] | None:
+    """What Open Food Facts knows about a barcode, or None."""
     url = f"{base_url.rstrip('/')}/api/v2/product/{barcode}.json?fields={FIELDS}"
     data = _asking("Open Food Facts", get, url)
     if not data or data.get("status") != 1 or not isinstance(data.get("product"), dict):
         return None
-    product = data["product"]
+    return data["product"]
+
+
+def _names(product: dict[str, Any], barcode: str) -> tuple[str, str]:
+    """The product's name (or a stand-in) and its first brand."""
+    name = (product.get("product_name") or "").strip()
+    brand = (product.get("brands") or "").split(",")[0].strip()
+    return name or f"Product {barcode}", brand
+
+
+def look_up(base_url: str, barcode: str, get: GetJson = get_json) -> dict[str, Any] | None:
+    """The food for a barcode, as the fields of a new food (per serving when the product says
+    what a serving is, else per 100 g), or None when it isn't known."""
+    product = _product(base_url, barcode, get)
+    if product is None:
+        return None
     nutriments = product.get("nutriments") or {}
     serving_g = _number(product.get("serving_quantity"))
     per_serving = serving_g and _number(nutriments.get("energy-kcal_serving")) is not None
@@ -75,10 +90,9 @@ def look_up(base_url: str, barcode: str, get: GetJson = get_json) -> dict[str, A
     values = {key: _number(nutriments.get(f"{name}{suffix}")) for key, name in NUTRIENTS.items()}
     if values["calories"] is None:
         return None  # nothing to log with
-    name = (product.get("product_name") or "").strip()
-    brand = (product.get("brands") or "").split(",")[0].strip()
+    name, brand = _names(product, barcode)
     return {
-        "name": (name or f"Product {barcode}")[:200],
+        "name": name[:200],
         "brand": brand[:100] or None,
         "serving": ((product.get("serving_size") or "").strip() or "1 serving")[:50]
         if per_serving
@@ -87,6 +101,47 @@ def look_up(base_url: str, barcode: str, get: GetJson = get_json) -> dict[str, A
         **values,
         "barcode": barcode,
         "source": "openfoodfacts",
+    }
+
+
+# A serving as products put it: "2 capsules", "5 g", "1 scoop (30 g)".
+SERVING = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*([^\W\d_]{1,20})")
+
+
+def look_up_supplement(
+    base_url: str, barcode: str, get: GetJson = get_json
+) -> dict[str, Any] | None:
+    """The supplement for a barcode, as the fields of a new supplement: a dose of one serving
+    ("2 capsules", "5 g"), with protein and calories per dose when the product has them. None
+    when it isn't known."""
+    product = _product(base_url, barcode, get)
+    if product is None:
+        return None
+    name, brand = _names(product, barcode)
+    serving_g = _number(product.get("serving_quantity"))
+    match = SERVING.match(product.get("serving_size") or "")
+    if match and float(match[1].replace(",", ".")) > 0:
+        dose, unit = float(match[1].replace(",", ".")), match[2].lower()
+    elif serving_g:
+        dose, unit = serving_g, "g"
+    else:
+        dose, unit = 1.0, "serving"
+    nutriments = product.get("nutriments") or {}
+
+    def per_dose(nutrient: str) -> float | None:
+        value = _number(nutriments.get(f"{nutrient}_serving"))
+        per_100g = _number(nutriments.get(f"{nutrient}_100g"))
+        if value is None and per_100g is not None and serving_g:
+            value = round(per_100g * serving_g / 100, 1)
+        return value
+
+    return {
+        "name": (f"{name} ({brand})" if brand else name)[:100],
+        "dose": dose,
+        "unit": unit,
+        "protein_g": per_dose("proteins"),
+        "calories": per_dose("energy-kcal"),
+        "barcode": barcode,
     }
 
 

@@ -97,3 +97,11 @@ export function useUndoIntake() {
     onSuccess,
   });
 }
+
+/** One of your supplements with this barcode, or else what Open Food Facts knows, to confirm. */
+export function useSupplementBarcode() {
+  return useMutation({
+    mutationFn: (barcode: string) =>
+      unwrap(api.GET("/api/v1/supplements/barcode/{barcode}", { params: { path: { barcode } } })),
+  });
+}

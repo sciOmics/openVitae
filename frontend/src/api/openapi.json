@@ -2750,6 +2750,50 @@
         }
       }
     },
+    "/api/v1/supplements/barcode/{barcode}": {
+      "get": {
+        "tags": [
+          "supplements"
+        ],
+        "summary": "Supplement By Barcode",
+        "description": "One of your supplements with this barcode, or else the product as Open Food Facts knows\nit, to confirm and save as a new supplement. Only the barcode is sent there.",
+        "operationId": "supplement_by_barcode_api_v1_supplements_barcode__barcode__get",
+        "parameters": [
+          {
+            "name": "barcode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{6,14}$",
+              "title": "Barcode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplementBarcode"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/supplements/day": {
       "get": {
         "tags": [
@@ -18467,6 +18511,36 @@
         ],
         "title": "StrengthWeek"
       },
+      "SupplementBarcode": {
+        "properties": {
+          "supplement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplement",
+          "found"
+        ],
+        "title": "SupplementBarcode"
+      },
       "SupplementIn": {
         "properties": {
           "name": {
@@ -18542,6 +18616,19 @@
             "type": "boolean",
             "title": "Archived",
             "default": false
+          },
+          "barcode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{6,14}$",
+                "description": "EAN or UPC digits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barcode"
           }
         },
         "type": "object",
@@ -18628,6 +18715,19 @@
             "title": "Archived",
             "default": false
           },
+          "barcode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{6,14}$",
+                "description": "EAN or UPC digits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barcode"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -18667,6 +18767,7 @@
           "calories",
           "notes",
           "archived",
+          "barcode",
           "id",
           "last_taken_on",
           "streak_days"
@@ -18813,6 +18914,19 @@
               }
             ],
             "title": "Archived"
+          },
+          "barcode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{6,14}$",
+                "description": "EAN or UPC digits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barcode"
           }
         },
         "type": "object",

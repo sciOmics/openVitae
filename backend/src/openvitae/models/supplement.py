@@ -25,6 +25,7 @@ class Supplement(UUIDPrimaryKey, Timestamps, Base):
     calories: Mapped[float | None]
     notes: Mapped[str | None] = mapped_column(Text)
     archived: Mapped[bool] = mapped_column(default=False)
+    barcode: Mapped[str | None] = mapped_column(String(32), index=True)
 
 
 class SupplementIntake(UUIDPrimaryKey, Timestamps, Base):

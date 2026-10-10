@@ -2,7 +2,7 @@ import { Alert, Modal, Stack, Text } from "@mantine/core";
 import { useEffect, useRef, useState } from "react";
 import { detectorClass } from "../../lib/barcode";
 
-/** Reads a food's barcode with the camera; the camera stops as soon as it's closed. */
+/** Reads a barcode with the camera; the camera stops as soon as it's closed. */
 export function BarcodeScanner({
   opened,
   onCode,

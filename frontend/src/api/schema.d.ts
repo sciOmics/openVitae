@@ -924,6 +924,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/supplements/barcode/{barcode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Supplement By Barcode
+         * @description One of your supplements with this barcode, or else the product as Open Food Facts knows
+         *     it, to confirm and save as a new supplement. Only the barcode is sent there.
+         */
+        get: operations["supplement_by_barcode_api_v1_supplements_barcode__barcode__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/supplements/day": {
         parameters: {
             query?: never;
@@ -5312,6 +5333,11 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** SupplementBarcode */
+        SupplementBarcode: {
+            supplement: components["schemas"]["SupplementOut"] | null;
+            found: components["schemas"]["SupplementIn"] | null;
+        };
         /** SupplementIn */
         SupplementIn: {
             /** Name */
@@ -5346,6 +5372,8 @@ export interface components {
              * @default false
              */
             archived: boolean;
+            /** Barcode */
+            barcode?: string | null;
         };
         /** SupplementOut */
         SupplementOut: {
@@ -5381,6 +5409,8 @@ export interface components {
              * @default false
              */
             archived: boolean;
+            /** Barcode */
+            barcode: string | null;
             /**
              * Id
              * Format: uuid
@@ -5425,6 +5455,8 @@ export interface components {
             notes?: string | null;
             /** Archived */
             archived?: boolean | null;
+            /** Barcode */
+            barcode?: string | null;
         };
         /** SymptomActivity */
         SymptomActivity: {
@@ -8003,6 +8035,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    supplement_by_barcode_api_v1_supplements_barcode__barcode__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplementBarcode"];
                 };
             };
             /** @description Validation Error */

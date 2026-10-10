@@ -1,9 +1,19 @@
-import { ActionIcon, Anchor, Card, Group, Loader, Stack, Text, UnstyledButton } from "@mantine/core";
-import { IconCheck } from "@tabler/icons-react";
+import { ActionIcon, Alert, Anchor, Card, Group, Loader, Stack, Text, UnstyledButton } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
+import { IconBarcode, IconCheck } from "@tabler/icons-react";
+import { useState } from "react";
 import { Link } from "react-router";
-import { useSupplementDay, useTakeSupplement, useUndoIntake } from "../../api/supplements";
-import type { SupplementDay } from "../../api/client";
+import {
+  useSupplementBarcode,
+  useSupplementDay,
+  useTakeSupplement,
+  useUndoIntake,
+} from "../../api/supplements";
+import type { SupplementDay, SupplementInput } from "../../api/client";
+import { canScan } from "../../lib/barcode";
 import { formatDose, scheduleLabel } from "../../lib/supplements";
+import { BarcodeScanner } from "../food/BarcodeScanner";
+import { SupplementFormModal } from "./SupplementFormModal";
 
 type Item = SupplementDay["items"][number];
 
@@ -62,18 +72,54 @@ function SupplementRow({ item }: { item: Item }) {
   );
 }
 
-/** Today's supplements as a checklist: one tap logs the usual dose. */
+/** Today's supplements as a checklist: one tap logs the usual dose, and so does scanning one's
+ * barcode. A barcode that isn't yours yet starts a new supplement. */
 export function SupplementsTodayCard() {
   const day = useSupplementDay();
+  const lookup = useSupplementBarcode();
+  const take = useTakeSupplement();
+  const [scanning, setScanning] = useState(false);
+  const [adding, setAdding] = useState<{ draft: Partial<SupplementInput>; note: string } | null>(null);
+
+  function scanned(barcode: string) {
+    setScanning(false);
+    lookup.mutate(barcode, {
+      onSuccess: ({ supplement, found }) => {
+        if (supplement) {
+          const dose = formatDose(supplement.dose, supplement.unit);
+          take.mutate(supplement.id, {
+            onSuccess: () => notifications.show({ message: `${supplement.name}: ${dose} logged` }),
+          });
+        } else if (found) {
+          setAdding({ draft: found, note: "From Open Food Facts: check it against the label before saving." });
+        }
+      },
+      // Not known there (or not reachable): start one with just the barcode.
+      onError: (error) => setAdding({ draft: { barcode }, note: `${error.message}: fill in the rest.` }),
+    });
+  }
 
   return (
     <Card withBorder padding="sm">
       <Group justify="space-between" mb={4}>
         <Text fw={600}>Supplements today</Text>
-        <Anchor component={Link} to="/supplements" size="sm">
-          Manage
-        </Anchor>
+        <Group gap="xs">
+          {canScan() && (
+            <ActionIcon
+              variant="subtle"
+              aria-label="Scan a supplement"
+              loading={lookup.isPending || take.isPending}
+              onClick={() => setScanning(true)}
+            >
+              <IconBarcode size={18} />
+            </ActionIcon>
+          )}
+          <Anchor component={Link} to="/supplements" size="sm">
+            Manage
+          </Anchor>
+        </Group>
       </Group>
+      {take.error && <Alert color="red">{take.error.message}</Alert>}
       {day.isPending && <Loader size="sm" />}
       {day.data && day.data.items.length === 0 && (
         <Text size="sm" c="dimmed" py={4}>
@@ -86,6 +132,14 @@ export function SupplementsTodayCard() {
       {day.data?.items.map((item) => (
         <SupplementRow key={item.supplement.id} item={item} />
       ))}
+      <BarcodeScanner opened={scanning} onCode={scanned} onClose={() => setScanning(false)} />
+      <SupplementFormModal
+        opened={adding !== null}
+        supplement={null}
+        draft={adding?.draft}
+        note={adding?.note}
+        onClose={() => setAdding(null)}
+      />
     </Card>
   );
 }
