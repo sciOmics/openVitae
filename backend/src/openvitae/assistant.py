@@ -282,6 +282,15 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
         return await run(ctx, lambda db, user: _dump(symptoms.list_symptoms(user, db)))
 
     @server.tool(annotations=READ_ONLY)
+    async def symptom_context(ctx: Context, symptom_id: uuid.UUID) -> dict[str, Any]:
+        """What came before a symptom (ids from list_symptoms): training per week in the two
+        weeks before it started against the eight weeks before those, the load ratio that day,
+        the shoes used and how far they'd gone, terrain, and weekly running around it."""
+        return await run(
+            ctx, lambda db, user: _dump(insights.symptom_context(symptom_id, user, db))
+        )
+
+    @server.tool(annotations=READ_ONLY)
     async def strength_progress(ctx: Context, exercise: str) -> dict[str, Any]:
         """One exercise's history (by name, e.g. "bench press"): each session's sets, top set
         and estimated one-rep max, and the records."""
