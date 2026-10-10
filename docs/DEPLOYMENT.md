@@ -1,6 +1,6 @@
 # Deploying on a Synology NAS
 
-This guide runs openVitae in Container Manager behind DSM's reverse proxy, at an HTTPS address such as `https://fitness.example.com`. Other Docker hosts work the same way: run the container from [`docker-compose.yml`](../docker-compose.yml) and put any HTTPS reverse proxy in front of it.
+This guide runs openVitae in Container Manager behind DSM's reverse proxy, at an HTTPS address such as `https://fitness.example.com`. Other Docker hosts work the same way: run the container from [`docker-compose.yml`](../docker-compose.yml) and put any HTTPS reverse proxy in front of it ([on other Docker hosts](#on-other-docker-hosts) has examples). Sections 5 onwards apply everywhere.
 
 ## Before you start
 
@@ -126,6 +126,44 @@ The coach (More → Coach) answers questions by looking things up in your log wi
 - **A hosted service:** any OpenAI-compatible service, or Anthropic. What the coach looks up for your questions is sent to that service, so choose what it may look at in the same card.
 
 "Draft" on the Plan page asks the coach for the next weeks' workouts to pick from. "Log a note" on the coach's page lets you write what you did ("bench 3x8 @ 135, 20 min easy bike, weighed 162.4") and check what the model found before anything is saved. With a model that takes images, the camera buttons in Food and Supplements ("Read a label", "Estimate from a photo") send it that one photo, made small first, and nothing else; the photo isn't kept. "Test" checks the connection without sending anything from your log. A local model can take a while to answer; if answers fail after about a minute, raise the reverse-proxy rule's timeouts (section 4: the rule's Advanced settings, read timeout).
+
+## On other Docker hosts
+
+On any Linux machine with Docker and the Compose plugin, in place of sections 1 to 4:
+
+1. Make a folder for the app, e.g. `~/openvitae`, and put [`docker-compose.yml`](../docker-compose.yml) in it.
+2. Set `TZ` to your time zone, and `PUID` and `PGID` to the user and group that should own the data (`id -u` and `id -g` for your own account).
+3. Start it with `docker compose up -d`. Your data lives in `./data`, next to the compose file.
+4. Put an HTTPS reverse proxy in front of `127.0.0.1:8240`, on the same machine. [Caddy](https://caddyserver.com) gets and renews a certificate by itself; its whole configuration is:
+
+   ```
+   fitness.example.com {
+   	reverse_proxy 127.0.0.1:8240
+   }
+   ```
+
+   With nginx, and a certificate from certbot or elsewhere:
+
+   ```nginx
+   server {
+       listen 443 ssl;
+       server_name fitness.example.com;
+       ssl_certificate     /etc/letsencrypt/live/fitness.example.com/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/fitness.example.com/privkey.pem;
+       client_max_body_size 2g;   # uploads of recordings, up to the app's own limit
+       proxy_read_timeout 300s;   # a local model can take a while to answer the coach
+       location / {
+           proxy_pass http://127.0.0.1:8240;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+   }
+   ```
+
+   The compose file trusts the forwarded client address from anything that can reach the port, which is only this machine; if the proxy runs elsewhere, publish the port on the network and set `OPENVITAE_FORWARDED_ALLOW_IPS` to the proxy's address instead.
+
+Then carry on from section 5. Updating, backups and the maintenance commands below work the same, from the app's folder and without `sudo` if your user may use Docker; the import folder of section 8 is `./data/import`.
 
 ## Updating
 
