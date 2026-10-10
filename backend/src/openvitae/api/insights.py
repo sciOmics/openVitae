@@ -1,4 +1,5 @@
-"""Insights: training load across every kind of training, and how recovery is going."""
+"""Insights: training load across every kind of training, how recovery is going, and summaries
+for running, strength and martial arts."""
 
 import datetime as dt
 import uuid
@@ -37,6 +38,7 @@ from openvitae.models import (
     Exercise,
     Gear,
     Measurement,
+    Milestone,
     PlannedWorkout,
     StrengthSet,
     Symptom,
@@ -970,4 +972,124 @@ def activity_analysis(activity_id: uuid.UUID, user: CurrentUser, db: DbSession) 
     return ActivityAnalysis(
         efficiency=round(value, 3) if value is not None else None,
         decoupling_pct=round(drift, 1) if drift is not None else None,
+    )
+
+
+class MatWeek(BaseModel):
+    week_start: dt.date
+    sessions: int
+    mat_s: float
+    # Seconds per discipline (activity type key).
+    by_discipline: dict[str, float]
+
+
+class DisciplineSummary(BaseModel):
+    discipline: str
+    name: str
+    # In the period asked for.
+    sessions: int
+    mat_s: float
+    # Sessions without a time, which add nothing to mat_s.
+    untimed_sessions: int
+    total_mat_s: float
+    last_session: dt.date | None
+    # The latest rank milestone, and the training since the day it was awarded (as the
+    # milestone counts it).
+    rank: str | None
+    rank_milestone_id: uuid.UUID | None
+    promoted_on: dt.date | None
+    days_since_promotion: int | None
+    sessions_since_promotion: int | None
+    mat_s_since_promotion: float | None
+
+
+class MartialArtsInsights(BaseModel):
+    weeks: list[MatWeek]
+    # Disciplines with any session or promotion, the most recently trained first.
+    disciplines: list[DisciplineSummary]
+
+
+@router.get("/martial-arts")
+def martial_arts(
+    user: CurrentUser, db: DbSession, start: DateQuery = None, end: DateQuery = None
+) -> MartialArtsInsights:
+    """Mat time per week and per discipline, each discipline's current rank (its latest rank
+    milestone), and the sessions and mat time since it. By default the last 26 weeks."""
+    start, end = _range(db, user, start, end)
+    types = activity_types()
+    kinds = [key for key, kind in types.items() if kind.category == "martial_arts"]
+    sessions = db.scalars(
+        select(Activity)
+        .where(Activity.user_id == user.id, Activity.type.in_(kinds), Activity.local_date <= end)
+        .order_by(Activity.local_date, Activity.start_at)
+    )
+    latest: dict[str, Milestone] = {}
+    for milestone in db.scalars(
+        select(Milestone)
+        .where(
+            Milestone.user_id == user.id,
+            Milestone.kind == "rank",
+            Milestone.activity_type.in_(kinds),
+            Milestone.date <= end,
+        )
+        .order_by(Milestone.date, Milestone.created_at)
+    ):
+        latest[milestone.activity_type] = milestone
+    # As of the end of the period.
+    today = min(_today(db, user), end)
+    summaries: dict[str, DisciplineSummary] = {}
+
+    def summary_for(key: str) -> DisciplineSummary:
+        if key not in summaries:
+            rank = latest.get(key)
+            kind = types.get(key)
+            summaries[key] = DisciplineSummary(
+                discipline=key,
+                name=kind.name if kind else key,
+                sessions=0,
+                mat_s=0,
+                untimed_sessions=0,
+                total_mat_s=0,
+                last_session=None,
+                rank=rank.title if rank else None,
+                rank_milestone_id=rank.id if rank else None,
+                promoted_on=rank.date if rank else None,
+                days_since_promotion=(today - rank.date).days if rank else None,
+                sessions_since_promotion=0 if rank else None,
+                mat_s_since_promotion=0 if rank else None,
+            )
+        return summaries[key]
+
+    week_start = get_profile(db, user).week_start
+    weeks: dict[dt.date, MatWeek] = {}
+    day = _week_start(start, week_start)
+    while day <= end:
+        weeks[day] = MatWeek(week_start=day, sessions=0, mat_s=0, by_discipline={})
+        day += dt.timedelta(days=7)
+    for session in sessions:
+        seconds = session.duration_s or session.moving_s or 0
+        summary = summary_for(session.type)
+        summary.total_mat_s += seconds
+        summary.last_session = session.local_date
+        if summary.promoted_on is not None and session.local_date >= summary.promoted_on:
+            summary.sessions_since_promotion = (summary.sessions_since_promotion or 0) + 1
+            summary.mat_s_since_promotion = (summary.mat_s_since_promotion or 0) + seconds
+        if session.local_date < start:
+            continue
+        summary.sessions += 1
+        summary.mat_s += seconds
+        summary.untimed_sessions += 0 if seconds else 1
+        week = weeks[_week_start(session.local_date, week_start)]
+        week.sessions += 1
+        week.mat_s += seconds
+        week.by_discipline[session.type] = week.by_discipline.get(session.type, 0) + seconds
+    for key in latest:
+        summary_for(key)
+    return MartialArtsInsights(
+        weeks=sorted(weeks.values(), key=lambda w: w.week_start),
+        disciplines=sorted(
+            summaries.values(),
+            key=lambda s: max(d for d in (s.last_session, s.promoted_on) if d is not None),
+            reverse=True,
+        ),
     )

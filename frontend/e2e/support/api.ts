@@ -90,6 +90,10 @@ export function createActivity(request: APIRequestContext, activity: Schemas["Ac
   return call<Schemas["ActivityOut"]>(request, "POST", "/api/v1/activities", activity);
 }
 
+export function createMilestone(request: APIRequestContext, milestone: Schemas["MilestoneIn"]) {
+  return call<Schemas["MilestoneOut"]>(request, "POST", "/api/v1/milestones", milestone);
+}
+
 export function createSlot(request: APIRequestContext, slot: Schemas["SlotIn"]) {
   return call<Schemas["SlotOut"]>(request, "POST", "/api/v1/schedule", slot);
 }

@@ -4804,6 +4804,74 @@
         }
       }
     },
+    "/api/v1/insights/martial-arts": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Martial Arts",
+        "description": "Mat time per week and per discipline, each discipline's current rank (its latest rank\nmilestone), and the sessions and mat time since it. By default the last 26 weeks.",
+        "operationId": "martial_arts_api_v1_insights_martial_arts_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MartialArtsInsights"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -6448,6 +6516,131 @@
           "intakes"
         ],
         "title": "DayItem"
+      },
+      "DisciplineSummary": {
+        "properties": {
+          "discipline": {
+            "type": "string",
+            "title": "Discipline"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "mat_s": {
+            "type": "number",
+            "title": "Mat S"
+          },
+          "untimed_sessions": {
+            "type": "integer",
+            "title": "Untimed Sessions"
+          },
+          "total_mat_s": {
+            "type": "number",
+            "title": "Total Mat S"
+          },
+          "last_session": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Session"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "rank_milestone_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank Milestone Id"
+          },
+          "promoted_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted On"
+          },
+          "days_since_promotion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Since Promotion"
+          },
+          "sessions_since_promotion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessions Since Promotion"
+          },
+          "mat_s_since_promotion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mat S Since Promotion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "discipline",
+          "name",
+          "sessions",
+          "mat_s",
+          "untimed_sessions",
+          "total_mat_s",
+          "last_session",
+          "rank",
+          "rank_milestone_id",
+          "promoted_on",
+          "days_since_promotion",
+          "sessions_since_promotion",
+          "mat_s_since_promotion"
+        ],
+        "title": "DisciplineSummary"
       },
       "DistanceRecords": {
         "properties": {
@@ -9496,6 +9689,62 @@
         ],
         "title": "LoginResult",
         "description": "Either the signed-in user, or a request for the second-factor code."
+      },
+      "MartialArtsInsights": {
+        "properties": {
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/MatWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "disciplines": {
+            "items": {
+              "$ref": "#/components/schemas/DisciplineSummary"
+            },
+            "type": "array",
+            "title": "Disciplines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weeks",
+          "disciplines"
+        ],
+        "title": "MartialArtsInsights"
+      },
+      "MatWeek": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "mat_s": {
+            "type": "number",
+            "title": "Mat S"
+          },
+          "by_discipline": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "By Discipline"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "sessions",
+          "mat_s",
+          "by_discipline"
+        ],
+        "title": "MatWeek"
       },
       "MaxHeartRate": {
         "properties": {

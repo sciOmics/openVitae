@@ -296,11 +296,22 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
         ctx: Context, start: dt.date | None = None, end: dt.date | None = None
     ) -> dict[str, Any]:
         """Running: race predictions (5 km to the marathon, from the fastest efforts of the last
-        12 weeks), distance and runs per week, and aerobic efficiency (metres a minute per
-        heartbeat a minute) of each run with its trend. Default: the last 26 weeks."""
+        12 weeks), distance and runs per week, time per week in easy (heart-rate zones 1-2),
+        moderate (3) and hard (4-5) zones from recorded runs, and aerobic efficiency (metres a
+        minute per heartbeat a minute) of each run with its trend. Default: the last 26 weeks."""
         return await run(
             ctx, lambda db, user: _dump(insights.running_insights(user, db, start, end))
         )
+
+    @server.tool(annotations=READ_ONLY)
+    async def martial_arts(
+        ctx: Context, start: dt.date | None = None, end: dt.date | None = None
+    ) -> dict[str, Any]:
+        """Martial arts (BJJ, Muay Thai and the person's own kinds): sessions and mat time
+        (seconds) per week and per discipline, and each discipline's current rank with the
+        days, sessions and mat time since it was awarded. Earlier ranks are rank milestones
+        (goals_and_milestones). Default: the last 26 weeks."""
+        return await run(ctx, lambda db, user: _dump(insights.martial_arts(user, db, start, end)))
 
     @server.tool(annotations=READ_ONLY)
     async def strength_trends(ctx: Context) -> dict[str, Any]:

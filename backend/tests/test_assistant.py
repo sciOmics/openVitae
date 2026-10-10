@@ -93,6 +93,8 @@ def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
     records = call(c, token, "running_records")
     assert records[0]["label"] == "400 m"
     assert call(c, token, "get_profile")["timezone"] == "UTC"
+    mat = call(c, token, "martial_arts", start="2026-04-27", end="2026-05-03")
+    assert mat["disciplines"][0]["discipline"] == "bjj" and mat["weeks"][0]["mat_s"] == 5400
 
 
 def test_symptom_context_over_mcp(owner_client: TestClient, token: str):

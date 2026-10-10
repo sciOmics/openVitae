@@ -48,6 +48,18 @@ export function useRunningInsights(range: DateRange) {
   });
 }
 
+// Rank milestones change it too, so their mutations refresh this key.
+export const martialArtsKey = ["activities", "insights", "martial-arts"] as const;
+
+/** Mat time per week and per discipline, and the training since each current rank. */
+export function useMartialArts(range: DateRange) {
+  return useQuery({
+    queryKey: [...martialArtsKey, range],
+    queryFn: () => unwrap(api.GET("/api/v1/insights/martial-arts", { params: { query: range } })),
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** Aerobic efficiency and decoupling of one activity. */
 export function useActivityAnalysis(id: string, enabled: boolean) {
   return useQuery({
