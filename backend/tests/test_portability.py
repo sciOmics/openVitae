@@ -88,6 +88,8 @@ def seed_everything(client: TestClient) -> None:
     client.post(
         "/api/v1/supplements/intakes", json={"supplement_id": creatine["id"], "date": "2026-10-09"}
     )
+    chart = {"series": ["measurement:body_weight", "training:distance:type:run"], "smoothing": 7}
+    client.post("/api/v1/charts", json={"name": "Weight and running", "spec": chart})
 
 
 def export(client: TestClient) -> bytes:
@@ -208,6 +210,8 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     assert fresh_client.get("/api/v1/milestones").json()[0]["title"] == "Blue belt"
     assert fresh_client.get("/api/v1/fuel").json()[0]["carbs_g"] == 25
     assert fresh_client.get("/api/v1/symptoms").json()[0]["body_area"] == "Left knee"
+    (chart,) = fresh_client.get("/api/v1/charts").json()
+    assert chart["spec"]["series"][1] == "training:distance:type:run"
 
     again = upload(fresh_client, "export.zip", archive).json()
     assert all(c["added"] == c["updated"] == 0 for c in again["tables"].values())

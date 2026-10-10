@@ -93,6 +93,17 @@ def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
     records = call(c, token, "running_records")
     assert records[0]["label"] == "400 m"
     assert call(c, token, "get_profile")["timezone"] == "UTC"
+    totals = call(
+        c,
+        token,
+        "series",
+        series="training:duration:category:martial_arts",
+        start="2026-04-27",
+        end="2026-05-03",
+    )
+    assert totals["label"] == "Time: Martial arts" and totals["points"][0]["value"] == 5400
+    assert "error" in call(c, token, "series", series="measurement")
+    assert "error" in call(c, token, "series", series="measurement:shoe_size")
     mat = call(c, token, "martial_arts", start="2026-04-27", end="2026-05-03")
     assert mat["disciplines"][0]["discipline"] == "bjj" and mat["weeks"][0]["mat_s"] == 5400
 

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from openvitae import __version__
 from openvitae.api.activities import ActivityIn
 from openvitae.api.catalog import ActivityTypeIn, MetricIn
+from openvitae.api.charts import ChartIn
 from openvitae.api.common import local_to_utc, utc_to_local_time
 from openvitae.api.exercises import ExerciseIn
 from openvitae.api.fuel import FuelIn
@@ -50,6 +51,7 @@ from openvitae.models import (
     Milestone,
     PlannedWorkout,
     Race,
+    SavedChart,
     ScheduleSlot,
     StrengthSet,
     Supplement,
@@ -78,8 +80,8 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
   resting_hr bpm, hrv ms, sleep_duration hours, vo2max ml/kg/min, steps a count; scores
   (sleep_score, training_readiness, body_battery, stress) are out of 100.
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
-- List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles)
-  hold JSON.
+- List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles,
+  spec) hold JSON.
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
 
 To restore or move your data, import this .zip (or any single .csv from it) in
@@ -871,6 +873,21 @@ def _symptom_load(ctx: Context, row: dict[str, Any]) -> str:
     return _upsert(ctx, Symptom, row_id, values)
 
 
+def _chart_rows(db: Session, user: User):
+    charts = db.scalars(
+        select(SavedChart).where(SavedChart.user_id == user.id).order_by(SavedChart.name)
+    )
+    for chart in charts:
+        yield {"id": chart.id, "name": chart.name, "spec": chart.spec}
+
+
+def _chart_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(ChartIn, row)
+    values = {"name": body.name.strip(), "spec": body.spec.model_dump(mode="json")}
+    return _upsert(ctx, SavedChart, row_id, values)
+
+
 # In dependency order: a table only refers to tables listed before it.
 TABLES = [
     Table("profile.csv", list(ProfileUpdate.model_fields), _profile_rows, _profile_load),
@@ -954,9 +971,18 @@ TABLES = [
     Table("milestones.csv", ["id", *MILESTONE_FIELDS], _milestone_rows, _milestone_load),
     Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
+    Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
 ]
 TABLE_FILES = {table.file: table for table in TABLES}
-JSON_COLUMNS = {"default_for", "aliases", "extra", "tags", "muscles", "secondary_muscles"}
+JSON_COLUMNS = {
+    "default_for",
+    "aliases",
+    "extra",
+    "tags",
+    "muscles",
+    "secondary_muscles",
+    "spec",
+}
 
 
 def write_zip(files: dict[str, bytes]) -> bytes:

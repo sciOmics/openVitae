@@ -4872,6 +4872,254 @@
         }
       }
     },
+    "/api/v1/charts/series": {
+      "get": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Chart Series",
+        "description": "One series for the chart builder. ``measurement:<metric>`` is each day's average of\nthe metric's readings (days without one are left out). ``training:<measure>:<scope>``\ntotals distance, duration, load, sessions or elevation gain per day, week or month, every\none from the first session in the range on (zeros included), over ``all`` training, a\n``category:<key>`` or a ``type:<key>``. By default the last 26 weeks.",
+        "operationId": "chart_series_api_v1_charts_series_get",
+        "parameters": [
+          {
+            "name": "series",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(measurement:[a-z0-9_]+|training:(distance|duration|load|sessions|elevation):(all|category:[a-z_]+|type:[a-z0-9_]+))$",
+              "description": "e.g. measurement:hrv or training:distance:type:run",
+              "title": "Series"
+            },
+            "description": "e.g. measurement:hrv or training:distance:type:run"
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ],
+              "type": "string",
+              "default": "week",
+              "title": "Bucket"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartSeries"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/charts": {
+      "get": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "List Charts",
+        "description": "Kept charts, by name.",
+        "operationId": "list_charts_api_v1_charts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChartOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Charts Api V1 Charts Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Create Chart",
+        "operationId": "create_chart_api_v1_charts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/charts/{chart_id}": {
+      "patch": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Update Chart",
+        "operationId": "update_chart_api_v1_charts__chart_id__patch",
+        "parameters": [
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Delete Chart",
+        "operationId": "delete_chart_api_v1_charts__chart_id__delete",
+        "parameters": [
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -6459,6 +6707,225 @@
           "duration_s"
         ],
         "title": "CategoryWeek"
+      },
+      "ChartIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ChartSpec"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "spec"
+        ],
+        "title": "ChartIn"
+      },
+      "ChartOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ChartSpec"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "spec"
+        ],
+        "title": "ChartOut"
+      },
+      "ChartPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "value"
+        ],
+        "title": "ChartPoint"
+      },
+      "ChartSeries": {
+        "properties": {
+          "series": {
+            "type": "string",
+            "title": "Series"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "measurement",
+              "training"
+            ],
+            "title": "Kind"
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "title": "Bucket"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ChartPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "series",
+          "label",
+          "unit",
+          "kind",
+          "bucket",
+          "points"
+        ],
+        "title": "ChartSeries"
+      },
+      "ChartSpec": {
+        "properties": {
+          "series": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(measurement:[a-z0-9_]+|training:(distance|duration|load|sessions|elevation):(all|category:[a-z_]+|type:[a-z0-9_]+))$"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Series"
+          },
+          "range": {
+            "type": "string",
+            "enum": [
+              "91",
+              "182",
+              "365",
+              "730",
+              "all",
+              "custom"
+            ],
+            "title": "Range",
+            "default": "182"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "title": "Bucket",
+            "default": "week"
+          },
+          "smoothing": {
+            "type": "integer",
+            "enum": [
+              0,
+              7,
+              28,
+              90
+            ],
+            "title": "Smoothing",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "series"
+        ],
+        "title": "ChartSpec",
+        "description": "What the chart builder shows: up to three series over a range of days."
+      },
+      "ChartUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChartSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ChartUpdate"
       },
       "CodeIn": {
         "properties": {

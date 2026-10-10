@@ -3,6 +3,7 @@
 from openvitae.models.activity import Activity, Gear
 from openvitae.models.base import Base
 from openvitae.models.catalog import CustomActivityType, CustomMetric
+from openvitae.models.chart import SavedChart
 from openvitae.models.connection import Connection, ConnectorItem
 from openvitae.models.fuel import FuelProduct
 from openvitae.models.goals import Goal, Milestone
@@ -40,6 +41,7 @@ __all__ = [
     "Profile",
     "Race",
     "RecoveryCode",
+    "SavedChart",
     "ScheduleSlot",
     "StrengthSet",
     "Supplement",
