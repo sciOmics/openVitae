@@ -189,4 +189,12 @@ test("food: the app's own barcode reader finds a food from its packet", async ({
   await expect(add.getByText("1 bar: 180 kcal")).toBeVisible({ timeout: 15_000 });
   await add.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("region", { name: "Snacks" })).toContainText("Granola bar");
+
+  // Again, with the reader already set up.
+  await page.getByRole("button", { name: "Add to breakfast" }).click();
+  await add.getByText("New food", { exact: true }).click();
+  await add.getByRole("button", { name: "Scan" }).click();
+  await expect(add.getByText("1 bar: 180 kcal")).toBeVisible();
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Breakfast" })).toContainText("Granola bar");
 });
