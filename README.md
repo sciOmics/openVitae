@@ -26,7 +26,7 @@ The same page sets up notifications: a summary of each week and the alerts you c
 
 ## The coach
 
-**More → Coach** answers questions about your training and health by looking things up in your log, with a language model you choose in Settings: one on your own network through an OpenAI-compatible server such as Ollama, a hosted service, or Anthropic's API. It can also read a note ("bench 3x8 @ 135, 20 min easy bike") into records to log, draft the next weeks of your plan, and review each week; nothing it reads or drafts is saved until you confirm it. Nothing is sent anywhere until you set it up, you choose which kinds of data it may look at, and each answer shows exactly what it looked up. See [Deploying](docs/DEPLOYMENT.md#10-coach-optional).
+**More → Coach** answers questions about your training and health by looking things up in your log, with a language model you choose in Settings: one on your own network through an OpenAI-compatible server such as Ollama, a hosted service, or Anthropic's API. It can also read a note ("bench 3x8 @ 135, 20 min easy bike") into records to log, read a photo of a nutrition or supplement label into a new food or supplement, estimate a meal from a photo, draft the next weeks of your plan, and review each week; nothing it reads or drafts is saved until you confirm it. Nothing is sent anywhere until you set it up, you choose which kinds of data it may look at, and each answer shows exactly what it looked up. See [Deploying](docs/DEPLOYMENT.md#10-coach-optional).
 
 ## Development
 

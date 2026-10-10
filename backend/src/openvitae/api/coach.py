@@ -5,22 +5,26 @@ import uuid
 from typing import Annotated, Any, Literal
 
 import anyio
-from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
+from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import delete, select
 
 from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
+from openvitae.api.food import Calories, FoodIn, Grams, Name
 from openvitae.api.planning import _today
+from openvitae.api.supplements import SupplementIn
 from openvitae.catalog import bind_user_catalog
 from openvitae.coach import (
     CATEGORIES,
     CoachFailed,
+    Image,
     ask,
     fill_in,
     instructions,
     model_of,
     shared_tools,
 )
+from openvitae.config import Settings
 from openvitae.crypto import encrypt
 from openvitae.models import CoachMessage, CoachSettings, User
 from openvitae.services import plan_draft
@@ -31,6 +35,15 @@ from openvitae.services.note_log import (
     LogProposal,
     reader_instructions,
     to_proposal,
+)
+from openvitae.services.photo_read import (
+    FOOD_LABEL,
+    MEAL,
+    SUPPLEMENT_LABEL,
+    PhotoReader,
+    as_food,
+    as_meal,
+    as_supplement,
 )
 from openvitae.services.plan_draft import PlanDraft, drafter_instructions, to_draft
 
@@ -419,3 +432,120 @@ async def draft_plan(
     except CoachFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Not drafted: {error}") from None
     return await anyio.to_thread.run_sync(_draft, request, user.id, form, first, last)
+
+
+# --- Photos -----------------------------------------------------------------------------------
+
+PHOTO_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+Photo = Annotated[UploadFile, File(description="A JPEG, PNG or WebP photo of at most 8 MB")]
+PhotoNote = Annotated[
+    str | None, Form(max_length=200, description='Anything to add, e.g. "a large bowl"')
+]
+
+
+class MealEstimate(BaseModel):
+    """A meal estimated from a photo of it, to log once."""
+
+    name: Name
+    calories: Calories
+    protein_g: Grams | None = None
+    carbs_g: Grams | None = None
+    fat_g: Grams | None = None
+    fiber_g: Grams | None = None
+
+
+async def _photo(file: UploadFile) -> Image:
+    media = (file.content_type or "").split(";")[0].strip().lower()
+    if media not in PHOTO_TYPES:
+        raise HTTPException(
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Send a JPEG, PNG or WebP photo"
+        )
+    data = await file.read(MAX_PHOTO_BYTES + 1)
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(
+            status.HTTP_413_CONTENT_TOO_LARGE, detail="Send a photo of at most 8 MB"
+        )
+    if not data:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The photo is empty")
+    return media, data
+
+
+async def _read_photo(
+    request: Request,
+    user_id: uuid.UUID,
+    settings: Settings,
+    reader: PhotoReader,
+    photo: UploadFile,
+    note: str | None,
+) -> dict[str, Any]:
+    image = await _photo(photo)
+    entry = await anyio.to_thread.run_sync(_load_settings, request, user_id)
+    if entry is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Set up the coach in Settings first")
+    try:
+        return await fill_in(
+            model_of(entry, settings),
+            request.app.state.coach_post,
+            reader.system,
+            reader.prompt(note),
+            reader.tool,
+            reader.description,
+            reader.schema,
+            image,
+        )
+    except CoachFailed as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Not read: {error}") from None
+
+
+def _usable[M: BaseModel](model: type[M], values: dict[str, Any]) -> M:
+    try:
+        return model.model_validate(values)
+    except ValidationError:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY, detail="Not read: the model's answer couldn't be used"
+        ) from None
+
+
+@router.post("/read-label")
+async def read_food_label(
+    photo: Photo,
+    request: Request,
+    user: CurrentUser,
+    settings: AppSettings,
+    note: PhotoNote = None,
+) -> FoodIn:
+    """Read a photo of a nutrition label into a new food, for the person to check: nothing is
+    saved. The photo goes to the coach's model, and isn't kept."""
+    form = await _read_photo(request, user.id, settings, FOOD_LABEL, photo, note)
+    return _usable(FoodIn, as_food(form))
+
+
+@router.post("/read-supplement-label")
+async def read_supplement_label(
+    photo: Photo,
+    request: Request,
+    user: CurrentUser,
+    settings: AppSettings,
+    note: PhotoNote = None,
+) -> SupplementIn:
+    """Read a photo of a supplement label into a new supplement (a dose of one serving), for
+    the person to check: nothing is saved. The photo goes to the coach's model, and isn't
+    kept."""
+    form = await _read_photo(request, user.id, settings, SUPPLEMENT_LABEL, photo, note)
+    return _usable(SupplementIn, as_supplement(form))
+
+
+@router.post("/estimate-meal")
+async def estimate_meal(
+    photo: Photo,
+    request: Request,
+    user: CurrentUser,
+    settings: AppSettings,
+    note: PhotoNote = None,
+) -> MealEstimate:
+    """Estimate a meal from a photo of it, for the person to check before logging it: nothing
+    is saved. The photo goes to the coach's model, and isn't kept."""
+    form = await _read_photo(request, user.id, settings, MEAL, photo, note)
+    return _usable(MealEstimate, as_meal(form))

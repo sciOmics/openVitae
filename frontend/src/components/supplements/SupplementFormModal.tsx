@@ -18,6 +18,7 @@ import { useForm } from "@mantine/form";
 import { IconBarcode } from "@tabler/icons-react";
 import { useState } from "react";
 import type { Supplement, SupplementInput } from "../../api/client";
+import { useReadSupplementLabel } from "../../api/coach";
 import {
   useCreateSupplement,
   useDeleteSupplement,
@@ -26,6 +27,7 @@ import {
 } from "../../api/supplements";
 import { canScan } from "../../lib/barcode";
 import { COMMON_UNITS, SCHEDULES } from "../../lib/supplements";
+import { PhotoButton } from "../coach/PhotoButton";
 import { BarcodeScanner } from "../food/BarcodeScanner";
 
 type Values = {
@@ -86,6 +88,7 @@ function SupplementForm({
   const update = useUpdateSupplement();
   const remove = useDeleteSupplement();
   const lookup = useSupplementBarcode();
+  const label = useReadSupplementLabel();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [note, setNote] = useState(initialNote);
@@ -110,13 +113,32 @@ function SupplementForm({
       barcode: (value) => (value === "" || BARCODE.test(value) ? null : "6 to 14 digits"),
     },
   });
-  const error = create.error ?? update.error ?? remove.error ?? lookup.error;
+  const error = create.error ?? update.error ?? remove.error ?? lookup.error ?? label.error;
+
+  // The label read by the coach's model, to check.
+  function readLabel(photo: Blob) {
+    lookup.reset();
+    setNote(null);
+    label.mutate(photo, {
+      onSuccess: (found) => {
+        form.setValues({
+          name: found.name,
+          dose: found.dose,
+          unit: found.unit,
+          protein_g: found.protein_g ?? "",
+          calories: found.calories ?? "",
+        });
+        setNote("Read from the label by your coach's model: check it before saving.");
+      },
+    });
+  }
 
   // Yours already, or filled in from Open Food Facts to check.
   function lookUp(barcode: string) {
     setScanning(false);
     form.setFieldValue("barcode", barcode);
     setNote(null);
+    label.reset();
     lookup.mutate(barcode, {
       onSuccess: ({ supplement: mine, found }) => {
         if (mine) setNote(`That's ${mine.name}, among your supplements already.`);
@@ -187,7 +209,6 @@ function SupplementForm({
         <Group gap="xs" align="flex-end" wrap="nowrap">
           <TextInput
             label="Barcode"
-            description="Optional: scan it to log it"
             inputMode="numeric"
             style={{ flex: 1 }}
             {...form.getInputProps("barcode")}
@@ -213,6 +234,10 @@ function SupplementForm({
             </Button>
           )}
         </Group>
+        <Text size="xs" c="dimmed" mt={-8}>
+          Optional. Scanning it from the home checklist logs it.
+        </Text>
+        {!supplement && <PhotoButton label="Read the label" loading={label.isPending} onPhoto={readLabel} />}
         <Textarea label="Notes" autosize minRows={1} {...form.getInputProps("notes")} />
         {supplement && (
           <Switch

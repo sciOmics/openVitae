@@ -3,13 +3,43 @@ import type { AddressInfo } from "node:net";
 import { createActivity, listMeasurements, listPlanned, setUpCoach } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { expectToast, openMore, selectOption } from "./support/ui";
+import { expectNoModal, expectToast, openMore, selectOption } from "./support/ui";
 
+type Part = { type: string; text?: string; image_url?: { url: string } };
 type ChatRequest = {
   tools?: { function: { name: string } }[];
   tool_choice?: { function?: { name: string } } | string;
-  messages: { role: string; content: string | null }[];
+  messages: { role: string; content: string | Part[] | null }[];
 };
+
+/** What the stand-in model "reads" from any photo, by what it's asked to fill in. */
+const PHOTO_FORMS: Record<string, object> = {
+  fill_in_food: {
+    name: "Oat bar",
+    brand: "Hillside",
+    serving: "1 bar (40 g)",
+    serving_g: 40,
+    calories: 172,
+    protein_g: 4.2,
+    carbs_g: 26.5,
+    fat_g: 6.1,
+  },
+  estimate_meal: {
+    name: "Chicken, rice and broccoli",
+    calories: 640,
+    protein_g: 48,
+    carbs_g: 71.5,
+    fat_g: 14.2,
+    fiber_g: 6,
+  },
+  fill_in_supplement: { name: "Magnesium glycinate", dose: 2, unit: "capsules" },
+};
+
+// A photo to send: one grey pixel.
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
 
 /** What the stand-in model "reads" from any note. */
 const NOTE_FORM = {
@@ -40,7 +70,12 @@ async function fakeModel(
       requests.push(chat);
       const looked = chat.messages.some((m) => m.role === "tool");
       const forced = typeof chat.tool_choice === "object" ? chat.tool_choice.function?.name : undefined;
-      const form = forced === "propose_log" ? NOTE_FORM : forced === "propose_plan" ? plan : null;
+      const form =
+        forced === "propose_log"
+          ? NOTE_FORM
+          : forced === "propose_plan"
+            ? plan
+            : (forced && PHOTO_FORMS[forced]) || null;
       const message = form
         ? {
             role: "assistant",
@@ -197,6 +232,68 @@ test("coach: a draft of the next weeks, picked from, then planned", async ({ pag
     const asked = model.requests.find((r) => typeof r.tool_choice === "object")!;
     expect(asked.messages[0].content).toContain("Recent training, a week at a time");
     expect(asked.messages[1].content).toBe("Two runs and a strength session this week");
+  } finally {
+    model.server.close();
+  }
+});
+
+test("coach: photos of a label and of a meal fill in food to check, and so does a supplement label", async ({
+  page,
+}) => {
+  const model = await fakeModel();
+  try {
+    await setUpCoach(page.request, {
+      provider: "openai",
+      base_url: model.url,
+      model: "fake-model",
+      shared: ["profile"],
+      weekly_review: false,
+    });
+    await page.goto("/food");
+    await page.getByRole("button", { name: "Add to snacks" }).click();
+    const add = page.getByRole("dialog", { name: "Add food" });
+    await add.getByText("New food", { exact: true }).click();
+    await expect(add.getByText("The photo goes to fake-model, and isn't kept.")).toBeVisible();
+    const label = page.waitForEvent("filechooser");
+    await add.getByRole("button", { name: "Read a label" }).click();
+    await (await label).setFiles({ name: "label.png", mimeType: "image/png", buffer: PNG });
+    await expect(add.getByLabel("Name")).toHaveValue("Oat bar");
+    await expect(add.getByLabel("Serving")).toHaveValue("1 bar (40 g)");
+    await expect(add.getByLabel("Carbs")).toHaveValue("26.5 g");
+    await expect(add.getByText(/Read from the label by your coach's model/)).toBeVisible();
+    await add.getByRole("button", { name: "Save and add" }).click();
+    await expect(page.getByRole("region", { name: "Snacks" })).toContainText("Oat bar");
+
+    // A meal, estimated from a photo with a word about it.
+    await page.getByRole("button", { name: "Add to dinner" }).click();
+    await add.getByText("Quick", { exact: true }).click();
+    await add.getByLabel("About the meal").fill("cooked in olive oil");
+    const meal = page.waitForEvent("filechooser");
+    await add.getByRole("button", { name: "Estimate from a photo" }).click();
+    await (await meal).setFiles({ name: "dinner.png", mimeType: "image/png", buffer: PNG });
+    await expect(add.getByLabel("Name")).toHaveValue("Chicken, rice and broccoli");
+    await add.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Dinner" })).toContainText("640");
+
+    // The model got the photo, made into a small JPEG on the phone, and the word about it.
+    const sent = model.requests.find(
+      (r) => typeof r.tool_choice === "object" && r.tool_choice.function?.name === "estimate_meal",
+    )!;
+    const [text, image] = sent.messages[1].content as Part[];
+    expect(text.text).toBe("Estimate this meal.\nThe person adds: cooked in olive oil");
+    expect(image.image_url!.url).toMatch(/^data:image\/jpeg;base64,/);
+
+    await page.goto("/supplements");
+    await page.getByRole("button", { name: "Add supplement" }).click();
+    const form = page.getByRole("dialog", { name: "Add supplement" });
+    const bottle = page.waitForEvent("filechooser");
+    await form.getByRole("button", { name: "Read the label" }).click();
+    await (await bottle).setFiles({ name: "bottle.png", mimeType: "image/png", buffer: PNG });
+    await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Magnesium glycinate");
+    await expect(form.getByLabel("Usual dose")).toHaveValue("2");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expectNoModal(page);
+    await expect(page.getByText("Magnesium glycinate", { exact: true })).toBeVisible();
   } finally {
     model.server.close();
   }

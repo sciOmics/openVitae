@@ -1959,6 +1959,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coach/read-label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Food Label
+         * @description Read a photo of a nutrition label into a new food, for the person to check: nothing is
+         *     saved. The photo goes to the coach's model, and isn't kept.
+         */
+        post: operations["read_food_label_api_v1_coach_read_label_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/read-supplement-label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Supplement Label
+         * @description Read a photo of a supplement label into a new supplement (a dose of one serving), for
+         *     the person to check: nothing is saved. The photo goes to the coach's model, and isn't
+         *     kept.
+         */
+        post: operations["read_supplement_label_api_v1_coach_read_supplement_label_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/estimate-meal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Meal
+         * @description Estimate a meal from a photo of it, for the person to check before logging it: nothing
+         *     is saved. The photo goes to the coach's model, and isn't kept.
+         */
+        post: operations["estimate_meal_api_v1_coach_estimate_meal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -2419,6 +2483,19 @@ export interface components {
             food: components["schemas"]["FoodOut"] | null;
             found: components["schemas"]["FoodIn"] | null;
         };
+        /** Body_estimate_meal_api_v1_coach_estimate_meal_post */
+        Body_estimate_meal_api_v1_coach_estimate_meal_post: {
+            /**
+             * Photo
+             * @description A JPEG, PNG or WebP photo of at most 8 MB
+             */
+            photo: string;
+            /**
+             * Note
+             * @description Anything to add, e.g. "a large bowl"
+             */
+            note?: string | null;
+        };
         /** Body_import_data_api_v1_import_post */
         Body_import_data_api_v1_import_post: {
             /**
@@ -2426,6 +2503,32 @@ export interface components {
              * @description An export .zip, one .csv file from it, or a training spreadsheet
              */
             file: string;
+        };
+        /** Body_read_food_label_api_v1_coach_read_label_post */
+        Body_read_food_label_api_v1_coach_read_label_post: {
+            /**
+             * Photo
+             * @description A JPEG, PNG or WebP photo of at most 8 MB
+             */
+            photo: string;
+            /**
+             * Note
+             * @description Anything to add, e.g. "a large bowl"
+             */
+            note?: string | null;
+        };
+        /** Body_read_supplement_label_api_v1_coach_read_supplement_label_post */
+        Body_read_supplement_label_api_v1_coach_read_supplement_label_post: {
+            /**
+             * Photo
+             * @description A JPEG, PNG or WebP photo of at most 8 MB
+             */
+            photo: string;
+            /**
+             * Note
+             * @description Anything to add, e.g. "a large bowl"
+             */
+            note?: string | null;
         };
         /** Body_upload_recordings_api_v1_activity_files_post */
         Body_upload_recordings_api_v1_activity_files_post: {
@@ -3929,6 +4032,27 @@ export interface components {
             bpm: number;
             /** Estimated */
             estimated: boolean;
+        };
+        /**
+         * MealEstimate
+         * @description A meal estimated from a photo of it, to log once.
+         */
+        MealEstimate: {
+            /** Name */
+            name: string;
+            /**
+             * Calories
+             * @description kcal
+             */
+            calories: number;
+            /** Protein G */
+            protein_g?: number | null;
+            /** Carbs G */
+            carbs_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Fiber G */
+            fiber_g?: number | null;
         };
         /**
          * MeasurementIn
@@ -10514,6 +10638,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_food_label_api_v1_coach_read_label_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_food_label_api_v1_coach_read_label_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodIn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_supplement_label_api_v1_coach_read_supplement_label_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_read_supplement_label_api_v1_coach_read_supplement_label_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplementIn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    estimate_meal_api_v1_coach_estimate_meal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_estimate_meal_api_v1_coach_estimate_meal_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealEstimate"];
                 };
             };
             /** @description Validation Error */
