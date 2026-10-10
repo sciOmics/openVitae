@@ -17,7 +17,7 @@ from openvitae.api.measurements import _day_position
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
 from openvitae.models import Activity, Food, FoodEntry, FuelTaken, Measurement, SupplementIntake
-from openvitae.services.food_lookup import LookupFailed, look_up
+from openvitae.services.food_lookup import LookupFailed, look_up, search_usda
 
 router = APIRouter(tags=["food"])
 
@@ -48,8 +48,8 @@ class FoodIn(BaseModel):
     barcode: Barcode | None = None
     notes: Annotated[str, Field(max_length=2000)] | None = None
     archived: bool = False
-    # Typed in, or found in Open Food Facts by its barcode.
-    source: Literal["manual", "openfoodfacts"] = "manual"
+    # Typed in, found in Open Food Facts by its barcode, or in USDA FoodData Central.
+    source: Literal["manual", "openfoodfacts", "usda"] = "manual"
 
 
 class FoodUpdate(BaseModel):
@@ -292,6 +292,30 @@ def food_by_barcode(
             status.HTTP_404_NOT_FOUND, detail="Open Food Facts doesn't know that barcode"
         )
     return BarcodeResult(food=None, found=food)
+
+
+@router.get("/foods/search-usda")
+def search_usda_foods(
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+    request: Request,
+    user: CurrentUser,
+    settings: AppSettings,
+) -> list[FoodIn]:
+    """Generic foods (fruit, rice, chicken breast…) in USDA FoodData Central, per 100 g, to
+    confirm and save as new foods. Only the search is sent there."""
+    try:
+        found = search_usda(
+            settings.usda_url, settings.usda_api_key, q.strip(), request.app.state.food_lookup_get
+        )
+    except LookupFailed as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(error)) from None
+    foods = []
+    for item in found:
+        try:
+            foods.append(FoodIn.model_validate(item))
+        except ValidationError:
+            continue
+    return foods
 
 
 @router.post("/foods", status_code=status.HTTP_201_CREATED)

@@ -14,8 +14,15 @@ import {
 import { useDebouncedValue } from "@mantine/hooks";
 import { IconBarcode } from "@tabler/icons-react";
 import { useCallback, useState } from "react";
-import type { Food } from "../../api/client";
-import { useBarcodeLookup, useCreateEntry, useCreateFood, useFoods, useRecentFoods } from "../../api/food";
+import type { Food, FoodInput } from "../../api/client";
+import {
+  useBarcodeLookup,
+  useCreateEntry,
+  useCreateFood,
+  useFoods,
+  useRecentFoods,
+  useUsdaSearch,
+} from "../../api/food";
 import { canScan } from "../../lib/barcode";
 import { amount, MEALS, type Meal } from "../../lib/food";
 import { BarcodeScanner } from "./BarcodeScanner";
@@ -141,40 +148,45 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
     fiber: "" as number | string,
     servingG: null as number | null,
     barcode: "",
-    source: "manual" as "manual" | "openfoodfacts",
+    source: "manual" as FoodInput["source"],
   });
   const lookup = useBarcodeLookup();
+  const usda = useUsdaSearch();
   const [scanning, setScanning] = useState(false);
-  const error = create.error ?? createFood.error ?? lookup.error;
+  const error = create.error ?? createFood.error ?? lookup.error ?? usda.error;
+
+  // A food found elsewhere fills the new-food form, to check before saving.
+  const fillFrom = useCallback((found: FoodInput) => {
+    setDraft({
+      name: found.name,
+      brand: found.brand ?? "",
+      serving: found.serving,
+      calories: found.calories,
+      protein: found.protein_g ?? "",
+      carbs: found.carbs_g ?? "",
+      fat: found.fat_g ?? "",
+      fiber: found.fiber_g ?? "",
+      servingG: found.serving_g ?? null,
+      barcode: found.barcode ?? "",
+      source: found.source,
+    });
+    setMode("new");
+  }, []);
 
   // One of your foods goes straight to its servings; one from Open Food Facts fills the form.
   const lookUp = useCallback(
     (barcode: string) => {
       setScanning(false);
       setDraft((d) => ({ ...d, barcode }));
+      usda.reset(); // only the latest lookup's message shows
       lookup.mutate(barcode, {
         onSuccess: ({ food, found }) => {
-          if (food) {
-            setPicked({ food, servings: 1 });
-          } else if (found) {
-            setDraft({
-              name: found.name,
-              brand: found.brand ?? "",
-              serving: found.serving,
-              calories: found.calories,
-              protein: found.protein_g ?? "",
-              carbs: found.carbs_g ?? "",
-              fat: found.fat_g ?? "",
-              fiber: found.fiber_g ?? "",
-              servingG: found.serving_g ?? null,
-              barcode,
-              source: "openfoodfacts",
-            });
-          }
+          if (food) setPicked({ food, servings: 1 });
+          else if (found) fillFrom(found);
         },
       });
     },
-    [lookup],
+    [lookup, usda, fillFrom],
   );
 
   function log(foodId: string, servings: number) {
@@ -282,10 +294,45 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
             ))}
             {found.data?.length === 0 && (
               <Text size="sm" c="dimmed">
-                No food matches. Add it as a new food.
+                None of your foods match.
               </Text>
             )}
           </Stack>
+          {query.trim().length >= 2 && (
+            <Button
+              variant="subtle"
+              size="compact-sm"
+              loading={usda.isPending}
+              style={{ alignSelf: "flex-start" }}
+              onClick={() => {
+                lookup.reset(); // only the latest lookup's message shows
+                usda.mutate(query.trim());
+              }}
+            >
+              Search USDA FoodData Central for “{query.trim()}”
+            </Button>
+          )}
+          {usda.data && (
+            <Stack gap={0}>
+              {usda.data.length === 0 && (
+                <Text size="sm" c="dimmed">
+                  Nothing there either. Add it as a new food.
+                </Text>
+              )}
+              {usda.data.map((item, i) => (
+                <UnstyledButton key={i} onClick={() => fillFrom(item)} py={6} style={{ display: "block", width: "100%" }}>
+                  <Group justify="space-between" wrap="nowrap" gap="xs">
+                    <Text size="sm" style={{ minWidth: 0 }}>
+                      {item.name}
+                    </Text>
+                    <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+                      100 g · {amount(item.calories, "kcal")} kcal
+                    </Text>
+                  </Group>
+                </UnstyledButton>
+              ))}
+            </Stack>
+          )}
         </>
       )}
       {(mode === "new" || mode === "quick") && (
@@ -318,9 +365,11 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
               )}
             </Group>
           )}
-          {mode === "new" && draft.source === "openfoodfacts" && (
+          {mode === "new" && draft.source !== "manual" && (
             <Text size="xs" c="dimmed">
-              From Open Food Facts: check the numbers against the packet before saving.
+              {draft.source === "usda"
+                ? "From USDA FoodData Central, per 100 g: check it before saving."
+                : "From Open Food Facts: check the numbers against the packet before saving."}
             </Text>
           )}
           <TextInput

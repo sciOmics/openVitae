@@ -178,6 +178,8 @@ sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 | `OPENVITAE_GARMIN_REQUEST_DELAY_S` | `1.0` | Seconds between requests to Garmin Connect |
 | `OPENVITAE_WEATHER_INTERVAL_MINUTES` | `15` | How often weather is looked up (for people who switched it on); `0` turns it off |
 | `OPENVITAE_FOOD_LOOKUP_URL` | `https://world.openfoodfacts.org` | Where barcodes are looked up when they aren't among your foods (only the barcode is sent) |
+| `OPENVITAE_USDA_URL` | `https://api.nal.usda.gov/fdc/v1` | Where food searches beyond your own foods go (only the search is sent) |
+| `OPENVITAE_USDA_API_KEY` | `DEMO_KEY` | A free [FoodData Central key](https://fdc.nal.usda.gov/api-key-signup) raises the demo key's low limits |
 
 ## Troubleshooting
 

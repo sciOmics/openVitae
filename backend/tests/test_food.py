@@ -235,7 +235,7 @@ def test_barcodes_known_per_100_g_unknown_or_unreachable(client: TestClient):
         },
     }
     c.app.state.food_lookup_get = FakeLookup(
-        per_100, {"status": 0}, None, LookupFailed("Open Food Facts couldn't be reached")
+        per_100, {"status": 0}, None, LookupFailed("couldn't be reached")
     )
     rice = c.get("/api/v1/foods/barcode/0012345678905").json()["found"]
     assert (rice["serving"], rice["serving_g"], rice["calories"], rice["carbs_g"]) == (
@@ -249,3 +249,47 @@ def test_barcodes_known_per_100_g_unknown_or_unreachable(client: TestClient):
     unreachable = c.get("/api/v1/foods/barcode/0012345678936")
     assert unreachable.status_code == 502 and "couldn't be reached" in unreachable.json()["detail"]
     assert c.get("/api/v1/foods/barcode/12ab").status_code == 422
+
+
+USDA_RESULTS = {
+    "foods": [
+        {
+            "fdcId": 1,
+            "description": "RICE, WHITE, LONG-GRAIN, COOKED",
+            "dataType": "SR Legacy",
+            "foodNutrients": [
+                {"nutrientId": 1008, "value": 130},
+                {"nutrientId": 1003, "value": 2.7},
+                {"nutrientId": 1005, "value": 28.2},
+                {"nutrientId": 1004, "value": 0.3},
+            ],
+        },
+        {
+            "fdcId": 2,
+            "description": "Rice cake, plain",
+            "foodNutrients": [
+                {"nutrientId": 1062, "value": 1623},
+                {"nutrientId": 1003, "value": 8.2},
+            ],
+        },
+        {"fdcId": 3, "description": "Rice, no numbers", "foodNutrients": []},
+    ]
+}
+
+
+def test_generic_foods_are_found_in_usda_per_100_g(client: TestClient):
+    from openvitae.services.food_lookup import LookupFailed
+
+    c = client
+    lookup = FakeLookup(USDA_RESULTS, LookupFailed("couldn't be reached"))
+    c.app.state.food_lookup_get = lookup
+    found = c.get("/api/v1/foods/search-usda", params={"q": "rice"}).json()
+    assert [(f["name"], f["calories"], f["serving"], f["source"]) for f in found] == [
+        ("Rice, white, long-grain, cooked", 130, "100 g", "usda"),
+        ("Rice cake, plain", 387.9, "100 g", "usda"),  # from kilojoules
+    ]
+    assert found[0]["carbs_g"] == 28.2 and found[0]["fiber_g"] is None
+    assert "query=rice" in lookup.urls[0] and "api_key=DEMO_KEY" in lookup.urls[0]
+    down = c.get("/api/v1/foods/search-usda", params={"q": "rice"})
+    assert down.status_code == 502 and down.json()["detail"].startswith("USDA FoodData Central")
+    assert c.get("/api/v1/foods/search-usda", params={"q": "r"}).status_code == 422

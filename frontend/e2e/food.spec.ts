@@ -102,4 +102,11 @@ test("food: a barcode finds your own food, and a lookup that can't be made says 
   await add.getByLabel("Barcode").fill("0012345678905");
   await add.getByRole("button", { name: "Look up" }).click();
   await expect(add.getByText(/Open Food Facts couldn't be reached/)).toBeVisible();
+
+  // So can't USDA FoodData Central, for a search beyond your own foods.
+  await add.getByText("Search", { exact: true }).click();
+  await add.getByPlaceholder("Search your foods").fill("rice");
+  await expect(add.getByText("None of your foods match.")).toBeVisible();
+  await add.getByRole("button", { name: "Search USDA FoodData Central for “rice”" }).click();
+  await expect(add.getByText(/USDA FoodData Central couldn't be reached/)).toBeVisible();
 });

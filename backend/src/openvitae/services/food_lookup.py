@@ -1,8 +1,11 @@
-"""Looking up a packaged food by its barcode in Open Food Facts (https://openfoodfacts.org), a
-free, open database. Only the barcode is sent; what comes back is a food to confirm, not saved."""
+"""Finding foods elsewhere: a packaged food by its barcode in Open Food Facts
+(https://openfoodfacts.org), and generic foods by name in USDA FoodData Central
+(https://fdc.nal.usda.gov). Only the barcode or the search is sent; what comes back is a food to
+confirm, not saved."""
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from typing import Any
@@ -23,7 +26,7 @@ GetJson = Callable[[str], dict[str, Any] | None]
 
 
 class LookupFailed(Exception):
-    """Open Food Facts couldn't be reached or answered something unreadable."""
+    """The service couldn't be reached or answered something unreadable."""
 
 
 def get_json(url: str) -> dict[str, Any] | None:
@@ -37,9 +40,16 @@ def get_json(url: str) -> dict[str, Any] | None:
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return None
-        raise LookupFailed(f"Open Food Facts answered {error.code}") from error
+        raise LookupFailed(f"answered {error.code}") from error
     except (urllib.error.URLError, OSError, ValueError) as error:
-        raise LookupFailed(f"Open Food Facts couldn't be reached ({error})") from error
+        raise LookupFailed(f"couldn't be reached ({error})") from error
+
+
+def _asking(service: str, get: GetJson, url: str) -> dict[str, Any] | None:
+    try:
+        return get(url)
+    except LookupFailed as error:
+        raise LookupFailed(f"{service} {error}") from error
 
 
 def _number(value: Any) -> float | None:
@@ -53,7 +63,8 @@ def _number(value: Any) -> float | None:
 def look_up(base_url: str, barcode: str, get: GetJson = get_json) -> dict[str, Any] | None:
     """The food for a barcode, as the fields of a new food (per serving when the product says
     what a serving is, else per 100 g), or None when it isn't known."""
-    data = get(f"{base_url.rstrip('/')}/api/v2/product/{barcode}.json?fields={FIELDS}")
+    url = f"{base_url.rstrip('/')}/api/v2/product/{barcode}.json?fields={FIELDS}"
+    data = _asking("Open Food Facts", get, url)
     if not data or data.get("status") != 1 or not isinstance(data.get("product"), dict):
         return None
     product = data["product"]
@@ -77,3 +88,56 @@ def look_up(base_url: str, barcode: str, get: GetJson = get_json) -> dict[str, A
         "barcode": barcode,
         "source": "openfoodfacts",
     }
+
+
+# FoodData Central's nutrient numbers, and the generic kinds of food it's searched for (packaged
+# foods come by barcode).
+USDA_NUTRIENTS = {
+    "calories": 1008,
+    "protein_g": 1003,
+    "carbs_g": 1005,
+    "fat_g": 1004,
+    "fiber_g": 1079,
+}
+USDA_ENERGY_KJ = 1062
+USDA_KINDS = "Foundation,SR Legacy,Survey (FNDDS)"
+
+
+def search_usda(
+    base_url: str, api_key: str, query: str, get: GetJson = get_json
+) -> list[dict[str, Any]]:
+    """Generic foods matching ``query``, as the fields of new foods, per 100 g."""
+    params = urllib.parse.urlencode(
+        {"query": query, "dataType": USDA_KINDS, "pageSize": 15, "api_key": api_key}
+    )
+    data = _asking("USDA FoodData Central", get, f"{base_url.rstrip('/')}/foods/search?{params}")
+    data = data or {}
+    found = []
+    for item in data.get("foods") or []:
+        values: dict[int, float] = {}
+        for nutrient in item.get("foodNutrients") or []:
+            number = _number(nutrient.get("value"))
+            if isinstance(nutrient.get("nutrientId"), int) and number is not None:
+                values[nutrient["nutrientId"]] = number
+        calories = values.get(USDA_NUTRIENTS["calories"])
+        if calories is None and USDA_ENERGY_KJ in values:
+            calories = round(values[USDA_ENERGY_KJ] / 4.184, 1)
+        name = str(item.get("description") or "").strip()
+        if calories is None or not name:
+            continue
+        found.append(
+            {
+                "name": name[:1].upper() + name[1:200].lower() if name.isupper() else name[:200],
+                "brand": None,
+                "serving": "100 g",
+                "serving_g": 100,
+                "calories": calories,
+                **{
+                    key: values.get(number)
+                    for key, number in USDA_NUTRIENTS.items()
+                    if key != "calories"
+                },
+                "source": "usda",
+            }
+        )
+    return found
