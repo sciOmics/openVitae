@@ -29,6 +29,9 @@ import { WorkoutsPage } from "./pages/WorkoutsPage";
 
 // Loaded on first visit: it carries the charting library, which most screens don't need.
 const BodyPage = lazy(() => import("./pages/BodyPage").then((m) => ({ default: m.BodyPage })));
+const StrengthTrendsPage = lazy(() =>
+  import("./pages/StrengthTrendsPage").then((m) => ({ default: m.StrengthTrendsPage })),
+);
 const InsightsPage = lazy(() =>
   import("./pages/InsightsPage").then((m) => ({ default: m.InsightsPage })),
 );
@@ -87,6 +90,7 @@ export function App() {
         <Route path="workouts/templates/new" element={<TemplateEditorPage />} />
         <Route path="workouts/templates/:templateId" element={<TemplateEditorPage />} />
         <Route path="workouts/exercises" element={<ExercisesPage />} />
+        <Route path="workouts/trends" element={<StrengthTrendsPage />} />
         <Route path="workouts/exercises/:exerciseId" element={<ExerciseProgressPage />} />
         <Route path="body" element={<BodyPage />} />
         <Route path="more" element={<MorePage />} />

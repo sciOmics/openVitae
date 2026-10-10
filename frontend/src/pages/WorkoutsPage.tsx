@@ -153,9 +153,14 @@ export function WorkoutsPage() {
           >
             Empty workout
           </Button>
-          <Anchor component={Link} to="/workouts/exercises" size="sm">
-            Exercise library
-          </Anchor>
+          <Group gap="md">
+            <Anchor component={Link} to="/workouts/trends" size="sm">
+              Trends
+            </Anchor>
+            <Anchor component={Link} to="/workouts/exercises" size="sm">
+              Exercise library
+            </Anchor>
+          </Group>
         </Group>
         {inProgress && (
           <Text size="xs" c="dimmed">

@@ -4624,6 +4624,74 @@
         }
       }
     },
+    "/api/v1/insights/strength": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Strength Trends",
+        "description": "Sets per week by kind of exercise, consistency, and the records beaten. By default\nthe last 12 weeks.",
+        "operationId": "strength_trends_api_v1_insights_strength_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StrengthTrends"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -12897,6 +12965,132 @@
           "data"
         ],
         "title": "StreamOut"
+      },
+      "StrengthRecord": {
+        "properties": {
+          "exercise_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Exercise Id"
+          },
+          "exercise": {
+            "type": "string",
+            "title": "Exercise"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "e1rm",
+              "heaviest",
+              "most_reps",
+              "longest_hold"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "previous": {
+            "type": "number",
+            "title": "Previous"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise_id",
+          "exercise",
+          "date",
+          "activity_id",
+          "kind",
+          "value",
+          "previous",
+          "unit"
+        ],
+        "title": "StrengthRecord",
+        "description": "A new best for an exercise, set on ``date``."
+      },
+      "StrengthTrends": {
+        "properties": {
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/StrengthWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/StrengthRecord"
+            },
+            "type": "array",
+            "title": "Records"
+          },
+          "weeks_in_a_row": {
+            "type": "integer",
+            "title": "Weeks In A Row"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weeks",
+          "records",
+          "weeks_in_a_row"
+        ],
+        "title": "StrengthTrends"
+      },
+      "StrengthWeek": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "sets": {
+            "type": "integer",
+            "title": "Sets"
+          },
+          "by_category": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "sessions",
+          "sets",
+          "by_category"
+        ],
+        "title": "StrengthWeek"
       },
       "SupplementIn": {
         "properties": {
