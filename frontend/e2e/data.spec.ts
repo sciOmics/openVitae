@@ -75,3 +75,36 @@ test("exporting, editing a value and importing it back; implausible values are r
   await expect(problems).toContainText("measurements.csv, line 2");
   await expect(page.getByRole("button", { name: /^Import \d/ })).toHaveCount(0);
 });
+
+test("weigh-ins from another app's file, with its columns checked and changed first", async ({ page }) => {
+  const scale = [
+    "Date;Weight (lb);Water (%);Body Fat %",
+    `${localDate(-2)};181.4;54;21.8`,
+    `${localDate(-1)};180.6;;`,
+  ].join("\n");
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Measurements from another app…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Measurements from another app" });
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choose a file…" }).click();
+  await (await chooser).setFiles({ name: "scale.csv", mimeType: "text/csv", buffer: Buffer.from(scale) });
+
+  // The guess: the date, weight in pounds and body fat; water is left out.
+  await expect(dialog.getByText("The first 2 of 2 rows.")).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: "Date column" })).toHaveValue("Date");
+  await expect(dialog.getByRole("combobox", { name: "What Weight (lb) holds" })).toHaveValue("Body weight");
+  await expect(dialog.getByRole("combobox", { name: "Unit of Weight (lb)" })).toHaveValue("lb");
+  await expect(dialog.getByRole("combobox", { name: "What Water (%) holds" })).toHaveValue("Leave out");
+  await dialog.getByRole("button", { name: "Check" }).click();
+  await expect(dialog.getByText(/Adds 3 readings/)).toBeVisible();
+
+  // Body fat left out after all.
+  await dialog.getByRole("combobox", { name: "What Body Fat % holds" }).click();
+  await page.getByRole("option", { name: "Leave out" }).click();
+  await dialog.getByRole("button", { name: "Check" }).click();
+  await dialog.getByRole("button", { name: "Import 2 readings" }).click();
+  await expectToast(page, "Imported 2 readings");
+  const weights = await listMeasurements(page.request, "body_weight");
+  expect(weights.map((w) => Math.round(w.value * 100) / 100).sort()).toEqual([81.92, 82.28]);
+  expect(await listMeasurements(page.request, "body_fat")).toEqual([]);
+});

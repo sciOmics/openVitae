@@ -2189,6 +2189,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/import/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Sheet
+         * @description The columns and first rows of another app's file, with a guess at which column is the
+         *     date (and time) and which hold which metric.
+         */
+        post: operations["preview_sheet_api_v1_import_sheet_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/import/sheet/measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sheet Measurements
+         * @description Readings from the chosen columns. Nothing is saved unless every reading is valid, and
+         *     each is known by its metric and time, so importing the same file again changes nothing.
+         */
+        post: operations["import_sheet_measurements_api_v1_import_sheet_measurements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2504,6 +2546,27 @@ export interface components {
              */
             file: string;
         };
+        /** Body_import_sheet_measurements_api_v1_import_sheet_measurements_post */
+        Body_import_sheet_measurements_api_v1_import_sheet_measurements_post: {
+            /**
+             * File
+             * @description A CSV file or a spreadsheet (.xlsx)
+             */
+            file: string;
+            /**
+             * Mapping
+             * @description Which columns hold what: a SheetMapping as JSON
+             */
+            mapping: string;
+        };
+        /** Body_preview_sheet_api_v1_import_sheet_post */
+        Body_preview_sheet_api_v1_import_sheet_post: {
+            /**
+             * File
+             * @description A CSV file or a spreadsheet (.xlsx)
+             */
+            file: string;
+        };
         /** Body_read_food_label_api_v1_coach_read_label_post */
         Body_read_food_label_api_v1_coach_read_label_post: {
             /**
@@ -2717,6 +2780,15 @@ export interface components {
         CodeIn: {
             /** Code */
             code: string;
+        };
+        /** ColumnMetric */
+        ColumnMetric: {
+            /** Column */
+            column: number;
+            /** Metric */
+            metric: string;
+            /** Unit */
+            unit?: string | null;
         };
         /** Day */
         Day: {
@@ -5297,6 +5369,41 @@ export interface components {
             password: string;
             /** Timezone */
             timezone?: string | null;
+        };
+        /** SheetPreview */
+        SheetPreview: {
+            /** Columns */
+            columns: string[];
+            /** Sample */
+            sample: string[][];
+            /** Rows */
+            rows: number;
+            /** Date Column */
+            date_column: number | null;
+            /** Time Column */
+            time_column: number | null;
+            /**
+             * Date Order
+             * @enum {string}
+             */
+            date_order: "ymd" | "mdy" | "dmy";
+            /** Metrics */
+            metrics: components["schemas"]["ColumnMetric"][];
+        };
+        /** SheetResult */
+        SheetResult: {
+            /** Applied */
+            applied: boolean;
+            /** Added */
+            added: number;
+            /** Updated */
+            updated: number;
+            /** Unchanged */
+            unchanged: number;
+            /** Errors */
+            errors: string[];
+            /** Error Count */
+            error_count: number;
         };
         /**
          * SlotIn
@@ -11041,6 +11148,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_sheet_api_v1_import_sheet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_sheet_api_v1_import_sheet_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_sheet_measurements_api_v1_import_sheet_measurements_post: {
+        parameters: {
+            query?: {
+                /** @description Only report what would change */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_sheet_measurements_api_v1_import_sheet_measurements_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetResult"];
                 };
             };
             /** @description Validation Error */
