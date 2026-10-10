@@ -19,7 +19,10 @@ def test_security_headers(client: TestClient):
     headers = client.get("/api/health").headers
     assert headers["x-content-type-options"] == "nosniff"
     assert headers["x-frame-options"] == "DENY"
-    assert "default-src 'self'" in headers["content-security-policy"]
+    policy = headers["content-security-policy"]
+    assert "default-src 'self'" in policy
+    # Scripts only from the app; WebAssembly (the barcode reader) may be compiled, never eval.
+    assert "script-src 'self' 'wasm-unsafe-eval'" in policy and "'unsafe-eval'" not in policy
 
 
 @pytest.fixture
@@ -28,12 +31,19 @@ def web_client(tmp_path: Path):
     (static / "assets").mkdir(parents=True)
     (static / "index.html").write_text("<!doctype html><title>openVitae</title>")
     (static / "assets" / "app-abc123.js").write_text("console.log('app')")
+    (static / "assets" / "reader-abc123.wasm").write_bytes(b"\0asm\1\0\0\0")
     (static / "sw.js").write_text("// service worker")
     (static / "manifest.webmanifest").write_text("{}")
     (tmp_path / "secret.txt").write_text("outside the web root")
     settings = migrated(make_settings(tmp_path / "data", static_dir=static))
     with TestClient(create_app(settings), base_url="https://testserver", headers=CSRF_HEADER) as c:
         yield c
+
+
+def test_webassembly_is_served_as_such(web_client: TestClient):
+    response = web_client.get("/assets/reader-abc123.wasm")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/wasm"
 
 
 def test_app_routes_get_index_html(web_client: TestClient):

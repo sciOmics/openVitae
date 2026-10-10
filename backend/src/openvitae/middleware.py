@@ -8,7 +8,9 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 CONTENT_SECURITY_POLICY = "; ".join(
     [
         "default-src 'self'",
-        "script-src 'self'",
+        # WebAssembly may be compiled (the barcode reader for browsers without their own), but
+        # never JavaScript from strings.
+        "script-src 'self' 'wasm-unsafe-eval'",
         # Mantine injects its theme variables in a <style> element.
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob:",

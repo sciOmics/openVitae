@@ -142,7 +142,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Custom foods with nutrition per serving (More → Food), searched by name or brand.
 - [x] Food search in USDA FoodData Central for generic foods (fruit, rice, chicken…), per 100 g, beyond your own foods; a result fills a new food to check. Works without signing up (DEMO_KEY, low limits); your own free key raises them.
 - [x] Recipes (Food → Recipes): ingredients from your foods, by the serving or in grams when a serving's weight is known, or anything else with its numbers; a serving's numbers follow the foods in it (a recipe can go in another, never in itself), and a recipe is logged like any food. In export and import.
-- [x] Food barcodes, typed or scanned with the phone's camera (where the browser reads barcodes: Chromium on Android; on iPhones, typed): found among your foods, or looked up in Open Food Facts to fill a new food for you to check.
+- [x] Food barcodes, typed or scanned with the phone's camera (with the browser's own barcode reader where it has one, else a WebAssembly one the app serves, so iPhones and phones without Google's services scan too): found among your foods, or looked up in Open Food Facts to fill a new food for you to check.
 - [x] Supplement barcodes: typed in a supplement's form, or scanned from the home checklist to log the usual dose; one that isn't yours yet is looked up in Open Food Facts to fill in a new supplement (a dose of one serving, like "2 capsules", with protein and calories per dose) for you to check.
 - [ ] Nutrition-facts or supplement labels read into an entry for you to confirm.
 - [ ] Optional: estimate a meal from a photo with a vision-capable LLM (opt-in, ties into Phase 4).
