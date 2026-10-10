@@ -17,10 +17,11 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <MantineProvider theme={theme} defaultColorScheme="auto">
-      {/* Top of the screen, so messages never cover the phone tab bar. */}
-      <Notifications position="top-center" autoClose={3000} />
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
+          {/* Top of the screen, so messages never cover the phone tab bar; inside the router,
+              so a message can link somewhere. */}
+          <Notifications position="top-center" autoClose={3000} />
           <App />
         </BrowserRouter>
       </QueryClientProvider>

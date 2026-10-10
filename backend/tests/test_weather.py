@@ -74,9 +74,9 @@ def test_the_hour_nearest_the_start_is_used(meteo):
     weather = weather_at(45.8123, 6.9387, START + dt.timedelta(minutes=40), meteo)
     # 07:40 is nearest to 08:00.
     assert weather == {
-        "temperature_c": 12.0,
-        "feels_like_c": 10.0,
-        "humidity_pct": 72.0,
+        "temperature_c": 12,
+        "feels_like_c": 10,
+        "humidity_pct": 72,
         "precipitation_mm": 0.0,
         "wind_speed_ms": 3.1,
         "code": 3,

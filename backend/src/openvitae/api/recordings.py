@@ -10,11 +10,12 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from openvitae.api.activities import ActivityOut, activity_response
 from openvitae.api.common import get_owned
 from openvitae.api.deps import AppSettings, CurrentUser, DbSession, UserCatalog
 from openvitae.models import Activity, ActivityFile, ActivityLap, ActivityStream
 from openvitae.services import streams
-from openvitae.services.recordings import import_upload
+from openvitae.services.recordings import CannotSeparate, import_upload, separate_recording
 
 router = APIRouter(tags=["recordings"], dependencies=[UserCatalog])
 
@@ -43,6 +44,13 @@ class RecordingFile(BaseModel):
     size_bytes: int
     origin: str
     created_at: dt.datetime
+    # It completed an activity that already existed, and can be separated from it again.
+    matched: bool
+
+
+class Separated(BaseModel):
+    original: ActivityOut
+    separated: ActivityOut
 
 
 class LapOut(BaseModel):
@@ -129,9 +137,27 @@ def list_recording_files(
             size_bytes=f.size_bytes,
             origin=f.origin,
             created_at=f.created_at,
+            matched=f.replaced is not None,
         )
         for f in files
     ]
+
+
+@router.post("/activity-files/{file_id}/separate")
+def separate_recording_file(
+    file_id: uuid.UUID, user: CurrentUser, db: DbSession, settings: AppSettings
+) -> Separated:
+    """Undo a match: the recording becomes an activity of its own, with its samples and laps,
+    and the activity it completed gets back the values it had before."""
+    record = get_owned(db, ActivityFile, file_id, user)
+    try:
+        original, separated = separate_recording(db, user, record, settings.files_dir)
+    except CannotSeparate as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from None
+    db.commit()
+    return Separated(
+        original=activity_response(db, original), separated=activity_response(db, separated)
+    )
 
 
 @router.get("/activity-files/{file_id}", response_class=FileResponse)

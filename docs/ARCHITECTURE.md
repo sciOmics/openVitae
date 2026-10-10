@@ -300,7 +300,7 @@ The best match wins (the most overlap). The result is one activity:
 - An activity entered by hand takes the device's measurements (start time, elapsed and moving time, distance, climbing, heart rate, cadence, calories) and its samples and laps.
 - One that already has a recording keeps it; a second recording only fills empty fields and is kept as an extra file.
 - What only the user knows (type, title, effort, notes, gear, terrain, strength sets, symptoms) is never overwritten; empty title, effort and terrain are filled from the file.
-- Planned: undoing a match and re-linking from the UI.
+- A match can be undone: the recording keeps the values it replaced (`activity_files.replaced`), and Separate on the activity's recording turns it back into an activity of its own (with its samples and laps) while the other gets its values back.
 
 For example, a strength session logged set-by-set in the app gains heart rate, duration and calories from the watch's recording of the same session.
 

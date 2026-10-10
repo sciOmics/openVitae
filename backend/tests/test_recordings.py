@@ -256,6 +256,57 @@ def test_a_second_device_fills_gaps_but_keeps_the_first(client: TestClient):
     assert stream["point_count"] == 1801  # still the watch's samples
 
 
+def test_a_match_can_be_undone(client: TestClient, settings: Settings):
+    logged = client.post(
+        "/api/v1/activities",
+        json={
+            "type": "trail_run",
+            "date": "2026-05-02",
+            "distance_m": 5300,
+            "duration_s": 1900,
+            "rpe": 6,
+            "notes": "Felt good",
+            "extra": {},
+        },
+    ).json()
+    [outcome] = upload(client, ("run.fit", fit_activity()))
+    assert outcome["activity_id"] == logged["id"]
+    [file] = client.get(f"/api/v1/activities/{logged['id']}/files").json()
+    assert file["matched"]
+
+    response = client.post(f"/api/v1/activity-files/{file['id']}/separate")
+    assert response.status_code == 200, response.text
+    original, separated = response.json()["original"], response.json()["separated"]
+    # What you entered is back, as it was...
+    assert (original["distance_m"], original["duration_s"]) == (5300, 1900)
+    assert original["start_time"] is None and original["source"] == "manual"
+    assert original["rpe"] == 6 and original["notes"] == "Felt good"
+    assert original["extra"] == {} and not original["has_stream"]
+    # ...and the recording is an activity of its own, with its samples and laps.
+    assert separated["distance_m"] == 5400 and separated["has_stream"]
+    assert separated["source"] == "file" and separated["start_time"] == "09:00:00"
+    assert len(client.get(f"/api/v1/activities/{separated['id']}/laps").json()) == 2
+    assert client.get(f"/api/v1/activities/{logged['id']}/laps").json() == []
+    [moved] = client.get(f"/api/v1/activities/{separated['id']}/files").json()
+    assert moved["id"] == file["id"] and not moved["matched"]
+    again = client.post(f"/api/v1/activity-files/{file['id']}/separate")
+    assert again.status_code == 409 and "nothing to separate" in again.json()["detail"]
+
+
+def test_a_second_recording_can_be_separated_with_its_samples(client: TestClient):
+    [first] = upload(client, ("watch.fit", fit_activity()))
+    [second] = upload(client, ("phone.gpx", gpx_activity(seconds=1700)))
+    assert second["activity_id"] == first["activity_id"]
+    files = client.get(f"/api/v1/activities/{first['activity_id']}/files").json()
+    gpx = next(f for f in files if f["kind"] == "gpx")
+    separated = client.post(f"/api/v1/activity-files/{gpx['id']}/separate").json()
+    assert separated["original"]["title"] is None  # the GPX's name goes with it
+    assert separated["original"]["has_stream"]  # the watch's samples stay
+    assert separated["separated"]["title"] == "Lunch loop"
+    stream = client.get(f"/api/v1/activities/{separated['separated']['id']}/stream").json()
+    assert stream["point_count"] == 1701
+
+
 def test_device_time_zone_is_kept_when_travelling(client: TestClient):
     [outcome] = upload(client, ("trip.fit", fit_activity(utc_offset_hours=-4)))
     run = activity(client, outcome["activity_id"])

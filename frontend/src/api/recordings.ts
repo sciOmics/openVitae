@@ -57,6 +57,24 @@ async function uploadRecordings(files: File[]): Promise<UploadResult> {
   return body as UploadResult;
 }
 
+/** Undo a match: the recording becomes its own activity again. */
+export function useSeparateRecording() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (fileId: string) =>
+      unwrap(
+        api.POST("/api/v1/activity-files/{file_id}/separate", {
+          params: { path: { file_id: fileId } },
+        }),
+      ),
+    // Not awaited: the refresh removes the file from this activity, which unmounts whatever
+    // asked for the separation, and its own onSuccess (a notification) would then not run.
+    onSuccess: () => {
+      void queryClient.invalidateQueries();
+    },
+  });
+}
+
 export function useUploadRecordings() {
   const queryClient = useQueryClient();
   return useMutation({

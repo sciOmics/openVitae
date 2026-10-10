@@ -112,6 +112,16 @@ test("a recording fills in the run you logged by hand and keeps your notes", asy
   await expect(page.getByText("3.60 km", { exact: true })).toBeVisible();
   await expect(page.getByText("RPE 6")).toBeVisible();
   await expect(page.getByText("Windy along the water")).toBeVisible();
+
+  // Matched by mistake? Separating them again restores what was logged.
+  await page.getByRole("button", { name: "Separate", exact: true }).click();
+  await page.getByRole("button", { name: "Separate them" }).click();
+  await expect(page.getByText("Separated.")).toBeVisible();
+  await expect(page.getByText("3.55 km", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Open the recording" }).click();
+  await expect(page.getByRole("heading", { name: "Harbour loop" })).toBeVisible();
+  await expect(page.getByText("3.60 km", { exact: true })).toBeVisible();
 });
 
 test("files that aren't recordings are explained", async ({ page }) => {
