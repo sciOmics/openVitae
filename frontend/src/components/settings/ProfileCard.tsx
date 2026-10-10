@@ -9,6 +9,7 @@ import {
   SimpleGrid,
   Skeleton,
   Stack,
+  Switch,
   Text,
   TextInput,
   type SegmentedControlProps,
@@ -76,6 +77,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
               lifting_unit: values.lifting_unit,
               temperature_unit: values.temperature_unit,
               week_start: values.week_start,
+              weather_lookup: values.weather_lookup,
             },
             { onSuccess: () => notifications.show({ message: "Profile saved" }) },
           ),
@@ -160,6 +162,11 @@ function ProfileForm({ profile }: { profile: Profile }) {
               {...form.getInputProps("week_start")}
             />
           </SimpleGrid>
+          <Switch
+            label="Look up the weather for activities with a route"
+            description="Sends the area where you started, rounded to about 10 km, and the time to Open-Meteo"
+            {...form.getInputProps("weather_lookup", { type: "checkbox" })}
+          />
           <Button type="submit" loading={save.isPending}>
             Save
           </Button>

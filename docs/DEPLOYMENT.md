@@ -158,6 +158,7 @@ sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 | `OPENVITAE_IMPORT_INTERVAL_MINUTES` | `5` | How often the import folder is checked; `0` turns it off |
 | `OPENVITAE_GARMIN_SYNC_MINUTES` | `60` | How often linked Garmin Connect accounts are synced; `0` turns it off |
 | `OPENVITAE_GARMIN_REQUEST_DELAY_S` | `1.0` | Seconds between requests to Garmin Connect |
+| `OPENVITAE_WEATHER_INTERVAL_MINUTES` | `15` | How often weather is looked up (for people who switched it on); `0` turns it off |
 
 ## Troubleshooting
 

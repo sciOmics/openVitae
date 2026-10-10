@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     garmin_sync_minutes: int = 60
     # Seconds between requests to Garmin Connect, to stay well within what it tolerates.
     garmin_request_delay_s: float = 1.0
+    # Minutes between weather lookups (for people who switched them on); 0 turns them off.
+    weather_interval_minutes: int = 15
     api_docs_enabled: bool = True
 
     @property

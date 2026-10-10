@@ -306,8 +306,8 @@ For example, a strength session logged set-by-set in the app gains heart rate, d
 
 ### 8.5 Weather and place names (Phase 2)
 
-- Weather at the start of an activity (temperature, humidity, wind, precipitation) comes from Open-Meteo's historical weather API, which is free for non-commercial use and needs no key. Coordinates are rounded to 0.1° (about 10 km) before being sent.
-- Place names ("Town, State") come from an offline reverse geocoder built on the GeoNames cities dataset, so coordinates never leave the server for this purpose.
+- Weather at the start of an activity (temperature, feels-like temperature, humidity, wind, precipitation and conditions) comes from Open-Meteo, which is free for non-commercial use and needs no key: its archive for older days, its forecast service for the last few (the archive lags behind). It's off unless switched on in the profile. Only the start of the route, rounded to 0.1° (about 10 km), and the day are sent; the hour nearest the start is used. A background job (every 15 minutes, `OPENVITAE_WEATHER_INTERVAL_MINUTES`) looks up 20 activities at a time, newest first, one request a second. The result is kept in the activity's `extra.weather` and fills temperature and humidity only when they're empty. A day Open-Meteo has nothing for is marked and not asked again; an outage is retried later.
+- Planned: place names ("Town, State") from an offline reverse geocoder built on the GeoNames cities dataset, so coordinates never leave the server for this purpose.
 
 ### 8.6 Notifications (Phase 3)
 

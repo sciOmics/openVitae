@@ -2959,6 +2959,8 @@ export interface components {
              * @enum {string}
              */
             week_start: "monday" | "sunday";
+            /** Weather Lookup */
+            weather_lookup: boolean;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -2982,6 +2984,8 @@ export interface components {
             temperature_unit?: ("c" | "f") | null;
             /** Week Start */
             week_start?: ("monday" | "sunday") | null;
+            /** Weather Lookup */
+            weather_lookup?: boolean | null;
         };
         /** RaceIn */
         RaceIn: {
