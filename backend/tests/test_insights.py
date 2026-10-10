@@ -191,3 +191,35 @@ def test_what_came_before_a_symptom(client: TestClient):
     weeks = context["weeks"]
     assert weeks[-1]["week_start"] <= "2026-09-28" and len(weeks) >= 13
     assert sum(w["run_distance_m"] for w in weeks) == 104_000
+
+
+def test_strength_trends_count_sets_and_spot_new_bests(client: TestClient):
+    from .test_strength import UPPER_A, log_workout, make_template, sets_from
+
+    template = make_template(client, "Upper A", UPPER_A)
+    # Three weeks in a row, the dumbbells getting heavier and the hang longer each week.
+    for week, (load, hold) in enumerate([(18, 30), (19, 35), (20, 40)]):
+        day = dt.date(2026, 9, 14) + dt.timedelta(weeks=week)
+        log_workout(
+            client,
+            template,
+            sets_from(template, **{"0": {"load_kg": load}, "2": {"duration_s": hold}}),
+            date=day.isoformat(),
+        )
+    trends = client.get(
+        "/api/v1/insights/strength", params={"end": "2026-10-01"}
+    ).json()  # a Thursday: this week has had its workout
+    weeks = {w["week_start"]: w for w in trends["weeks"]}
+    assert weeks["2026-09-28"] == {
+        "week_start": "2026-09-28",
+        "sessions": 1,
+        "sets": 3,
+        "by_category": {"push": 1, "pull": 2},
+    }
+    assert len(trends["weeks"]) == 12 and trends["weeks_in_a_row"] == 3
+    kinds = {(r["exercise"], r["kind"], r["date"]) for r in trends["records"]}
+    assert ("Dumbbell bench press", "heaviest", "2026-09-28") in kinds
+    assert ("Dumbbell bench press", "e1rm", "2026-09-21") in kinds
+    assert ("Dead hang", "longest_hold", "2026-09-28") in kinds
+    latest = trends["records"][0]
+    assert latest["date"] == "2026-09-28" and latest["value"] > latest["previous"]

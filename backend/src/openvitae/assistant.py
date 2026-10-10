@@ -291,6 +291,12 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
         )
 
     @server.tool(annotations=READ_ONLY)
+    async def strength_trends(ctx: Context) -> dict[str, Any]:
+        """The last 12 weeks of strength training: workouts and sets per week by kind of
+        exercise (push, pull, legs…), weeks in a row with a workout, and the bests beaten."""
+        return await run(ctx, lambda db, user: _dump(insights.strength_trends(user, db)))
+
+    @server.tool(annotations=READ_ONLY)
     async def strength_progress(ctx: Context, exercise: str) -> dict[str, Any]:
         """One exercise's history (by name, e.g. "bench press"): each session's sets, top set
         and estimated one-rep max, and the records."""

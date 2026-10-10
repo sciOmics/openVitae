@@ -1405,6 +1405,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/strength": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Strength Trends
+         * @description Sets per week by kind of exercise, consistency, and the records beaten. By default
+         *     the last 12 weeks.
+         */
+        get: operations["strength_trends_api_v1_insights_strength_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -3668,6 +3689,65 @@ export interface components {
             /** Data */
             data: {
                 [key: string]: (number | null)[];
+            };
+        };
+        /**
+         * StrengthRecord
+         * @description A new best for an exercise, set on ``date``.
+         */
+        StrengthRecord: {
+            /**
+             * Exercise Id
+             * Format: uuid
+             */
+            exercise_id: string;
+            /** Exercise */
+            exercise: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "e1rm" | "heaviest" | "most_reps" | "longest_hold";
+            /** Value */
+            value: number;
+            /** Previous */
+            previous: number;
+            /** Unit */
+            unit: string | null;
+        };
+        /** StrengthTrends */
+        StrengthTrends: {
+            /** Weeks */
+            weeks: components["schemas"]["StrengthWeek"][];
+            /** Records */
+            records: components["schemas"]["StrengthRecord"][];
+            /** Weeks In A Row */
+            weeks_in_a_row: number;
+        };
+        /** StrengthWeek */
+        StrengthWeek: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Sessions */
+            sessions: number;
+            /** Sets */
+            sets: number;
+            /** By Category */
+            by_category: {
+                [key: string]: number;
             };
         };
         /** SupplementIn */
@@ -7516,6 +7596,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SymptomContext"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    strength_trends_api_v1_insights_strength_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StrengthTrends"];
                 };
             };
             /** @description Validation Error */

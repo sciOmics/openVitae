@@ -4,7 +4,7 @@ import datetime as dt
 import uuid
 from collections import defaultdict
 from statistics import fmean
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from openvitae.analysis import ewma, exponential_trend, normal_range
 from openvitae.api.common import get_owned
 from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
+from openvitae.api.exercises import _summary as session_summary
 from openvitae.api.measurements import _day_position
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
@@ -23,9 +24,11 @@ from openvitae.catalog import activity_types, metrics
 from openvitae.models import (
     Activity,
     BestEffort,
+    Exercise,
     Gear,
     Measurement,
     PlannedWorkout,
+    StrengthSet,
     Symptom,
     User,
 )
@@ -606,4 +609,130 @@ def symptom_context(symptom_id: uuid.UUID, user: CurrentUser, db: DbSession) -> 
         load_ratio=ratio_day[0].ratio if ratio_day else None,
         gear=gear_use,
         weeks=sorted(weeks.values(), key=lambda w: w.week_start),
+    )
+
+
+# --- Strength ---------------------------------------------------------------------------------
+
+STRENGTH_WEEKS = 12
+RecordKind = Literal["e1rm", "heaviest", "most_reps", "longest_hold"]
+
+
+class StrengthWeek(BaseModel):
+    week_start: dt.date
+    # Workouts with sets logged, and the sets, by the exercises' category (push, pull, legs…).
+    sessions: int
+    sets: int
+    by_category: dict[str, int]
+
+
+class StrengthRecord(BaseModel):
+    """A new best for an exercise, set on ``date``."""
+
+    exercise_id: uuid.UUID
+    exercise: str
+    date: dt.date
+    activity_id: uuid.UUID
+    kind: RecordKind
+    # kg for e1rm and heaviest, a count for most_reps, seconds for longest_hold.
+    value: float
+    previous: float
+    # The unit the weight was logged in (kg or lb), to show it the same way.
+    unit: str | None
+
+
+class StrengthTrends(BaseModel):
+    weeks: list[StrengthWeek]
+    # Bests beaten during the period, newest first.
+    records: list[StrengthRecord]
+    # Weeks in a row, up to now, with at least one workout (this week counts once it has one).
+    weeks_in_a_row: int
+
+
+@router.get("/strength")
+def strength_trends(
+    user: CurrentUser, db: DbSession, start: DateQuery = None, end: DateQuery = None
+) -> StrengthTrends:
+    """Sets per week by kind of exercise, consistency, and the records beaten. By default
+    the last 12 weeks."""
+    end = end or _today(db, user)
+    week_start = get_profile(db, user).week_start
+    # The last 12 calendar weeks, this one included.
+    start = start or _week_start(end, week_start) - dt.timedelta(weeks=STRENGTH_WEEKS - 1)
+    rows = db.execute(
+        select(Activity, StrengthSet, Exercise)
+        .join(StrengthSet, StrengthSet.activity_id == Activity.id)
+        .join(Exercise, Exercise.id == StrengthSet.exercise_id)
+        .where(Activity.user_id == user.id, Activity.local_date <= end)
+        .order_by(Activity.local_date, Activity.start_at, Activity.id, StrengthSet.position)
+    ).all()
+
+    weeks: dict[dt.date, StrengthWeek] = {}
+    day = _week_start(start, week_start)
+    while day <= end:
+        weeks[day] = StrengthWeek(week_start=day, sessions=0, sets=0, by_category={})
+        day += dt.timedelta(days=7)
+    sessions_by_week: dict[dt.date, set[uuid.UUID]] = defaultdict(set)
+    all_session_weeks: set[dt.date] = set()
+    # Per exercise, per workout: its sets, in order.
+    grouped: dict[uuid.UUID, dict[uuid.UUID, tuple[Activity, list[StrengthSet]]]] = defaultdict(
+        dict
+    )
+    exercises: dict[uuid.UUID, Exercise] = {}
+    for activity, strength_set, exercise in rows:
+        exercises[exercise.id] = exercise
+        grouped[exercise.id].setdefault(activity.id, (activity, []))[1].append(strength_set)
+        week_key = _week_start(activity.local_date, week_start)
+        all_session_weeks.add(week_key)
+        if activity.local_date >= start and week_key in weeks:
+            week = weeks[week_key]
+            sessions_by_week[week_key].add(activity.id)
+            week.sets += 1
+            week.by_category[exercise.category] = week.by_category.get(exercise.category, 0) + 1
+    for key, ids in sessions_by_week.items():
+        weeks[key].sessions = len(ids)
+
+    records: list[StrengthRecord] = []
+    measures: dict[RecordKind, Any] = {
+        "e1rm": lambda s: s.e1rm_kg,
+        "heaviest": lambda s: s.top_load_kg,
+        "most_reps": lambda s: s.max_reps,
+        "longest_hold": lambda s: s.max_duration_s,
+    }
+    for exercise_id, by_activity in grouped.items():
+        exercise = exercises[exercise_id]
+        best: dict[RecordKind, float] = {}
+        for activity, sets in by_activity.values():
+            summary = session_summary(exercise, activity, sets)
+            for kind, measure in measures.items():
+                value = measure(summary)
+                if value is None:
+                    continue
+                if kind in best and value > best[kind] and activity.local_date >= start:
+                    records.append(
+                        StrengthRecord(
+                            exercise_id=exercise.id,
+                            exercise=exercise.name,
+                            date=activity.local_date,
+                            activity_id=activity.id,
+                            kind=kind,
+                            value=round(value, 2),
+                            previous=round(best[kind], 2),
+                            unit=summary.top_unit if kind in ("e1rm", "heaviest") else None,
+                        )
+                    )
+                best[kind] = max(best.get(kind, value), value)
+    records.sort(key=lambda r: (r.date, r.exercise), reverse=True)
+
+    in_a_row = 0
+    week = _week_start(end, week_start)
+    if week not in all_session_weeks:
+        week -= dt.timedelta(days=7)  # this week isn't over: it doesn't break the run
+    while week in all_session_weeks:
+        in_a_row += 1
+        week -= dt.timedelta(days=7)
+    return StrengthTrends(
+        weeks=sorted(weeks.values(), key=lambda w: w.week_start),
+        records=records,
+        weeks_in_a_row=in_a_row,
     )

@@ -32,6 +32,14 @@ export function useSymptomContext(id: string) {
   });
 }
 
+/** Sets per week by kind of exercise, consistency and new bests: the last 12 weeks. */
+export function useStrengthTrends() {
+  return useQuery({
+    queryKey: ["activities", "insights", "strength"],
+    queryFn: () => unwrap(api.GET("/api/v1/insights/strength")),
+  });
+}
+
 export function useRecovery(range: DateRange) {
   return useQuery({
     queryKey: ["measurements", "insights", "recovery", range],

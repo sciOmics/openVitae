@@ -45,3 +45,36 @@ test("an exercise's records, progress chart and history", async ({ page }) => {
   await expect(page.getByText("Longest hold")).toBeVisible();
   await expect(page.getByText("0:45", { exact: true }).first()).toBeVisible();
 });
+
+test("strength trends: sets per week by kind, weeks in a row and new bests", async ({ page }) => {
+  const library = new Map((await listExercises(page.request)).map((e) => [e.name, e.id]));
+  const bench = library.get("Dumbbell bench press")!;
+  const plank = library.get("Plank")!;
+  for (const [days, pounds, hold] of [
+    [-14, 40, 30],
+    [-7, 45, 40],
+    [0, 50, 50],
+  ]) {
+    await logWorkout(page.request, {
+      id: randomUUID(),
+      type: "strength",
+      title: "Upper A",
+      date: localDate(days),
+      sets: [
+        { exercise_id: bench, reps: 8, load_kg: pounds * LB, load_unit: "lb", implements: 2, per_side: false },
+        { exercise_id: plank, duration_s: hold, per_side: false },
+      ],
+    });
+  }
+
+  await page.goto("/workouts");
+  await page.getByRole("link", { name: "Trends" }).click();
+  await expect(page.getByRole("heading", { name: "Strength trends" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Strength sets per week" })).toBeVisible();
+  const kinds = page.getByRole("table");
+  await expect(kinds.getByRole("row", { name: /^Push/ })).toContainText("1");
+  const bests = page.locator(".mantine-Card-root", { hasText: "New bests" });
+  await expect(bests.getByText("Heaviest 50 lb (was 45 lb)")).toBeVisible();
+  await expect(bests.getByText("Longest hold 0:50 (was 0:40)")).toBeVisible();
+});
+

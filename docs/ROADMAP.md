@@ -111,7 +111,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [ ] Chart builder: any metric over time, overlays, smoothing, date ranges.
 - [x] Running records: the fastest 400 m, 1 km, mile, 5 km, 10 km, half and full marathon within each recorded run (interpolated between samples), ranked on the run's page and listed under More → Running records.
 - [ ] Running: race predictions from best efforts, time in heart-rate zones per week, aerobic efficiency (speed ÷ heart rate) and decoupling, volume trends.
-- [ ] Strength: weekly sets per muscle group, personal records, consistency (estimated 1RM is done).
+- [x] Strength trends (Workouts → Trends): sets per week by kind of exercise (push, pull, legs, core…) against the 12-week average, workouts a week and weeks in a row, and the bests beaten (estimated 1RM, heaviest, most reps, longest hold) in the unit they were lifted in.
+- [ ] Strength: sets per individual muscle (the library only knows the kind of exercise).
 - [x] Symptoms vs mileage, gear, terrain and load: each symptom's page shows the two weeks before it started against the eight weeks before those (running and load per week, longest run, the load ratio that day, terrain, the shoes and how far they'd gone), and weekly running around it with the symptom shaded.
 - [x] Goal projections: a measurement goal shows when its smoothed trend would reach the target at the rate of the last four weeks, and whether that's before its deadline.
 - [ ] Martial arts: mat hours and time since the last promotion.
