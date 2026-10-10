@@ -20,6 +20,8 @@ class Profile(Timestamps, Base):
     )
     height_m: Mapped[float | None]
     birth_date: Mapped[date | None]
+    # For heart-rate zones; when unknown, it's estimated from age.
+    max_hr: Mapped[int | None]
     # Where "today" is, for day-based records and weekly totals. IANA name, e.g. America/New_York.
     timezone: Mapped[str] = mapped_column(String(64))
     distance_unit: Mapped[str] = mapped_column(String(2), default="km")  # km | mi

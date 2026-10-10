@@ -47,11 +47,15 @@ function ProfileForm({ profile }: { profile: Profile }) {
     initialValues: {
       ...profile,
       height_cm: profile.height_m ? Math.round(profile.height_m * 1000) / 10 : ("" as number | string),
+      max_hr_bpm: profile.max_hr ?? ("" as number | string),
+      birth_date_text: profile.birth_date ?? "",
     },
     validate: {
       display_name: (value) => (value.trim() ? null : "Enter your name"),
       height_cm: (value) =>
         value === "" || (Number(value) > 50 && Number(value) < 280) ? null : "Height in centimetres",
+      max_hr_bpm: (value) =>
+        value === "" || (Number(value) >= 100 && Number(value) <= 250) ? null : "Between 100 and 250",
     },
   });
   const height = form.values.height_cm;
@@ -59,11 +63,13 @@ function ProfileForm({ profile }: { profile: Profile }) {
   return (
     <Card withBorder>
       <form
-        onSubmit={form.onSubmit(({ height_cm, ...values }) =>
+        onSubmit={form.onSubmit(({ height_cm, max_hr_bpm, birth_date_text, ...values }) =>
           save.mutate(
             {
               display_name: values.display_name.trim(),
               height_m: height_cm === "" ? null : Number(height_cm) / 100,
+              max_hr: max_hr_bpm === "" ? null : Number(max_hr_bpm),
+              birth_date: birth_date_text || null,
               timezone: values.timezone,
               distance_unit: values.distance_unit,
               weight_unit: values.weight_unit,
@@ -86,6 +92,22 @@ function ProfileForm({ profile }: { profile: Profile }) {
               min={0}
               decimalScale={1}
               {...form.getInputProps("height_cm")}
+            />
+          </SimpleGrid>
+          <SimpleGrid cols={2}>
+            <NumberInput
+              label="Max heart rate"
+              description="For heart-rate zones"
+              min={100}
+              max={250}
+              allowDecimal={false}
+              {...form.getInputProps("max_hr_bpm")}
+            />
+            <TextInput
+              label="Birth date"
+              description="Estimates max HR if unset"
+              type="date"
+              {...form.getInputProps("birth_date_text")}
             />
           </SimpleGrid>
           <Select

@@ -26,6 +26,9 @@ import { WorkoutsPage } from "./pages/WorkoutsPage";
 
 // Loaded on first visit: it carries the charting library, which most screens don't need.
 const BodyPage = lazy(() => import("./pages/BodyPage").then((m) => ({ default: m.BodyPage })));
+const ActivityPage = lazy(() =>
+  import("./pages/ActivityPage").then((m) => ({ default: m.ActivityPage })),
+);
 
 /** Picks which screens are reachable: first-run setup, sign-in, or the app itself. */
 export function App() {
@@ -60,7 +63,8 @@ export function App() {
         <Route index element={<HomePage user={user} />} />
         <Route path="activities" element={<ActivitiesPage />} />
         <Route path="activities/new" element={<ActivityFormPage />} />
-        <Route path="activities/:activityId" element={<ActivityFormPage />} />
+        <Route path="activities/:activityId" element={<ActivityPage />} />
+        <Route path="activities/:activityId/edit" element={<ActivityFormPage />} />
         <Route path="plan" element={<PlanPage />} />
         <Route path="plan/schedule" element={<SchedulePage />} />
         <Route path="races" element={<RacesPage />} />

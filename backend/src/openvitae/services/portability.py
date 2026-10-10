@@ -251,6 +251,7 @@ def _profile_rows(db: Session, user: User):
         "display_name": user.display_name,
         "height_m": p.height_m,
         "birth_date": p.birth_date,
+        "max_hr": p.max_hr,
         "timezone": p.timezone,
         "distance_unit": p.distance_unit,
         "weight_unit": p.weight_unit,

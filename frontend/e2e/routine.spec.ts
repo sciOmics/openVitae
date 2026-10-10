@@ -72,7 +72,9 @@ test("following a routine along with the timer, then saving it", async ({ page }
   await expect(routine.getByText("All done")).toBeVisible();
 
   await page.getByRole("button", { name: "Finish workout" }).click();
-  await expect(page.getByRole("heading", { name: "Edit activity" })).toBeVisible();
+  // The saved workout opens on its summary, with the sets as they were done.
+  await expect(page.getByRole("heading", { name: "Morning mobility" })).toBeVisible();
+  await expect(page.getByText("4. Plank")).toBeVisible();
   const activityId = page.url().split("/").pop()!;
   const workout = await getWorkout(page.request, activityId);
   expect(workout.activity.type).toBe("mobility");

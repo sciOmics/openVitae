@@ -34,7 +34,6 @@ import type { Activity, ActivityInput, ActivityType, Gear } from "../api/client"
 import { useGear } from "../api/gear";
 import { RpePicker } from "../components/activities/RpePicker";
 import { WorkoutSetsCard } from "../components/strength/WorkoutSetsCard";
-import { ActivitySymptomsCard } from "../components/symptoms/ActivitySymptomsCard";
 import { useUnits } from "../hooks/useUnits";
 import { groupedTypeOptions } from "../lib/activityTypes";
 import { todayIso } from "../lib/dates";
@@ -138,10 +137,10 @@ function presetValues(params: URLSearchParams, types: ActivityType[], gear: Gear
   return values;
 }
 
-/** Where to go after saving: a ``back`` path within the app, or the activity list. */
-function returnPath(params: URLSearchParams): string {
+/** Where to go after saving: a ``back`` path within the app, else ``fallback``. */
+function returnPath(params: URLSearchParams, fallback: string): string {
   const back = params.get("back");
-  return back?.startsWith("/") && !back.startsWith("//") ? back : "/activities";
+  return back?.startsWith("/") && !back.startsWith("//") ? back : fallback;
 }
 
 function valuesFrom(activity: Activity, units: Units): FormValues {
@@ -295,7 +294,8 @@ function ActivityForm({
     const payload = toPayload(formValues, units, hasDistance);
     const done = () => {
       notifications.show({ message: "Activity saved" });
-      navigate(returnPath(params));
+      // An edit goes back to the activity; a new one to the list (or where it was logged from).
+      navigate(returnPath(params, activity ? `/activities/${activity.id}` : "/activities"));
     };
     if (activity) {
       update.mutate({ id: activity.id, body: payload }, { onSuccess: done });
@@ -468,11 +468,6 @@ function ActivityForm({
           </Group>
         </Stack>
       </form>
-      {activity && (
-        <Stack mt="md">
-          <ActivitySymptomsCard activity={activity} />
-        </Stack>
-      )}
     </Container>
   );
 }

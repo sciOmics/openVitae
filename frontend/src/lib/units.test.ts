@@ -6,6 +6,7 @@ import {
   formatHoursMinutes,
   formatMass,
   formatPace,
+  formatSpeed,
   kgToUnit,
   parseDuration,
   roundTo,
@@ -46,6 +47,8 @@ describe("formatting", () => {
     expect(formatDistance(42_195, "mi")).toBe("26.22 mi");
     expect(formatPace(405, "km")).toBe("6:45 /km");
     expect(formatPace(405, "mi")).toBe("10:52 /mi");
+    expect(formatSpeed(10, "km")).toBe("36.0 km/h");
+    expect(formatSpeed(10, "mi")).toBe("22.4 mph");
   });
 
   it("formats mass", () => {

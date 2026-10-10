@@ -71,6 +71,12 @@ export function formatPace(secondsPerKm: number, unit: DistanceUnit): string {
   return `${formatDuration(perUnit)} /${unit}`;
 }
 
+/** Speed as "28.4 km/h" or "17.6 mph", from metres per second. */
+export function formatSpeed(metresPerSecond: number, unit: DistanceUnit): string {
+  const perHour = (metresPerSecond * 3600) / (unit === "km" ? 1000 : METRES_PER_MILE);
+  return `${perHour.toFixed(1)} ${unit === "km" ? "km/h" : "mph"}`;
+}
+
 // --- Mass --------------------------------------------------------------------------------------
 
 export function kgToUnit(kg: number, unit: MassUnit): number {
