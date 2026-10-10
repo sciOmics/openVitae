@@ -11,6 +11,7 @@ import datetime as dt
 import re
 import uuid
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Any
 
 import anyio
@@ -55,6 +56,9 @@ answers are not medical advice: suggest seeing a professional for anything worry
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
 USER_KEY = "openvitae_user_id"
+# Whom the tools answer for when the app calls them itself (the coach) rather than over /mcp,
+# where the access token says.
+ACTING_USER: ContextVar[uuid.UUID | None] = ContextVar("acting_user", default=None)
 
 
 def _compact(value: Any) -> Any:
@@ -123,8 +127,12 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
     async def run(ctx: Context, work: Callable[[Session, User], Any]) -> Any:
         """Run ``work`` in a worker thread with a database session and the person's own
         activity types and metrics."""
-        request = ctx.request_context.request
-        user_id = request.scope["state"][USER_KEY]
+        try:
+            user_id = ctx.request_context.request.scope["state"][USER_KEY]
+        except ValueError:  # called from inside the app, not over /mcp
+            user_id = ACTING_USER.get()
+            if user_id is None:
+                raise
 
         def job() -> Any:
             with session_factory() as db:

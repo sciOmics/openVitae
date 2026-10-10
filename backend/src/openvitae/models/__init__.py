@@ -4,6 +4,7 @@ from openvitae.models.activity import Activity, Gear
 from openvitae.models.base import Base
 from openvitae.models.catalog import CustomActivityType, CustomMetric
 from openvitae.models.chart import SavedChart
+from openvitae.models.coach import CoachMessage, CoachSettings
 from openvitae.models.connection import Connection, ConnectorItem
 from openvitae.models.fuel import FuelProduct
 from openvitae.models.goals import Goal, Milestone
@@ -26,6 +27,8 @@ __all__ = [
     "AuthSession",
     "Base",
     "BestEffort",
+    "CoachMessage",
+    "CoachSettings",
     "Connection",
     "ConnectorItem",
     "CustomActivityType",

@@ -1551,6 +1551,74 @@ export interface paths {
         patch: operations["update_chart_api_v1_charts__chart_id__patch"];
         trace?: never;
     };
+    "/api/v1/coach/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Coach Settings */
+        get: operations["read_coach_settings_api_v1_coach_settings_get"];
+        /**
+         * Save Coach Settings
+         * @description Which model the coach talks to and what it may look at. The key is stored encrypted.
+         */
+        put: operations["save_coach_settings_api_v1_coach_settings_put"];
+        post?: never;
+        /** Remove Coach Settings */
+        delete: operations["remove_coach_settings_api_v1_coach_settings_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Coach
+         * @description Ask the model to say it's ready: nothing from the log is sent.
+         */
+        post: operations["test_coach_api_v1_coach_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Messages
+         * @description The conversation, oldest first.
+         */
+        get: operations["list_messages_api_v1_coach_messages_get"];
+        put?: never;
+        /**
+         * Ask Coach
+         * @description Ask the coach. It looks things up with the tools for the kinds of data shared with it;
+         *     the question and answer are kept only once it has answered.
+         */
+        post: operations["ask_coach_api_v1_coach_messages_post"];
+        /** Clear Messages */
+        delete: operations["clear_messages_api_v1_coach_messages_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -1980,6 +2048,16 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** AskIn */
+        AskIn: {
+            /** Text */
+            text: string;
+        };
+        /** AskOut */
+        AskOut: {
+            question: components["schemas"]["CoachMessageOut"];
+            answer: components["schemas"]["CoachMessageOut"];
+        };
         /** AuthStatus */
         AuthStatus: {
             /** Setup Required */
@@ -2001,6 +2079,18 @@ export interface components {
              * @description FIT, GPX or TCX files, or .zip or .gz files holding them
              */
             files: string[];
+        };
+        /** CategoryOut */
+        CategoryOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "profile" | "training" | "body" | "symptoms" | "plans";
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
         };
         /** CategoryWeek */
         CategoryWeek: {
@@ -2094,6 +2184,69 @@ export interface components {
             /** Name */
             name?: string | null;
             spec?: components["schemas"]["ChartSpec"] | null;
+        };
+        /** CoachMessageOut */
+        CoachMessageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Text */
+            text: string;
+            /** Tools */
+            tools: components["schemas"]["ToolUseOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CoachSettingsIn */
+        CoachSettingsIn: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "openai" | "anthropic";
+            /** Base Url */
+            base_url?: string | null;
+            /** Model */
+            model: string;
+            /** Api Key */
+            api_key?: string | null;
+            /**
+             * Shared
+             * @default [
+             *       "profile",
+             *       "training",
+             *       "body",
+             *       "plans"
+             *     ]
+             */
+            shared: ("profile" | "training" | "body" | "symptoms" | "plans")[];
+        };
+        /** CoachSettingsOut */
+        CoachSettingsOut: {
+            /** Configured */
+            configured: boolean;
+            /** Provider */
+            provider: ("openai" | "anthropic") | null;
+            /** Base Url */
+            base_url: string | null;
+            /** Model */
+            model: string | null;
+            /** Has Key */
+            has_key: boolean;
+            /** Shared */
+            shared: ("profile" | "training" | "body" | "symptoms" | "plans")[];
+            /** Categories */
+            categories: components["schemas"]["CategoryOut"][];
         };
         /** CodeIn */
         CodeIn: {
@@ -4528,6 +4681,11 @@ export interface components {
             /** Up Next */
             up_next: boolean;
         };
+        /** TestOut */
+        TestOut: {
+            /** Reply */
+            reply: string;
+        };
         /** TokenIn */
         TokenIn: {
             /**
@@ -4574,6 +4732,17 @@ export interface components {
             expires_at: string | null;
             /** Last Used At */
             last_used_at: string | null;
+        };
+        /** ToolUseOut */
+        ToolUseOut: {
+            /** Name */
+            name: string;
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Result */
+            result: string;
         };
         /**
          * TrainingWindow
@@ -8366,6 +8535,168 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    read_coach_settings_api_v1_coach_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachSettingsOut"];
+                };
+            };
+        };
+    };
+    save_coach_settings_api_v1_coach_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_coach_settings_api_v1_coach_settings_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    test_coach_api_v1_coach_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestOut"];
+                };
+            };
+        };
+    };
+    list_messages_api_v1_coach_messages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachMessageOut"][];
+                };
+            };
+        };
+    };
+    ask_coach_api_v1_coach_messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_messages_api_v1_coach_messages_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

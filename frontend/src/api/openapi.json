@@ -5120,6 +5120,179 @@
         }
       }
     },
+    "/api/v1/coach/settings": {
+      "get": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Read Coach Settings",
+        "operationId": "read_coach_settings_api_v1_coach_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachSettingsOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Save Coach Settings",
+        "description": "Which model the coach talks to and what it may look at. The key is stored encrypted.",
+        "operationId": "save_coach_settings_api_v1_coach_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoachSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoachSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Remove Coach Settings",
+        "operationId": "remove_coach_settings_api_v1_coach_settings_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/coach/test": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Test Coach",
+        "description": "Ask the model to say it's ready: nothing from the log is sent.",
+        "operationId": "test_coach_api_v1_coach_test_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/coach/messages": {
+      "get": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "List Messages",
+        "description": "The conversation, oldest first.",
+        "operationId": "list_messages_api_v1_coach_messages_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CoachMessageOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Messages Api V1 Coach Messages Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Ask Coach",
+        "description": "Ask the coach. It looks things up with the tools for the kinds of data shared with it;\nthe question and answer are kept only once it has answered.",
+        "operationId": "ask_coach_api_v1_coach_messages_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Clear Messages",
+        "operationId": "clear_messages_api_v1_coach_messages_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -6628,6 +6801,37 @@
         "title": "ActivityUpdate",
         "description": "Only the fields sent are changed; send null to clear an optional field."
       },
+      "AskIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "AskIn"
+      },
+      "AskOut": {
+        "properties": {
+          "question": {
+            "$ref": "#/components/schemas/CoachMessageOut"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/CoachMessageOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "AskOut"
+      },
       "AuthStatus": {
         "properties": {
           "setup_required": {
@@ -6684,6 +6888,36 @@
           "files"
         ],
         "title": "Body_upload_recordings_api_v1_activity_files_post"
+      },
+      "CategoryOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "profile",
+              "training",
+              "body",
+              "symptoms",
+              "plans"
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "description"
+        ],
+        "title": "CategoryOut"
       },
       "CategoryWeek": {
         "properties": {
@@ -6926,6 +7160,197 @@
         },
         "type": "object",
         "title": "ChartUpdate"
+      },
+      "CoachMessageOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolUseOut"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "text",
+          "tools",
+          "created_at"
+        ],
+        "title": "CoachMessageOut"
+      },
+      "CoachSettingsIn": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "anthropic"
+            ],
+            "title": "Provider"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "shared": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "profile",
+                "training",
+                "body",
+                "symptoms",
+                "plans"
+              ]
+            },
+            "type": "array",
+            "title": "Shared",
+            "default": [
+              "profile",
+              "training",
+              "body",
+              "plans"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "CoachSettingsIn"
+      },
+      "CoachSettingsOut": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "openai",
+                  "anthropic"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "has_key": {
+            "type": "boolean",
+            "title": "Has Key"
+          },
+          "shared": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "profile",
+                "training",
+                "body",
+                "symptoms",
+                "plans"
+              ]
+            },
+            "type": "array",
+            "title": "Shared"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryOut"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured",
+          "provider",
+          "base_url",
+          "model",
+          "has_key",
+          "shared",
+          "categories"
+        ],
+        "title": "CoachSettingsOut"
       },
       "CodeIn": {
         "properties": {
@@ -15729,6 +16154,19 @@
         ],
         "title": "TemplateOut"
       },
+      "TestOut": {
+        "properties": {
+          "reply": {
+            "type": "string",
+            "title": "Reply"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reply"
+        ],
+        "title": "TestOut"
+      },
       "TokenIn": {
         "properties": {
           "name": {
@@ -15837,6 +16275,30 @@
           "last_used_at"
         ],
         "title": "TokenOut"
+      },
+      "ToolUseOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "arguments",
+          "result"
+        ],
+        "title": "ToolUseOut"
       },
       "TrainingWindow": {
         "properties": {

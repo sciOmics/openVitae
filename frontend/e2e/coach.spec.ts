@@ -1,0 +1,86 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createActivity } from "./support/api";
+import { localDate } from "./support/dates";
+import { expect, test } from "./support/fixtures";
+import { expectToast, openMore } from "./support/ui";
+
+type ChatRequest = { tools?: { function: { name: string } }[]; messages: { role: string; content: string | null }[] };
+
+/**
+ * A stand-in for an OpenAI-compatible model on this computer: it asks for the weekly report,
+ * then answers; a request without tools (the connection test) just gets "Ready."
+ */
+async function fakeModel(): Promise<{ server: Server; url: string; requests: ChatRequest[] }> {
+  const requests: ChatRequest[] = [];
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      const chat = JSON.parse(body) as ChatRequest;
+      requests.push(chat);
+      const looked = chat.messages.some((m) => m.role === "tool");
+      const message = !chat.tools
+        ? { role: "assistant", content: "Ready." }
+        : looked
+          ? { role: "assistant", content: "You ran 8.0 km this week, all of it easy." }
+          : {
+              role: "assistant",
+              content: null,
+              tool_calls: [{ id: "c1", type: "function", function: { name: "weekly_report", arguments: "{}" } }],
+            };
+      response.setHeader("Content-Type", "application/json");
+      response.end(JSON.stringify({ choices: [{ message }] }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${port}/v1`, requests };
+}
+
+test("coach: set up with a model on the network, then asked about the week", async ({ page }) => {
+  const model = await fakeModel();
+  try {
+    await createActivity(page.request, {
+      type: "run",
+      date: localDate(0),
+      distance_m: 8000,
+      duration_s: 2700,
+      rpe: 3,
+      extra: {},
+    });
+    await page.goto("/");
+    await openMore(page, "Coach");
+    await page.getByRole("link", { name: "Set it up in Settings" }).click();
+
+    const card = page.locator(".mantine-Card-root", { hasText: "What it may look at" });
+    await card.getByLabel("Address").fill(model.url);
+    await card.getByLabel("Model name").fill("fake-model");
+    await card.getByRole("button", { name: "Save coach" }).click();
+    await expectToast(page, "Coach saved");
+    await card.getByRole("button", { name: "Test" }).click();
+    await expect(card.getByText("Ready.")).toBeVisible();
+
+    await openMore(page, "Coach");
+    await page.getByLabel("Your question").fill("How was my week?");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("You ran 8.0 km this week, all of it easy.")).toBeVisible();
+    await expect(page.getByText("Looked at a weekly report")).toBeVisible();
+    await page.getByRole("button", { name: "Show what was sent" }).click();
+    await expect(page.locator("pre", { hasText: "run_distance_m" })).toBeVisible();
+
+    // The model got the instructions and only the tools for what's shared (symptoms aren't,
+    // by default), and the connection test sent nothing from the log.
+    const asked = model.requests.find((r) => r.tools)!;
+    expect(asked.messages[0].content).toContain("You are the coach in openVitae");
+    const tools = asked.tools!.map((t) => t.function.name);
+    expect(tools).toContain("weekly_report");
+    expect(tools).not.toContain("list_symptoms");
+    expect(model.requests[0].messages.map((m) => m.content)).toEqual([
+      "Reply with one short sentence.",
+      "Say that you're ready.",
+    ]);
+  } finally {
+    model.server.close();
+  }
+});

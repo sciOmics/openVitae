@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from openvitae import __version__
 from openvitae.api.routes import api_router
 from openvitae.assistant import mount_assistant
+from openvitae.coach import post_json as coach_post
 from openvitae.config import Settings, get_settings
 from openvitae.db import create_db_engine
 from openvitae.middleware import install_middleware
@@ -67,6 +68,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.garmin_opener = open_session
     app.state.run_background = _in_background
     app.state.notify_sender = send_notification
+    # How the coach reaches its model (tests swap in a fake).
+    app.state.coach_post = coach_post
 
     install_middleware(app)
     app.include_router(api_router, prefix="/api")
