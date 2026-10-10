@@ -16202,6 +16202,10 @@
               }
             ],
             "title": "Fat Target G"
+          },
+          "onboarded": {
+            "type": "boolean",
+            "title": "Onboarded"
           }
         },
         "type": "object",
@@ -16220,7 +16224,8 @@
           "calorie_target",
           "protein_target_g",
           "carbs_target_g",
-          "fat_target_g"
+          "fat_target_g",
+          "onboarded"
         ],
         "title": "ProfileOut"
       },
@@ -16431,6 +16436,17 @@
               }
             ],
             "title": "Fat Target G"
+          },
+          "onboarded": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarded"
           }
         },
         "type": "object",

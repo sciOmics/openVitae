@@ -2,9 +2,7 @@ import {
   Alert,
   Button,
   Card,
-  Input,
   NumberInput,
-  SegmentedControl,
   Select,
   SimpleGrid,
   Skeleton,
@@ -12,27 +10,18 @@ import {
   Switch,
   Text,
   TextInput,
-  type SegmentedControlProps,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import type { Profile } from "../../api/client";
 import { useProfile, useUpdateProfile } from "../../api/profile";
+import { Choice } from "./Choice";
 
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
 
 function feetAndInches(cm: number): string {
   const inches = Math.round(cm / 2.54);
   return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
-}
-
-/** A labelled set of buttons for picking one option. */
-function Choice({ label, ...props }: { label: string } & SegmentedControlProps) {
-  return (
-    <Input.Wrapper label={label}>
-      <SegmentedControl fullWidth {...props} />
-    </Input.Wrapper>
-  );
 }
 
 export function ProfileCard() {

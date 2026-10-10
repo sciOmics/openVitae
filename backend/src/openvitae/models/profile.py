@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import ForeignKey, String, false
+from sqlalchemy import ForeignKey, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from openvitae.models.base import Base, Timestamps
@@ -36,3 +36,6 @@ class Profile(Timestamps, Base):
     protein_target_g: Mapped[float | None]
     carbs_target_g: Mapped[float | None]
     fat_target_g: Mapped[float | None]
+    # Whether the welcome steps after setup are done (or skipped). Accounts from before them
+    # count as done.
+    onboarded: Mapped[bool] = mapped_column(default=False, server_default=true())

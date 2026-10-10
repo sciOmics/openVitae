@@ -46,6 +46,8 @@ class ProfileOut(BaseModel):
     protein_target_g: float | None
     carbs_target_g: float | None
     fat_target_g: float | None
+    # Whether the welcome steps after setup are done (or skipped).
+    onboarded: bool
 
 
 class ProfileUpdate(BaseModel):
@@ -64,6 +66,7 @@ class ProfileUpdate(BaseModel):
     protein_target_g: GramsTarget | None = None
     carbs_target_g: GramsTarget | None = None
     fat_target_g: GramsTarget | None = None
+    onboarded: bool | None = None
 
 
 def new_profile(user: User, timezone: str | None = None) -> Profile:
@@ -99,6 +102,7 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         week_start=profile.week_start,
         weather_lookup=profile.weather_lookup,
         **{name: getattr(profile, name) for name in TARGETS},
+        onboarded=profile.onboarded,
     )
 
 

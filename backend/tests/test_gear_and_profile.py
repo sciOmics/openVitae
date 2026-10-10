@@ -70,6 +70,9 @@ def test_profile_defaults_and_updates(owner_client: TestClient):
     profile = owner_client.get("/api/v1/profile").json()
     assert profile["distance_unit"] == "km" and profile["weight_unit"] == "kg"
     assert profile["timezone"]
+    # A new account hasn't been through the welcome steps.
+    assert profile["onboarded"] is False
+    assert owner_client.patch("/api/v1/profile", json={"onboarded": True}).json()["onboarded"]
 
     updated = owner_client.patch(
         "/api/v1/profile",
@@ -97,6 +100,7 @@ def test_profile_defaults_and_updates(owner_client: TestClient):
         {"height_m": 18.0},
         {"max_hr": 60},
         {"timezone": None},
+        {"onboarded": None},
     ],
 )
 def test_profile_rejects_bad_values(owner_client: TestClient, fields):
