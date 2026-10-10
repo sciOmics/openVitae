@@ -234,7 +234,8 @@ def _routes(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, bool]:
     return dict(rows.all())
 
 
-def _out_one(db: Session, activity: Activity) -> ActivityOut:
+def activity_response(db: Session, activity: Activity) -> ActivityOut:
+    """One activity as the API returns it, with its derived counts."""
     ids = [activity.id]
     return activity_out(
         activity, _set_counts(db, ids).get(activity.id, 0), _routes(db, ids).get(activity.id)
@@ -284,7 +285,7 @@ def create_activity(
         if existing.user_id != user.id:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Id already in use")
         response.status_code = status.HTTP_200_OK  # a retried request
-        return _out_one(db, existing)
+        return activity_response(db, existing)
     _check_gear(db, user, body.gear_id)
     timezone = body.timezone or get_profile(db, user).timezone
     activity = Activity(
@@ -299,12 +300,12 @@ def create_activity(
     db.flush()
     link_activity(db, activity)
     db.commit()
-    return _out_one(db, activity)
+    return activity_response(db, activity)
 
 
 @router.get("/activities/{activity_id}")
 def read_activity(activity_id: uuid.UUID, user: CurrentUser, db: DbSession) -> ActivityOut:
-    return _out_one(db, get_owned(db, Activity, activity_id, user))
+    return activity_response(db, get_owned(db, Activity, activity_id, user))
 
 
 @router.patch("/activities/{activity_id}")
@@ -332,7 +333,7 @@ def update_activity(
         db.flush()
         link_activity(db, activity)
     db.commit()
-    return _out_one(db, activity)
+    return activity_response(db, activity)
 
 
 @router.delete("/activities/{activity_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -1248,6 +1248,50 @@
         }
       }
     },
+    "/api/v1/activity-files/{file_id}/separate": {
+      "post": {
+        "tags": [
+          "recordings"
+        ],
+        "summary": "Separate Recording File",
+        "description": "Undo a match: the recording becomes an activity of its own, with its samples and laps,\nand the activity it completed gets back the values it had before.",
+        "operationId": "separate_recording_file_api_v1_activity_files__file_id__separate_post",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Separated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/activity-files/{file_id}": {
       "get": {
         "tags": [
@@ -11109,6 +11153,10 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "matched": {
+            "type": "boolean",
+            "title": "Matched"
           }
         },
         "type": "object",
@@ -11118,7 +11166,8 @@
           "original_name",
           "size_bytes",
           "origin",
-          "created_at"
+          "created_at",
+          "matched"
         ],
         "title": "RecordingFile"
       },
@@ -11182,6 +11231,22 @@
           "code"
         ],
         "title": "SecondFactorIn"
+      },
+      "Separated": {
+        "properties": {
+          "original": {
+            "$ref": "#/components/schemas/ActivityOut"
+          },
+          "separated": {
+            "$ref": "#/components/schemas/ActivityOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "original",
+          "separated"
+        ],
+        "title": "Separated"
       },
       "Series": {
         "properties": {

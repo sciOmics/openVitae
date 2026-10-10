@@ -461,6 +461,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity-files/{file_id}/separate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Separate Recording File
+         * @description Undo a match: the recording becomes an activity of its own, with its samples and laps,
+         *     and the activity it completed gets back the values it had before.
+         */
+        post: operations["separate_recording_file_api_v1_activity_files__file_id__separate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activity-files/{file_id}": {
         parameters: {
             query?: never;
@@ -3111,6 +3132,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Matched */
+            matched: boolean;
         };
         /** RecoveryCodes */
         RecoveryCodes: {
@@ -3130,6 +3153,11 @@ export interface components {
         SecondFactorIn: {
             /** Code */
             code: string;
+        };
+        /** Separated */
+        Separated: {
+            original: components["schemas"]["ActivityOut"];
+            separated: components["schemas"]["ActivityOut"];
         };
         /** Series */
         Series: {
@@ -4756,6 +4784,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordingFile"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    separate_recording_file_api_v1_activity_files__file_id__separate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Separated"];
                 };
             };
             /** @description Validation Error */

@@ -262,32 +262,47 @@ def _default_gear(db: Session, user_id: uuid.UUID, type_: str, day: dt.date) -> 
 # --- Importing -------------------------------------------------------------------------------
 
 
+def _stored(value: Any) -> Any:
+    """A value as it can be kept in JSON (dates as ISO text)."""
+    return value.isoformat() if isinstance(value, dt.date | dt.datetime) else value
+
+
 def _complete(
     activity: Activity, parsed: ParsedActivity, day: dt.date, zone: str, source: str = SOURCE
-) -> None:
-    """Add a recording's measurements to an activity that already exists.
+) -> dict[str, Any]:
+    """Add a recording's measurements to an activity that already exists, and return the
+    values it replaced (to separate them again later).
 
     An activity entered by hand takes the device's measurements and start time; one that
     already has a recording keeps its own and only fills gaps. What only you know (type,
     title, effort, notes, gear) is never overwritten."""
+    replaced: dict[str, Any] = {}
+
+    def change(name: str, value: Any) -> None:
+        if getattr(activity, name) != value:
+            replaced.setdefault(name, _stored(getattr(activity, name)))
+            setattr(activity, name, value)
+
     by_hand = activity.source in MANUAL_SOURCES
     for name in DEVICE_FIELDS:
         value = plausible(name, getattr(parsed, name))
         if value is not None and (by_hand or getattr(activity, name) is None):
-            setattr(activity, name, value)
+            change(name, value)
     if by_hand or activity.start_at is None:
-        activity.start_at = parsed.start_at
-        activity.local_date = day
-        activity.timezone = zone
+        change("start_at", parsed.start_at)
+        change("local_date", day)
+        change("timezone", zone)
     for name in PERSONAL_FIELDS:
         value = plausible(name, getattr(parsed, name))
         if value is not None and getattr(activity, name) is None:
-            setattr(activity, name, value)
+            change(name, value)
     if parsed.device and "device" not in activity.extra:
         activity.extra = {**activity.extra, "device": parsed.device}
+        replaced["device"] = None
     if by_hand:
-        activity.source = source
-        activity.external_id = parsed.external_id
+        change("source", source)
+        change("external_id", parsed.external_id)
+    return replaced
 
 
 def _add_or_complete(
@@ -297,7 +312,9 @@ def _add_or_complete(
     profile_zone: str,
     exclude: set[uuid.UUID],
     source: str = SOURCE,
-) -> tuple[Activity, Status]:
+) -> tuple[Activity, Status, dict[str, Any] | None]:
+    """The activity for a recorded session: an existing one completed with it (with what was
+    replaced there), or a new one."""
     day, zone = local_timing(parsed, profile_zone)
     activity_type = resolve_type(parsed)
     existing = db.scalar(
@@ -318,10 +335,16 @@ def _add_or_complete(
         )
         existing = find_same_session(db, user.id, recorded, exclude=exclude)
     if existing is not None and existing.id not in exclude:
-        _complete(existing, parsed, day, zone, source)
+        replaced = _complete(existing, parsed, day, zone, source)
         db.flush()
-        return existing, "merged"
+        return existing, "merged", replaced
+    return _new_activity(db, user, parsed, day, zone, source), "added", None
 
+
+def _new_activity(
+    db: Session, user: User, parsed: ParsedActivity, day: dt.date, zone: str, source: str
+) -> Activity:
+    activity_type = resolve_type(parsed)
     activity = Activity(
         id=uuid7(),
         user_id=user.id,
@@ -338,7 +361,7 @@ def _add_or_complete(
     )
     db.add(activity)
     db.flush()
-    return activity, "added"
+    return activity
 
 
 LAP_FIELDS = (
@@ -443,10 +466,13 @@ def import_recording(
 
     outcomes: list[Outcome] = []
     activities: list[Activity] = []
+    replaced_first: dict[str, Any] | None = None
     for parsed in sessions:
-        activity, status = _add_or_complete(
+        activity, status, replaced = _add_or_complete(
             db, user, parsed, profile_zone, exclude={a.id for a in activities}
         )
+        if not activities:
+            replaced_first = replaced
         activities.append(activity)
         message = "; ".join(dict.fromkeys(parsed.notes)) or None
         outcomes.append(Outcome(name, status, message, activity.id))
@@ -464,6 +490,7 @@ def import_recording(
         recording_id=recording_id,
         path=relative,
         origin=origin,
+        replaced=replaced_first,
     )
     db.add(file)
     db.flush()
@@ -505,9 +532,76 @@ def import_summary(
     """An activity known only from a service's summary (no file to keep): added, or used to
     complete the activity logged for the same session. The caller commits."""
     profile_zone = get_profile(db, user).timezone  # before any change: creating it commits
-    activity, status = _add_or_complete(db, user, parsed, profile_zone, set(), source)
+    activity, status, _ = _add_or_complete(db, user, parsed, profile_zone, set(), source)
     link_activity(db, activity)
     return activity, status
+
+
+class CannotSeparate(Exception):
+    """Why a recording can't be separated from its activity; shown to the user."""
+
+
+# Values kept as text in ``ActivityFile.replaced``, and how to turn them back.
+_RESTORE = {"local_date": dt.date.fromisoformat, "start_at": dt.datetime.fromisoformat}
+
+
+def separate_recording(
+    db: Session, user: User, file: ActivityFile, files_dir: Path
+) -> tuple[Activity, Activity]:
+    """Undo a match: the recording becomes an activity of its own (with its samples and laps),
+    and the activity it completed gets back the values it had. The caller commits."""
+    if file.replaced is None:
+        raise CannotSeparate("This recording made its activity; there's nothing to separate")
+    try:
+        content = (files_dir / file.path).read_bytes()
+        sessions = parse(file.kind, content, fallback_id=f"{file.kind}:sha-{file.sha256[:24]}")
+    except FileNotFoundError:
+        raise CannotSeparate("The original file is missing from storage") from None
+    except FileProblem as error:
+        raise CannotSeparate(str(error)) from None
+    if len(sessions) != 1:
+        raise CannotSeparate("A recording of several sports can't be separated yet")
+    profile_zone = get_profile(db, user).timezone
+    original = db.get(Activity, file.activity_id)
+    for name, value in file.replaced.items():
+        if name == "device":
+            original.extra = {k: v for k, v in original.extra.items() if k != "device"}
+        else:
+            restore = _RESTORE.get(name)
+            setattr(original, name, restore(value) if restore and value is not None else value)
+    db.flush()  # the original gives back the recording's external id before the new one takes it
+
+    parsed = sessions[0]
+    day, zone = local_timing(parsed, profile_zone)
+    separated = _new_activity(db, user, parsed, day, zone, SOURCE)
+    file.activity_id = separated.id
+    file.replaced = None
+    stream = db.get(ActivityStream, original.id)
+    if stream is not None and stream.file_id == file.id:
+        db.add(
+            ActivityStream(
+                activity_id=separated.id,
+                file_id=file.id,
+                point_count=stream.point_count,
+                has_route=stream.has_route,
+                channels=stream.channels,
+                data=stream.data,
+            )
+        )
+        db.delete(stream)
+    laps = db.scalars(
+        select(ActivityLap).where(
+            ActivityLap.activity_id == original.id, ActivityLap.file_id == file.id
+        )
+    )
+    for lap in laps:
+        lap.activity_id = separated.id
+    db.flush()
+    # A second recording of a session never had its samples kept: keep them now.
+    _store_details(db, separated, parsed, file.id)
+    link_activity(db, original)
+    link_activity(db, separated)
+    return original, separated
 
 
 def remove_files(files_dir: Path, paths: list[str]) -> None:

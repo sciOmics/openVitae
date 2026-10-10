@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import JSON, ForeignKey, Index, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -33,6 +34,10 @@ class ActivityFile(UUIDPrimaryKey, Base):
     path: Mapped[str] = mapped_column(String(300))
     # How it arrived: upload | folder | a connector's name.
     origin: Mapped[str] = mapped_column(String(20), default="upload")
+    # When it completed an activity that already existed: the values it replaced there
+    # ({"distance_m": 5300, ...}), so the two can be separated again. None when the
+    # recording made its activity.
+    replaced: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
