@@ -1284,6 +1284,48 @@ export interface paths {
         patch: operations["update_milestone_api_v1_milestones__milestone_id__patch"];
         trace?: never;
     };
+    "/api/v1/insights/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Training Load
+         * @description Session load (effort times minutes, so every kind of training counts in the same unit) per
+         *     day, with fitness (28-day) and fatigue (7-day) averages and their ratio, and per week.
+         */
+        get: operations["training_load_api_v1_insights_load_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recovery
+         * @description Overnight HRV and resting heart rate: each day's reading, its 7-day average, and the
+         *     normal range from the 60 days before (mean ± one standard deviation).
+         */
+        get: operations["recovery_api_v1_insights_recovery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -2395,6 +2437,47 @@ export interface components {
             /** Duration S */
             duration_s: number | null;
         };
+        /** LoadDay */
+        LoadDay: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Load */
+            load: number;
+            /** Acute */
+            acute: number;
+            /** Chronic */
+            chronic: number;
+            /** Ratio */
+            ratio: number | null;
+        };
+        /** LoadSeries */
+        LoadSeries: {
+            /** Days */
+            days: components["schemas"]["LoadDay"][];
+            /** Weeks */
+            weeks: components["schemas"]["LoadWeek"][];
+        };
+        /** LoadWeek */
+        LoadWeek: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Load */
+            load: number;
+            /** Sessions */
+            sessions: number;
+            /** Unrated */
+            unrated: number;
+            /** By Category */
+            by_category: {
+                [key: string]: number;
+            };
+        };
         /** LoginIn */
         LoginIn: {
             /** Username */
@@ -3139,6 +3222,38 @@ export interface components {
         RecoveryCodes: {
             /** Recovery Codes */
             recovery_codes: string[];
+        };
+        /** RecoveryMetric */
+        RecoveryMetric: {
+            /** Metric */
+            metric: string;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Better
+             * @enum {string}
+             */
+            better: "up" | "down" | "none";
+            /** Points */
+            points: components["schemas"]["RecoveryPoint"][];
+        };
+        /** RecoveryPoint */
+        RecoveryPoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Value */
+            value: number;
+            /** Average 7D */
+            average_7d: number;
+            /** Normal Low */
+            normal_low: number | null;
+            /** Normal High */
+            normal_high: number | null;
         };
         /** RowProblem */
         RowProblem: {
@@ -6909,6 +7024,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MilestoneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    training_load_api_v1_insights_load_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoadSeries"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recovery_api_v1_insights_recovery_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryMetric"][];
                 };
             };
             /** @description Validation Error */

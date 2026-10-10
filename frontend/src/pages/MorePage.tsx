@@ -2,6 +2,7 @@ import { Card, Container, NavLink, Stack, Title } from "@mantine/core";
 import {
   IconBarbell,
   IconBottle,
+  IconChartLine,
   IconChevronRight,
   IconFirstAidKit,
   IconFlag,
@@ -13,6 +14,12 @@ import {
 import { Link } from "react-router";
 
 const LINKS = [
+  {
+    to: "/insights",
+    label: "Load and recovery",
+    description: "Training load over the weeks, HRV and resting heart rate",
+    icon: IconChartLine,
+  },
   {
     to: "/goals",
     label: "Goals and milestones",

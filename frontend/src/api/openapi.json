@@ -4316,6 +4316,146 @@
         }
       }
     },
+    "/api/v1/insights/load": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Training Load",
+        "description": "Session load (effort times minutes, so every kind of training counts in the same unit) per\nday, with fitness (28-day) and fatigue (7-day) averages and their ratio, and per week.",
+        "operationId": "training_load_api_v1_insights_load_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadSeries"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/recovery": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Recovery",
+        "description": "Overnight HRV and resting heart rate: each day's reading, its 7-day average, and the\nnormal range from the 60 days before (mean \u00b1 one standard deviation).",
+        "operationId": "recovery_api_v1_insights_recovery_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecoveryMetric"
+                  },
+                  "title": "Response Recovery Api V1 Insights Recovery Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -8563,6 +8703,108 @@
         ],
         "title": "LinkedActivity"
       },
+      "LoadDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "load": {
+            "type": "number",
+            "title": "Load"
+          },
+          "acute": {
+            "type": "number",
+            "title": "Acute"
+          },
+          "chronic": {
+            "type": "number",
+            "title": "Chronic"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ratio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "load",
+          "acute",
+          "chronic",
+          "ratio"
+        ],
+        "title": "LoadDay"
+      },
+      "LoadSeries": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/LoadDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/LoadWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "weeks"
+        ],
+        "title": "LoadSeries"
+      },
+      "LoadWeek": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "load": {
+            "type": "number",
+            "title": "Load"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "unrated": {
+            "type": "integer",
+            "title": "Unrated"
+          },
+          "by_category": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "By Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "load",
+          "sessions",
+          "unrated",
+          "by_category"
+        ],
+        "title": "LoadWeek"
+      },
       "LoginIn": {
         "properties": {
           "username": {
@@ -11186,6 +11428,95 @@
           "recovery_codes"
         ],
         "title": "RecoveryCodes"
+      },
+      "RecoveryMetric": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "title": "Metric"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "better": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "none"
+            ],
+            "title": "Better"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/RecoveryPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "name",
+          "unit",
+          "better",
+          "points"
+        ],
+        "title": "RecoveryMetric"
+      },
+      "RecoveryPoint": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "average_7d": {
+            "type": "number",
+            "title": "Average 7D"
+          },
+          "normal_low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal Low"
+          },
+          "normal_high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normal High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "value",
+          "average_7d",
+          "normal_low",
+          "normal_high"
+        ],
+        "title": "RecoveryPoint"
       },
       "RowProblem": {
         "properties": {

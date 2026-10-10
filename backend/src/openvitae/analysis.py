@@ -40,3 +40,23 @@ def estimated_1rm(load: float, reps: int) -> float | None:
     if load <= 0 or reps < 1 or reps > MAX_REPS_FOR_1RM:
         return None
     return load if reps == 1 else load * (1 + reps / 30)
+
+
+def ewma(values: Sequence[float], span_days: float) -> list[float]:
+    """Exponentially weighted average of one value per day, with alpha = 2 / (span + 1): the
+    usual way to turn daily training load into fitness (28 days) and fatigue (7 days)."""
+    alpha = 2 / (span_days + 1)
+    averages: list[float] = []
+    for value in values:
+        averages.append(value if not averages else averages[-1] + alpha * (value - averages[-1]))
+    return averages
+
+
+def normal_range(values: Sequence[float], min_count: int = 14) -> tuple[float, float] | None:
+    """Mean ± one standard deviation, the usual "normal range" for HRV or resting heart rate;
+    None with fewer than ``min_count`` readings to judge by."""
+    if len(values) < min_count:
+        return None
+    mean = sum(values) / len(values)
+    spread = (sum((v - mean) ** 2 for v in values) / (len(values) - 1)) ** 0.5
+    return mean - spread, mean + spread
