@@ -72,3 +72,72 @@ def test_recovery_has_a_normal_range_from_the_weeks_before(client: TestClient):
     assert last["average_7d"] == pytest.approx(48, abs=1)
     resting = next(m for m in result if m["metric"] == "resting_hr")
     assert len(resting["points"]) == 40 and resting["better"] == "down"
+
+
+def test_the_week_against_the_four_before(client: TestClient):
+    monday = dt.date(2026, 9, 28)
+    log(client, monday, 50, 6)  # a run, 10 km below
+    client.patch(
+        f"/api/v1/activities/{client.get('/api/v1/activities').json()[0]['id']}",
+        json={"distance_m": 10_000},
+    )
+    log(client, monday + dt.timedelta(days=2), 60, 7, type="bjj")
+    log(client, monday + dt.timedelta(days=3), 30, None, type="yoga")
+    for week in range(1, 5):  # four weeks before: one 5 km run each
+        response = client.post(
+            "/api/v1/activities",
+            json={
+                "type": "run",
+                "date": (monday - dt.timedelta(weeks=week)).isoformat(),
+                "duration_s": 1800,
+                "distance_m": 5000,
+                "rpe": 5,
+                "extra": {},
+            },
+        )
+        assert response.status_code == 201
+    client.post(
+        "/api/v1/planned-workouts",
+        json=[
+            {"date": monday.isoformat(), "type": "run"},
+            {"date": (monday + dt.timedelta(days=5)).isoformat(), "type": "run"},
+        ],
+    )
+    client.post(
+        "/api/v1/measurements",
+        json=[
+            {"metric": "hrv", "value": 50, "date": (monday - dt.timedelta(days=3)).isoformat()},
+            {"metric": "hrv", "value": 44, "date": (monday + dt.timedelta(days=1)).isoformat()},
+            {"metric": "hrv", "value": 46, "date": (monday + dt.timedelta(days=2)).isoformat()},
+        ],
+    )
+    client.post(
+        "/api/v1/symptoms",
+        json={
+            "kind": "pain",
+            "body_area": "Left calf",
+            "severity": 3,
+            "started_on": (monday - dt.timedelta(days=10)).isoformat(),
+        },
+    )
+
+    # Any day of the week gives that week.
+    report = client.get(
+        "/api/v1/insights/week", params={"start": (monday + dt.timedelta(days=4)).isoformat()}
+    ).json()
+    assert (report["start"], report["end"]) == ("2026-09-28", "2026-10-04")
+    assert report["sessions"] == 3 and report["unrated"] == 1
+    assert report["duration_s"] == 140 * 60
+    assert [c["category"] for c in report["by_category"]] == [
+        "martial_arts",
+        "endurance",
+        "mobility",
+    ]
+    assert report["run_distance_m"] == 10_000 and report["run_distance_before_m"] == 5000
+    assert report["longest_run_m"] == 10_000
+    assert report["load"] == 6 * 50 + 7 * 60 and report["load_before"] == 5 * 30
+    assert (report["planned"], report["planned_done"]) == (2, 1)
+    hrv = next(n for n in report["numbers"] if n["metric"] == "hrv")
+    assert (hrv["this_week"], hrv["before"]) == (45, 50)
+    [calf] = report["symptoms"]
+    assert calf["body_area"] == "Left calf" and calf["resolved_on"] is None

@@ -1363,6 +1363,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Week Report
+         * @description One week (the one containing ``start``; by default this one) against the four before.
+         */
+        get: operations["week_report_api_v1_insights_week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -1763,6 +1783,15 @@ export interface components {
              * @description FIT, GPX or TCX files, or .zip or .gz files holding them
              */
             files: string[];
+        };
+        /** CategoryWeek */
+        CategoryWeek: {
+            /** Category */
+            category: string;
+            /** Sessions */
+            sessions: number;
+            /** Duration S */
+            duration_s: number;
         };
         /** CodeIn */
         CodeIn: {
@@ -3981,6 +4010,110 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WeekNumber */
+        WeekNumber: {
+            /** Metric */
+            metric: string;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Better
+             * @enum {string}
+             */
+            better: "up" | "down" | "none";
+            /** This Week */
+            this_week: number | null;
+            /** Before */
+            before: number | null;
+        };
+        /**
+         * WeekRecord
+         * @description A best effort from this week that is still your fastest.
+         */
+        WeekRecord: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Distance M */
+            distance_m: number;
+            /** Label */
+            label: string;
+            /** Seconds */
+            seconds: number;
+        };
+        /** WeekReport */
+        WeekReport: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Sessions */
+            sessions: number;
+            /** Duration S */
+            duration_s: number;
+            /** By Category */
+            by_category: components["schemas"]["CategoryWeek"][];
+            /** Run Distance M */
+            run_distance_m: number;
+            /** Run Distance Before M */
+            run_distance_before_m: number | null;
+            /** Longest Run M */
+            longest_run_m: number | null;
+            /** Load */
+            load: number;
+            /** Load Before */
+            load_before: number | null;
+            /** Unrated */
+            unrated: number;
+            /** Planned */
+            planned: number;
+            /** Planned Done */
+            planned_done: number;
+            /** Records */
+            records: components["schemas"]["WeekRecord"][];
+            /** Body Weight Change Kg */
+            body_weight_change_kg: number | null;
+            /** Numbers */
+            numbers: components["schemas"]["WeekNumber"][];
+            /** Symptoms */
+            symptoms: components["schemas"]["WeekSymptom"][];
+        };
+        /** WeekSymptom */
+        WeekSymptom: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Body Area */
+            body_area: string | null;
+            /** Severity */
+            severity: number | null;
+            /**
+             * Started On
+             * Format: date
+             */
+            started_on: string;
+            /** Resolved On */
+            resolved_on: string | null;
         };
         /**
          * WorkoutIn
@@ -7217,6 +7350,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoveryMetric"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    week_report_api_v1_insights_week_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekReport"];
                 };
             };
             /** @description Validation Error */

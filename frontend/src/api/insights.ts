@@ -12,6 +12,15 @@ export function useTrainingLoad(range: DateRange) {
   });
 }
 
+/** One week against the four before it; ``start`` is any day of the week. */
+export function useWeekReport(start: string) {
+  return useQuery({
+    queryKey: ["activities", "measurements", "insights", "week", start],
+    queryFn: () => unwrap(api.GET("/api/v1/insights/week", { params: { query: { start } } })),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useRecovery(range: DateRange) {
   return useQuery({
     queryKey: ["measurements", "insights", "recovery", range],

@@ -4529,6 +4529,57 @@
         }
       }
     },
+    "/api/v1/insights/week": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Week Report",
+        "description": "One week (the one containing ``start``; by default this one) against the four before.",
+        "operationId": "week_report_api_v1_insights_week_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -5973,6 +6024,29 @@
           "files"
         ],
         "title": "Body_upload_recordings_api_v1_activity_files_post"
+      },
+      "CategoryWeek": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "sessions",
+          "duration_s"
+        ],
+        "title": "CategoryWeek"
       },
       "CodeIn": {
         "properties": {
@@ -14011,6 +14085,296 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeekNumber": {
+        "properties": {
+          "metric": {
+            "type": "string",
+            "title": "Metric"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "better": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "none"
+            ],
+            "title": "Better"
+          },
+          "this_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "This Week"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric",
+          "name",
+          "unit",
+          "better",
+          "this_week",
+          "before"
+        ],
+        "title": "WeekNumber"
+      },
+      "WeekRecord": {
+        "properties": {
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "date",
+          "distance_m",
+          "label",
+          "seconds"
+        ],
+        "title": "WeekRecord",
+        "description": "A best effort from this week that is still your fastest."
+      },
+      "WeekReport": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S"
+          },
+          "by_category": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryWeek"
+            },
+            "type": "array",
+            "title": "By Category"
+          },
+          "run_distance_m": {
+            "type": "number",
+            "title": "Run Distance M"
+          },
+          "run_distance_before_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Distance Before M"
+          },
+          "longest_run_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longest Run M"
+          },
+          "load": {
+            "type": "number",
+            "title": "Load"
+          },
+          "load_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Before"
+          },
+          "unrated": {
+            "type": "integer",
+            "title": "Unrated"
+          },
+          "planned": {
+            "type": "integer",
+            "title": "Planned"
+          },
+          "planned_done": {
+            "type": "integer",
+            "title": "Planned Done"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/WeekRecord"
+            },
+            "type": "array",
+            "title": "Records"
+          },
+          "body_weight_change_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Weight Change Kg"
+          },
+          "numbers": {
+            "items": {
+              "$ref": "#/components/schemas/WeekNumber"
+            },
+            "type": "array",
+            "title": "Numbers"
+          },
+          "symptoms": {
+            "items": {
+              "$ref": "#/components/schemas/WeekSymptom"
+            },
+            "type": "array",
+            "title": "Symptoms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "sessions",
+          "duration_s",
+          "by_category",
+          "run_distance_m",
+          "run_distance_before_m",
+          "longest_run_m",
+          "load",
+          "load_before",
+          "unrated",
+          "planned",
+          "planned_done",
+          "records",
+          "body_weight_change_kg",
+          "numbers",
+          "symptoms"
+        ],
+        "title": "WeekReport"
+      },
+      "WeekSymptom": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "body_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Area"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "started_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Started On"
+          },
+          "resolved_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "body_area",
+          "severity",
+          "started_on",
+          "resolved_on"
+        ],
+        "title": "WeekSymptom"
       },
       "WorkoutIn": {
         "properties": {
