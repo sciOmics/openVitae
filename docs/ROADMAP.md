@@ -159,7 +159,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [ ] Multi-user accounts and OIDC single sign-on.
 - [ ] Generic CSV/XLSX import with column mapping.
 - [ ] A bundled exercise database from a source whose licence allows it.
-- [ ] Demo mode with generated data.
+- [x] Demo data: `openvitae demo` makes a new server's first account and fills it with a few months of made-up runs, rides, workouts with sets, martial arts, body numbers, supplements, meals and goals (`--zip` writes the same as an import file); it goes in through the usual checked import.
+- [ ] A public demo mode (read-only, reset each night).
 - [ ] Licence, CONTRIBUTING guide, issue templates, versioning and migration policy.
 - [ ] Security review: a first pass is done (automated scans, request and .zip size limits; see Architecture §9); a review by a person is still to come.
 
