@@ -65,3 +65,11 @@ export function useReadNote() {
       unwrap(api.POST("/api/v1/coach/read-note", { body })),
   });
 }
+
+/** The coach drafts planned workouts to choose from: nothing is planned. */
+export function useDraftPlan() {
+  return useMutation({
+    mutationFn: (body: { request: string; start: string; weeks: number }) =>
+      unwrap(api.POST("/api/v1/coach/draft-plan", { body })),
+  });
+}

@@ -23,6 +23,7 @@ from openvitae.coach import (
 )
 from openvitae.crypto import encrypt
 from openvitae.models import CoachMessage, CoachSettings, User
+from openvitae.services import plan_draft
 from openvitae.services.catalog import load_user_catalog
 from openvitae.services.note_log import (
     TOOL,
@@ -31,6 +32,7 @@ from openvitae.services.note_log import (
     reader_instructions,
     to_proposal,
 )
+from openvitae.services.plan_draft import PlanDraft, drafter_instructions, to_draft
 
 router = APIRouter(prefix="/coach", tags=["coach"])
 
@@ -356,3 +358,64 @@ async def read_note(
     except CoachFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Not read: {error}") from None
     return await anyio.to_thread.run_sync(_proposal, request, user.id, form, day)
+
+
+class DraftIn(BaseModel):
+    # What to plan, e.g. "two weeks: four runs a week, a long run on Sundays, two strength".
+    request: Annotated[str, Field(min_length=1, max_length=2000)]
+    # The first day to plan (default: tomorrow), and for how many weeks.
+    start: dt.date | None = None
+    weeks: Annotated[int, Field(ge=1, le=6)] = 2
+
+
+def _draft_context(
+    request: Request, user_id: uuid.UUID, start: dt.date | None, weeks: int
+) -> tuple[CoachSettings | None, str, dict[str, Any], dt.date, dt.date]:
+    with request.app.state.session_factory() as db:
+        user = db.get(User, user_id)
+        bind_user_catalog(*load_user_catalog(db, user_id))
+        entry = db.get(CoachSettings, user_id)
+        if entry is not None:
+            db.expunge(entry)
+        first = start or _today(db, user) + dt.timedelta(days=1)
+        last = first + dt.timedelta(days=7 * weeks - 1)
+        system, schema = drafter_instructions(db, user, first, last)
+        return entry, system, schema, first, last
+
+
+def _draft(request: Request, user_id: uuid.UUID, form: dict[str, Any], first, last) -> PlanDraft:
+    with request.app.state.session_factory() as db:
+        bind_user_catalog(*load_user_catalog(db, user_id))
+        return to_draft(db, db.get(User, user_id), form, first, last)
+
+
+@router.post("/draft-plan")
+async def draft_plan(
+    body: DraftIn, request: Request, user: CurrentUser, settings: AppSettings
+) -> PlanDraft:
+    """Draft planned workouts with the coach, for the person to pick from: nothing is planned.
+    Needs training and plans shared with the coach, as the recent weeks of training, what's
+    already planned and races ahead go to its model."""
+    entry, system, schema, first, last = await anyio.to_thread.run_sync(
+        _draft_context, request, user.id, body.start, body.weeks
+    )
+    if entry is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Set up the coach in Settings first")
+    if not {"training", "plans"} <= set(entry.shared):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Share training and plans with the coach (Settings) for it to draft a plan",
+        )
+    try:
+        form = await fill_in(
+            model_of(entry, settings),
+            request.app.state.coach_post,
+            system,
+            body.request.strip(),
+            plan_draft.TOOL,
+            plan_draft.TOOL_DESCRIPTION,
+            schema,
+        )
+    except CoachFailed as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Not drafted: {error}") from None
+    return await anyio.to_thread.run_sync(_draft, request, user.id, form, first, last)

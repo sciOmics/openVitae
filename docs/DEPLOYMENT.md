@@ -125,7 +125,7 @@ The coach (More → Coach) answers questions by looking things up in your log wi
 - **On your network:** a NAS can't run a useful model, but another computer can, with Ollama, LM Studio, llama.cpp or vLLM. Pick "OpenAI-compatible" and give its address, e.g. `http://192.168.1.20:11434/v1` for Ollama, and the model's name. Nothing leaves your network.
 - **A hosted service:** any OpenAI-compatible service, or Anthropic. What the coach looks up for your questions is sent to that service, so choose what it may look at in the same card.
 
-"Log a note" on the coach's page lets you write what you did ("bench 3x8 @ 135, 20 min easy bike, weighed 162.4") and check what the model found before anything is saved. "Test" checks the connection without sending anything from your log. A local model can take a while to answer; if answers fail after about a minute, raise the reverse-proxy rule's timeouts (section 4: the rule's Advanced settings, read timeout).
+"Draft" on the Plan page asks the coach for the next weeks' workouts to pick from. "Log a note" on the coach's page lets you write what you did ("bench 3x8 @ 135, 20 min easy bike, weighed 162.4") and check what the model found before anything is saved. "Test" checks the connection without sending anything from your log. A local model can take a while to answer; if answers fail after about a minute, raise the reverse-proxy rule's timeouts (section 4: the rule's Advanced settings, read timeout).
 
 ## Updating
 
