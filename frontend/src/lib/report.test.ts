@@ -5,8 +5,8 @@ const km = (metres: number) => `${(metres / 1000).toFixed(1)} km`;
 
 describe("compareWithUsual", () => {
   it("gives the change in percent, with its tone", () => {
-    expect(compareWithUsual(15_000, 12_000, "none", km)).toEqual({
-      text: "+25% on your usual 12.0 km",
+    expect(compareWithUsual(12_000, 9_600, "none", km)).toEqual({
+      text: "+25% on your usual 9.6 km",
       tone: "neutral",
     });
     expect(compareWithUsual(44, 50, "up", String)).toEqual({

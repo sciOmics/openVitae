@@ -2,7 +2,7 @@ import type { Tone } from "./insights";
 
 /**
  * This week against the usual (the average of the four weeks before), e.g. "+25% on your
- * usual 12.0 km". ``better`` says which way is good, for the tone; "none" stays neutral.
+ * usual 9.6 km". ``better`` says which way is good, for the tone; "none" stays neutral.
  */
 export function compareWithUsual(
   thisWeek: number | null | undefined,
