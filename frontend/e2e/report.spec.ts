@@ -8,8 +8,8 @@ test("the weekly report sets this week against the four before", async ({ page }
   await createActivity(page.request, {
     type: "run",
     date: localDate(0),
-    distance_m: 12_000,
-    duration_s: 4200,
+    distance_m: 9_600,
+    duration_s: 3400,
     rpe: 6,
     extra: {},
   });
@@ -39,8 +39,8 @@ test("the weekly report sets this week against the four before", async ({ page }
   await openMore(page, "Weekly report");
   await expect(page.getByText("This week", { exact: true })).toBeVisible();
   const training = page.locator(".mantine-Card-root", { hasText: "Training" });
-  await expect(training.getByText("12.0 km", { exact: true }).first()).toBeVisible();
-  await expect(training.getByText("+50% on your usual 8.0 km")).toBeVisible();
+  await expect(training.getByText("9.6 km", { exact: true }).first()).toBeVisible();
+  await expect(training.getByText("+20% on your usual 8.0 km")).toBeVisible();
   await expect(training.getByText("Martial arts")).toBeVisible();
   const recovery = page.locator(".mantine-Card-root", { hasText: "Body and recovery" });
   // Resting heart rate up is the wrong way.
