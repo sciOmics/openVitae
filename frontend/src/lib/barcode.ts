@@ -31,19 +31,37 @@ async function nativeReader(): Promise<DetectorClass | null> {
   }
 }
 
+type Ponyfill = typeof import("barcode-detector/ponyfill").BarcodeDetector;
+
+// ZXing's reader, set up once a visit: setting it up again would compile the WebAssembly again.
+let zxing: Promise<Ponyfill> | null = null;
+
+function zxingReader(): Promise<Ponyfill> {
+  zxing ??= Promise.all([
+    import("barcode-detector/ponyfill"),
+    import("zxing-wasm/reader/zxing_reader.wasm?url"),
+  ]).then(
+    ([{ BarcodeDetector, prepareZXingModule }, { default: wasmUrl }]) => {
+      // The WebAssembly comes from this server, not the package's default CDN.
+      prepareZXingModule({
+        overrides: {
+          locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? wasmUrl : prefix + path),
+        },
+      });
+      return BarcodeDetector;
+    },
+    (error: unknown) => {
+      zxing = null; // try again next time
+      throw error;
+    },
+  );
+  return zxing;
+}
+
 /** A reader for the barcodes on packets. */
 export async function loadDetector(): Promise<Detector> {
   const Native = await nativeReader();
   if (Native) return new Native({ formats: [...FORMATS] });
-  const [{ BarcodeDetector, prepareZXingModule }, { default: wasmUrl }] = await Promise.all([
-    import("barcode-detector/ponyfill"),
-    import("zxing-wasm/reader/zxing_reader.wasm?url"),
-  ]);
-  // The WebAssembly comes from this server, not the package's default CDN.
-  prepareZXingModule({
-    overrides: {
-      locateFile: (path: string, prefix: string) => (path.endsWith(".wasm") ? wasmUrl : prefix + path),
-    },
-  });
-  return new BarcodeDetector({ formats: [...FORMATS] });
+  const Reader = await zxingReader();
+  return new Reader({ formats: [...FORMATS] });
 }
