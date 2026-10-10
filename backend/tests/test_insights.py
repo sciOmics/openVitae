@@ -141,3 +141,53 @@ def test_the_week_against_the_four_before(client: TestClient):
     assert (hrv["this_week"], hrv["before"]) == (45, 50)
     [calf] = report["symptoms"]
     assert calf["body_area"] == "Left calf" and calf["resolved_on"] is None
+
+
+def test_what_came_before_a_symptom(client: TestClient):
+    onset = dt.date(2026, 9, 21)
+    shoes = client.post(
+        "/api/v1/gear",
+        json={"name": "Old trainers", "initial_distance_m": 600_000, "retire_at_m": 700_000},
+    ).json()
+
+    def run(day: dt.date, metres: int, terrain: str):
+        body = {
+            "type": "run",
+            "date": day.isoformat(),
+            "distance_m": metres,
+            "duration_s": metres * 0.33,
+            "rpe": 5,
+            "terrain": terrain,
+            "gear_id": shoes["id"],
+            "extra": {},
+        }
+        assert client.post("/api/v1/activities", json=body).status_code == 201
+
+    for week in range(3, 11):  # the eight weeks before the last two: 8 km a week on roads
+        run(onset - dt.timedelta(weeks=week), 8000, "road")
+    for day in (1, 4, 8, 11):  # the two weeks before: 40 km, on trails
+        run(onset - dt.timedelta(days=day), 10_000, "trail")
+    symptom = client.post(
+        "/api/v1/symptoms",
+        json={
+            "kind": "pain",
+            "body_area": "Right shin",
+            "severity": 4,
+            "started_on": onset.isoformat(),
+            "resolved_on": "2026-09-28",
+        },
+    ).json()
+
+    context = client.get(f"/api/v1/insights/symptoms/{symptom['id']}").json()
+    assert context["symptom"]["body_area"] == "Right shin"
+    before, usual = context["before"], context["usual"]
+    assert before["run_distance_m"] == 20_000 and usual["run_distance_m"] == 8000
+    assert before["terrain"] == {"trail": 20_000} and usual["terrain"] == {"road": 8000}
+    assert before["longest_run_m"] == 10_000
+    assert context["load_ratio"] > 1.3  # a sharp rise
+    [gear] = context["gear"]
+    assert (gear["name"], gear["runs"], gear["distance_m"]) == ("Old trainers", 4, 40_000)
+    assert gear["total_distance_m"] == 600_000 + 8 * 8000 + 40_000
+    weeks = context["weeks"]
+    assert weeks[-1]["week_start"] <= "2026-09-28" and len(weeks) >= 13
+    assert sum(w["run_distance_m"] for w in weeks) == 104_000

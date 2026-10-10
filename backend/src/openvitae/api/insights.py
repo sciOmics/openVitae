@@ -12,12 +12,23 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from openvitae.analysis import ewma, exponential_trend, normal_range
+from openvitae.api.common import get_owned
 from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
 from openvitae.api.measurements import _day_position
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
+from openvitae.api.symptoms import SymptomOut
+from openvitae.api.symptoms import _out as symptom_out
 from openvitae.catalog import activity_types, metrics
-from openvitae.models import Activity, BestEffort, Measurement, PlannedWorkout, Symptom, User
+from openvitae.models import (
+    Activity,
+    BestEffort,
+    Gear,
+    Measurement,
+    PlannedWorkout,
+    Symptom,
+    User,
+)
 from openvitae.services.efforts import DISTANCES
 from openvitae.services.planning import RUN_TYPES, status_of
 
@@ -432,4 +443,167 @@ def week_report(user: CurrentUser, db: DbSession, start: DateQuery = None) -> We
             )
             for s in symptoms
         ],
+    )
+
+
+# --- What came before a symptom ----------------------------------------------------------------
+
+# The days before a symptom started that are looked at, and the weeks before those that set
+# what was usual.
+LEAD_DAYS = 14
+USUAL_WEEKS = 8
+# Weeks of running shown before it started, for the chart.
+CHART_WEEKS = 12
+
+
+class TrainingWindow(BaseModel):
+    """Training over a stretch of days, per week so stretches of any length compare."""
+
+    days: int
+    run_distance_m: float
+    sessions: float
+    load: float
+    longest_run_m: float | None
+    # Running distance by terrain (road, trail…; "unknown" when not given), per week.
+    terrain: dict[str, float]
+
+
+class GearUse(BaseModel):
+    gear_id: uuid.UUID
+    name: str
+    runs: int
+    distance_m: float
+    # How far the gear had gone in all when the symptom started, from its starting distance.
+    total_distance_m: float
+    retire_at_m: float | None
+
+
+class SymptomActivity(BaseModel):
+    id: uuid.UUID
+    date: dt.date
+    type: str
+    title: str | None
+
+
+class WeekRunning(BaseModel):
+    week_start: dt.date
+    run_distance_m: float
+    load: float
+
+
+class SymptomContext(BaseModel):
+    symptom: SymptomOut
+    activity: SymptomActivity | None
+    # The two weeks before it started, against the eight weeks before those.
+    before: TrainingWindow
+    usual: TrainingWindow | None
+    # The load ratio on the day it started.
+    load_ratio: float | None
+    gear: list[GearUse]
+    weeks: list[WeekRunning]
+
+
+def _window(group: list[Activity], days: int) -> TrainingWindow:
+    weeks = days / 7
+    runs = [a for a in group if a.type in RUN_TYPES]
+    terrain: dict[str, float] = defaultdict(float)
+    for run in runs:
+        terrain[run.terrain or "unknown"] += (run.distance_m or 0) / weeks
+    return TrainingWindow(
+        days=days,
+        run_distance_m=round(sum(a.distance_m or 0 for a in runs) / weeks, 1),
+        sessions=round(len(group) / weeks, 1),
+        load=round(sum(_load(a) for a in group) / weeks, 1),
+        longest_run_m=max((a.distance_m for a in runs if a.distance_m), default=None),
+        terrain={k: round(v, 1) for k, v in terrain.items() if v},
+    )
+
+
+@router.get("/symptoms/{symptom_id}")
+def symptom_context(symptom_id: uuid.UUID, user: CurrentUser, db: DbSession) -> SymptomContext:
+    """What came before a symptom: training in the two weeks before it started against the
+    eight weeks before those, the load ratio on the day, the shoes and terrain, and weekly
+    running around it. For questions like "is this pain related to mileage or shoes?"."""
+    symptom = get_owned(db, Symptom, symptom_id, user)
+    today = _today(db, user)
+    onset = symptom.started_on
+    lead_start = onset - dt.timedelta(days=LEAD_DAYS)
+    usual_start = lead_start - dt.timedelta(weeks=USUAL_WEEKS)
+    chart_start = _week_start(
+        onset - dt.timedelta(weeks=CHART_WEEKS), get_profile(db, user).week_start
+    )
+    chart_end = max(min(symptom.resolved_on or today, today), onset)
+    activities = list(
+        db.scalars(
+            select(Activity).where(
+                Activity.user_id == user.id,
+                Activity.local_date.between(min(usual_start, chart_start), chart_end),
+            )
+        )
+    )
+    lead = [a for a in activities if lead_start <= a.local_date < onset]
+    earlier = [a for a in activities if usual_start <= a.local_date < lead_start]
+    any_earlier = db.scalar(
+        select(func.count())
+        .select_from(Activity)
+        .where(Activity.user_id == user.id, Activity.local_date < lead_start)
+    )
+
+    gear_ids = {a.gear_id for a in lead if a.gear_id and a.type in RUN_TYPES}
+    gear_use = []
+    for gear in db.scalars(select(Gear).where(Gear.id.in_(gear_ids))):
+        used = [a for a in lead if a.gear_id == gear.id and a.type in RUN_TYPES]
+        before_onset = db.scalar(
+            select(func.coalesce(func.sum(Activity.distance_m), 0)).where(
+                Activity.gear_id == gear.id, Activity.local_date < onset
+            )
+        )
+        gear_use.append(
+            GearUse(
+                gear_id=gear.id,
+                name=gear.name,
+                runs=len(used),
+                distance_m=round(sum(a.distance_m or 0 for a in used), 1),
+                total_distance_m=round(gear.initial_distance_m + before_onset, 1),
+                retire_at_m=gear.retire_at_m,
+            )
+        )
+    gear_use.sort(key=lambda g: -g.distance_m)
+
+    week_start = get_profile(db, user).week_start
+    weeks: dict[dt.date, WeekRunning] = {}
+    day = chart_start
+    while day <= chart_end:
+        key = _week_start(day, week_start)
+        weeks.setdefault(key, WeekRunning(week_start=key, run_distance_m=0, load=0))
+        day += dt.timedelta(days=7)
+    for activity in activities:
+        if not chart_start <= activity.local_date <= chart_end:
+            continue
+        week = weeks.setdefault(
+            _week_start(activity.local_date, week_start),
+            WeekRunning(
+                week_start=_week_start(activity.local_date, week_start), run_distance_m=0, load=0
+            ),
+        )
+        if activity.type in RUN_TYPES:
+            week.run_distance_m = round(week.run_distance_m + (activity.distance_m or 0), 1)
+        week.load = round(week.load + _load(activity), 1)
+
+    ratio_day = training_load(user, db, onset, onset).days
+    related = db.get(Activity, symptom.activity_id) if symptom.activity_id else None
+    return SymptomContext(
+        symptom=symptom_out(symptom, today),
+        activity=(
+            SymptomActivity(
+                id=related.id, date=related.local_date, type=related.type, title=related.title
+            )
+            if related
+            else None
+        ),
+        before=_window(lead, LEAD_DAYS),
+        usual=_window(earlier, USUAL_WEEKS * 7) if any_earlier else None,
+        load_ratio=ratio_day[0].ratio if ratio_day else None,
+        gear=gear_use,
+        weeks=sorted(weeks.values(), key=lambda w: w.week_start),
     )

@@ -1383,6 +1383,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/symptoms/{symptom_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Symptom Context
+         * @description What came before a symptom: training in the two weeks before it started against the
+         *     eight weeks before those, the load ratio on the day, the shoes and terrain, and weekly
+         *     running around it. For questions like "is this pain related to mileage or shoes?".
+         */
+        get: operations["symptom_context_api_v1_insights_symptoms__symptom_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -2261,6 +2283,24 @@ export interface components {
             aliases?: string[] | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** GearUse */
+        GearUse: {
+            /**
+             * Gear Id
+             * Format: uuid
+             */
+            gear_id: string;
+            /** Name */
+            name: string;
+            /** Runs */
+            runs: number;
+            /** Distance M */
+            distance_m: number;
+            /** Total Distance M */
+            total_distance_m: number;
+            /** Retire At M */
+            retire_at_m: number | null;
         };
         /**
          * GoalIn
@@ -3728,6 +3768,36 @@ export interface components {
             /** Archived */
             archived?: boolean | null;
         };
+        /** SymptomActivity */
+        SymptomActivity: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Type */
+            type: string;
+            /** Title */
+            title: string | null;
+        };
+        /** SymptomContext */
+        SymptomContext: {
+            symptom: components["schemas"]["SymptomOut"];
+            activity: components["schemas"]["SymptomActivity"] | null;
+            before: components["schemas"]["TrainingWindow"];
+            usual: components["schemas"]["TrainingWindow"] | null;
+            /** Load Ratio */
+            load_ratio: number | null;
+            /** Gear */
+            gear: components["schemas"]["GearUse"][];
+            /** Weeks */
+            weeks: components["schemas"]["WeekRunning"][];
+        };
         /** SymptomIn */
         SymptomIn: {
             /**
@@ -3961,6 +4031,26 @@ export interface components {
             /** Last Used At */
             last_used_at: string | null;
         };
+        /**
+         * TrainingWindow
+         * @description Training over a stretch of days, per week so stretches of any length compare.
+         */
+        TrainingWindow: {
+            /** Days */
+            days: number;
+            /** Run Distance M */
+            run_distance_m: number;
+            /** Sessions */
+            sessions: number;
+            /** Load */
+            load: number;
+            /** Longest Run M */
+            longest_run_m: number | null;
+            /** Terrain */
+            terrain: {
+                [key: string]: number;
+            };
+        };
         /** TwoFactorSetup */
         TwoFactorSetup: {
             /** Secret */
@@ -4095,6 +4185,18 @@ export interface components {
             numbers: components["schemas"]["WeekNumber"][];
             /** Symptoms */
             symptoms: components["schemas"]["WeekSymptom"][];
+        };
+        /** WeekRunning */
+        WeekRunning: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Run Distance M */
+            run_distance_m: number;
+            /** Load */
+            load: number;
         };
         /** WeekSymptom */
         WeekSymptom: {
@@ -7383,6 +7485,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WeekReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    symptom_context_api_v1_insights_symptoms__symptom_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symptom_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymptomContext"];
                 };
             };
             /** @description Validation Error */

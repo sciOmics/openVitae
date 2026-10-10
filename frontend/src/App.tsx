@@ -21,6 +21,7 @@ import { SchedulePage } from "./pages/SchedulePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
 import { SupplementsPage } from "./pages/SupplementsPage";
+import { SymptomPage } from "./pages/SymptomPage";
 import { SymptomsPage } from "./pages/SymptomsPage";
 import { TemplateEditorPage } from "./pages/TemplateEditorPage";
 import { WorkoutSessionPage } from "./pages/WorkoutSessionPage";
@@ -91,6 +92,7 @@ export function App() {
         <Route path="more" element={<MorePage />} />
         <Route path="supplements" element={<SupplementsPage />} />
         <Route path="symptoms" element={<SymptomsPage />} />
+        <Route path="symptoms/:symptomId" element={<SymptomPage />} />
         <Route path="gear" element={<GearPage />} />
         <Route path="fuel" element={<FuelPage />} />
         <Route path="settings" element={<SettingsPage />} />

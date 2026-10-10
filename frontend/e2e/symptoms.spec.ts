@@ -28,11 +28,19 @@ test("logging a symptom from the run it came from, then marking it over", async 
 
   await openMore(page, "Symptoms");
   const ongoing = page.locator(".mantine-Card-root", { hasText: "Ongoing" });
-  await ongoing.getByRole("button", { name: /Left knee pain/ }).click();
+  // A symptom opens on what came before it; Edit opens its form.
+  await ongoing.getByRole("link", { name: /Left knee pain/ }).click();
+  await expect(page.getByRole("heading", { name: "Left knee pain" })).toBeVisible();
+  await expect(page.getByText("The two weeks before it started")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Hill repeats/ })).toBeVisible();
+  await page.getByRole("button", { name: "Edit" }).click();
   const details = page.getByRole("dialog", { name: "Symptom" });
   await details.getByLabel("Over by").fill(localDate(-1));
   await details.getByRole("button", { name: "Save" }).click();
   await expectNoModal(page);
+  await expect(page.getByText(/ · 3 days$/)).toBeVisible();
+
+  await openMore(page, "Symptoms");
   const past = page.locator(".mantine-Card-root", { hasText: "Past" });
   await expect(past.getByText(/· 3 days$/)).toBeVisible();
   await expect(page.getByText("Ongoing", { exact: true })).toHaveCount(0);

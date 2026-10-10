@@ -4580,6 +4580,50 @@
         }
       }
     },
+    "/api/v1/insights/symptoms/{symptom_id}": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Symptom Context",
+        "description": "What came before a symptom: training in the two weeks before it started against the\neight weeks before those, the load ratio on the day, the shoes and terrain, and weekly\nrunning around it. For questions like \"is this pain related to mileage or shoes?\".",
+        "operationId": "symptom_context_api_v1_insights_symptoms__symptom_id__get",
+        "parameters": [
+          {
+            "name": "symptom_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Symptom Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymptomContext"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -7880,6 +7924,52 @@
         },
         "type": "object",
         "title": "GearUpdate"
+      },
+      "GearUse": {
+        "properties": {
+          "gear_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Gear Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "total_distance_m": {
+            "type": "number",
+            "title": "Total Distance M"
+          },
+          "retire_at_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retire At M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gear_id",
+          "name",
+          "runs",
+          "distance_m",
+          "total_distance_m",
+          "retire_at_m"
+        ],
+        "title": "GearUse"
       },
       "GoalIn": {
         "properties": {
@@ -13125,6 +13215,109 @@
         "type": "object",
         "title": "SupplementUpdate"
       },
+      "SymptomActivity": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "type",
+          "title"
+        ],
+        "title": "SymptomActivity"
+      },
+      "SymptomContext": {
+        "properties": {
+          "symptom": {
+            "$ref": "#/components/schemas/SymptomOut"
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SymptomActivity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "$ref": "#/components/schemas/TrainingWindow"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "load_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Ratio"
+          },
+          "gear": {
+            "items": {
+              "$ref": "#/components/schemas/GearUse"
+            },
+            "type": "array",
+            "title": "Gear"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekRunning"
+            },
+            "type": "array",
+            "title": "Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "symptom",
+          "activity",
+          "before",
+          "usual",
+          "load_ratio",
+          "gear",
+          "weeks"
+        ],
+        "title": "SymptomContext"
+      },
       "SymptomIn": {
         "properties": {
           "kind": {
@@ -13955,6 +14148,55 @@
         ],
         "title": "TokenOut"
       },
+      "TrainingWindow": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "run_distance_m": {
+            "type": "number",
+            "title": "Run Distance M"
+          },
+          "sessions": {
+            "type": "number",
+            "title": "Sessions"
+          },
+          "load": {
+            "type": "number",
+            "title": "Load"
+          },
+          "longest_run_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longest Run M"
+          },
+          "terrain": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Terrain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "run_distance_m",
+          "sessions",
+          "load",
+          "longest_run_m",
+          "terrain"
+        ],
+        "title": "TrainingWindow",
+        "description": "Training over a stretch of days, per week so stretches of any length compare."
+      },
       "TwoFactorSetup": {
         "properties": {
           "secret": {
@@ -14326,6 +14568,30 @@
           "symptoms"
         ],
         "title": "WeekReport"
+      },
+      "WeekRunning": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "run_distance_m": {
+            "type": "number",
+            "title": "Run Distance M"
+          },
+          "load": {
+            "type": "number",
+            "title": "Load"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "run_distance_m",
+          "load"
+        ],
+        "title": "WeekRunning"
       },
       "WeekSymptom": {
         "properties": {

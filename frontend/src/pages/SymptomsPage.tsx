@@ -1,13 +1,15 @@
 import { Alert, Badge, Button, Card, Center, Container, Divider, Group, Loader, Stack, Text, Title, UnstyledButton } from "@mantine/core";
 import { IconFirstAidKit, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import type { Symptom } from "../api/client";
 import { useSymptoms } from "../api/symptoms";
 import { SymptomFormModal } from "../components/symptoms/SymptomFormModal";
 import { formatDayLabel } from "../lib/dates";
 import { symptomName, symptomSpan } from "../lib/symptoms";
 
-function SymptomList({ title, symptoms, onOpen }: { title: string; symptoms: Symptom[]; onOpen: (s: Symptom) => void }) {
+/** Symptoms in a card; each opens its own page, with what came before it. */
+function SymptomList({ title, symptoms }: { title: string; symptoms: Symptom[] }) {
   if (symptoms.length === 0) return null;
   return (
     <Card withBorder padding="sm">
@@ -17,7 +19,7 @@ function SymptomList({ title, symptoms, onOpen }: { title: string; symptoms: Sym
       {symptoms.map((symptom, index) => (
         <div key={symptom.id}>
           {index > 0 && <Divider />}
-          <UnstyledButton display="block" w="100%" py={8} onClick={() => onOpen(symptom)}>
+          <UnstyledButton component={Link} to={`/symptoms/${symptom.id}`} display="block" w="100%" py={8}>
             <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
               <Stack gap={0} style={{ minWidth: 0 }}>
                 <Text fw={500}>{symptomName(symptom)}</Text>
@@ -77,8 +79,8 @@ export function SymptomsPage() {
             </Text>
           </Stack>
         )}
-        <SymptomList title="Ongoing" symptoms={all.filter((s) => s.ongoing)} onOpen={open} />
-        <SymptomList title="Past" symptoms={all.filter((s) => !s.ongoing)} onOpen={open} />
+        <SymptomList title="Ongoing" symptoms={all.filter((s) => s.ongoing)} />
+        <SymptomList title="Past" symptoms={all.filter((s) => !s.ongoing)} />
       </Stack>
       <SymptomFormModal
         opened={modal.opened}

@@ -21,6 +21,17 @@ export function useWeekReport(start: string) {
   });
 }
 
+/** What came before a symptom: training, shoes and terrain in the two weeks before it. */
+export function useSymptomContext(id: string) {
+  return useQuery({
+    queryKey: ["symptoms", "context", id],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/insights/symptoms/{symptom_id}", { params: { path: { symptom_id: id } } }),
+      ),
+  });
+}
+
 export function useRecovery(range: DateRange) {
   return useQuery({
     queryKey: ["measurements", "insights", "recovery", range],

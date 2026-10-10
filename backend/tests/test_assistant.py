@@ -93,3 +93,14 @@ def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
     records = call(c, token, "running_records")
     assert records[0]["label"] == "400 m"
     assert call(c, token, "get_profile")["timezone"] == "UTC"
+
+
+def test_symptom_context_over_mcp(owner_client: TestClient, token: str):
+    symptom = owner_client.post(
+        "/api/v1/symptoms",
+        json={"kind": "pain", "body_area": "Left heel", "severity": 2, "started_on": "2026-05-03"},
+    ).json()
+    context = call(
+        without_session(owner_client), token, "symptom_context", symptom_id=symptom["id"]
+    )
+    assert context["symptom"]["body_area"] == "Left heel" and "before" in context
