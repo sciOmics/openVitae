@@ -9497,6 +9497,24 @@
         "title": "LoginResult",
         "description": "Either the signed-in user, or a request for the second-factor code."
       },
+      "MaxHeartRate": {
+        "properties": {
+          "bpm": {
+            "type": "integer",
+            "title": "Bpm"
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bpm",
+          "estimated"
+        ],
+        "title": "MaxHeartRate"
+      },
       "MeasurementIn": {
         "properties": {
           "id": {
@@ -12379,13 +12397,32 @@
             },
             "type": "array",
             "title": "Efficiency"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/WeekZones"
+            },
+            "type": "array",
+            "title": "Zones"
+          },
+          "max_hr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaxHeartRate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "predictions",
           "weeks",
-          "efficiency"
+          "efficiency",
+          "zones",
+          "max_hr"
         ],
         "title": "RunningInsights"
       },
@@ -15299,6 +15336,36 @@
           "resolved_on"
         ],
         "title": "WeekSymptom"
+      },
+      "WeekZones": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "easy_s": {
+            "type": "number",
+            "title": "Easy S"
+          },
+          "moderate_s": {
+            "type": "number",
+            "title": "Moderate S"
+          },
+          "hard_s": {
+            "type": "number",
+            "title": "Hard S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "easy_s",
+          "moderate_s",
+          "hard_s"
+        ],
+        "title": "WeekZones",
+        "description": "Running time in heart-rate zones: easy (zones 1 and 2), moderate (3), hard (4 and 5)."
       },
       "WorkoutIn": {
         "properties": {

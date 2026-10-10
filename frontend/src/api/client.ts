@@ -47,6 +47,7 @@ export type RunningInsights = components["schemas"]["RunningInsights"];
 export type RunningWeek = components["schemas"]["RunningWeek"];
 export type EfficiencyPoint = components["schemas"]["EfficiencyPoint"];
 export type ActivityAnalysis = components["schemas"]["ActivityAnalysis"];
+export type WeekZones = components["schemas"]["WeekZones"];
 export type NotificationSettings = components["schemas"]["NotificationsOut"];
 export type NotificationsInput = components["schemas"]["NotificationsIn"];
 export type ActivityInput = components["schemas"]["ActivityIn"];

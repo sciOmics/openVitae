@@ -14,10 +14,12 @@ from sqlalchemy.orm import Session
 from openvitae.analysis import (
     decoupling,
     efficiency,
+    estimated_max_hr,
     ewma,
     exponential_trend,
     normal_range,
     riegel,
+    zone_seconds,
 )
 from openvitae.api.common import get_owned
 from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
@@ -784,10 +786,43 @@ class EfficiencyPoint(BaseModel):
     trend: float
 
 
+class MaxHeartRate(BaseModel):
+    bpm: int
+    # Worked out from age (no maximum set in the profile).
+    estimated: bool
+
+
+class WeekZones(BaseModel):
+    """Running time in heart-rate zones: easy (zones 1 and 2), moderate (3), hard (4 and 5)."""
+
+    week_start: dt.date
+    easy_s: float
+    moderate_s: float
+    hard_s: float
+
+
 class RunningInsights(BaseModel):
     predictions: list[Prediction]
     weeks: list[RunningWeek]
     efficiency: list[EfficiencyPoint]
+    # Time in zones per week, from runs with heart-rate samples; empty without a max HR.
+    zones: list[WeekZones]
+    max_hr: MaxHeartRate | None
+
+
+def max_heart_rate(db: Session, user: User) -> MaxHeartRate | None:
+    """From the profile, else estimated from age."""
+    profile = get_profile(db, user)
+    if profile.max_hr:
+        return MaxHeartRate(bpm=profile.max_hr, estimated=False)
+    if profile.birth_date is None:
+        return None
+    today = _today(db, user)
+    born = profile.birth_date
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    if not 10 <= age <= 100:
+        return None
+    return MaxHeartRate(bpm=estimated_max_hr(age), estimated=True)
 
 
 @router.get("/running")
@@ -873,9 +908,30 @@ def running_insights(
         [value for _, value in measured],
         half_life_days=21,
     )
+    max_hr = max_heart_rate(db, user)
+    zones: dict[dt.date, WeekZones] = {}
+    if max_hr is not None:
+        for key in weeks:
+            zones[key] = WeekZones(week_start=key, easy_s=0, moderate_s=0, hard_s=0)
+        recorded = [run for run in runs if run.local_date >= start]
+        stored = db.scalars(
+            select(ActivityStream).where(ActivityStream.activity_id.in_([r.id for r in recorded]))
+        )
+        dates = {run.id: run.local_date for run in recorded}
+        for stream in stored:
+            columns = streams.decode(stream.data)
+            if not columns.get("hr"):
+                continue
+            seconds = zone_seconds(columns["t"], columns["hr"], max_hr.bpm)
+            week = zones[_week_start(dates[stream.activity_id], week_start)]
+            week.easy_s += seconds[0] + seconds[1]
+            week.moderate_s += seconds[2]
+            week.hard_s += seconds[3] + seconds[4]
     return RunningInsights(
         predictions=predictions,
         weeks=sorted(weeks.values(), key=lambda w: w.week_start),
+        zones=sorted(zones.values(), key=lambda w: w.week_start),
+        max_hr=max_hr,
         efficiency=[
             EfficiencyPoint(
                 activity_id=run.id,

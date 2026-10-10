@@ -142,3 +142,35 @@ def decoupling(
     if ratios[0] <= 0:
         return None
     return (ratios[0] - ratios[1]) / ratios[0] * 100
+
+
+# Heart-rate zones as shares of the maximum, the five most watches use by default; the first
+# two are easy, the third moderate, the last two hard.
+ZONE_FLOORS = (0.5, 0.6, 0.7, 0.8, 0.9)
+# A sample counts for at most this long (s) in time-based totals: longer gaps are pauses.
+MAX_SAMPLE_SPAN_S = 30
+
+
+def zone_seconds(
+    times: Sequence[float | None], heart_rates: Sequence[float | None], max_hr: float
+) -> list[float]:
+    """Seconds in each of the five zones (time below zone 1 isn't counted)."""
+    floors = [round(f * max_hr) for f in ZONE_FLOORS]
+    totals = [0.0] * len(floors)
+    for i in range(len(times) - 1):
+        t, hr, following = times[i], heart_rates[i], times[i + 1]
+        if t is None or hr is None or following is None:
+            continue
+        span = min(following - t, MAX_SAMPLE_SPAN_S)
+        if span <= 0:
+            continue
+        for zone in range(len(floors) - 1, -1, -1):
+            if hr >= floors[zone]:
+                totals[zone] += span
+                break
+    return totals
+
+
+def estimated_max_hr(age: int) -> int:
+    """Tanaka's estimate of maximum heart rate from age: 208 - 0.7 x age."""
+    return round(208 - 0.7 * age)

@@ -543,3 +543,17 @@ def test_the_devices_training_effect_is_kept_and_goes_with_the_recording(client:
     separated = client.post(f"/api/v1/activity-files/{file['id']}/separate").json()
     assert separated["original"]["extra"] == {}
     assert separated["separated"]["extra"]["aerobic_effect"] == 3.2
+
+
+def test_time_in_zones_per_week_from_recorded_runs(client: TestClient):
+    upload(client, ("run.fit", fit_activity()))  # heart rate 130 to 150 for 30 minutes
+    params = {"start": "2026-04-20", "end": "2026-05-03"}
+    without = client.get("/api/v1/insights/running", params=params).json()
+    assert without["max_hr"] is None and without["zones"] == []
+    client.patch("/api/v1/profile", json={"max_hr": 200})  # zones 2 and 3 split at 140
+    result = client.get("/api/v1/insights/running", params=params).json()
+    assert result["max_hr"] == {"bpm": 200, "estimated": False}
+    week = next(w for w in result["zones"] if w["week_start"] == "2026-04-27")
+    assert week["easy_s"] == pytest.approx(900, abs=60)
+    assert week["moderate_s"] == pytest.approx(900, abs=60)
+    assert week["hard_s"] == 0

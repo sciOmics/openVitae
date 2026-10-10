@@ -1,6 +1,7 @@
-import { createActivity } from "./support/api";
+import { createActivity, updateProfile, uploadRecording } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
+import { gpxRun, twoDaysAgo } from "./support/recordings";
 import { openMore } from "./support/ui";
 
 test("running: race predictions, distance per week and aerobic efficiency", async ({ page }) => {
@@ -30,4 +31,20 @@ test("running: race predictions, distance per week and aerobic efficiency", asyn
   await expect(predictions.getByRole("row", { name: /^10 km/ })).toContainText("47:57");
   await expect(page.getByRole("img", { name: /Running distance per week/ })).toBeVisible();
   await expect(page.getByRole("img", { name: /Aerobic efficiency/ })).toBeVisible();
+});
+
+test("running: time in heart-rate zones per week", async ({ page }) => {
+  await page.goto("/");
+  await openMore(page, "Running");
+  const zones = page.locator(".mantine-Card-root", { hasText: "Time in heart-rate zones" });
+  await expect(zones).toContainText("Add your maximum heart rate");
+
+  // Heart rate cycles through 140-149: against a maximum of 210, 140-146 is zone 2 (easy) and
+  // 147-149 zone 3 (moderate).
+  await updateProfile(page.request, { max_hr: 210 });
+  await uploadRecording(page.request, "harbour-loop.gpx", gpxRun(twoDaysAgo()));
+  await page.reload();
+  await expect(zones).toContainText("Last four weeks: 70% easy, 30% moderate, 0% hard");
+  await expect(zones).toContainText("maximum heart rate, 210 bpm)");
+  await expect(zones.getByRole("img", { name: /heart-rate zones/ })).toBeVisible();
 });
