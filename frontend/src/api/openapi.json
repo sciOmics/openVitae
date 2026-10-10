@@ -9979,6 +9979,17 @@
             ],
             "title": "Birth Date"
           },
+          "max_hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hr"
+          },
           "timezone": {
             "type": "string",
             "title": "Timezone"
@@ -10029,6 +10040,7 @@
           "display_name",
           "height_m",
           "birth_date",
+          "max_hr",
           "timezone",
           "distance_unit",
           "weight_unit",
@@ -10078,6 +10090,20 @@
               }
             ],
             "title": "Birth Date"
+          },
+          "max_hr": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 250.0,
+                "minimum": 100.0,
+                "description": "Beats per minute"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hr"
           },
           "timezone": {
             "anyOf": [

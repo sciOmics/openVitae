@@ -20,15 +20,17 @@ MassUnit = Literal["kg", "lb"]
 TemperatureUnit = Literal["c", "f"]
 WeekStart = Literal["monday", "sunday"]
 Height = Annotated[float, Field(gt=0.5, lt=2.8, description="Metres")]
+MaxHeartRate = Annotated[int, Field(ge=100, le=250, description="Beats per minute")]
 DisplayName = Annotated[str, Field(min_length=1, max_length=128)]
 # Fields a PATCH may set to null; the rest can be changed but not cleared.
-CLEARABLE = frozenset({"height_m", "birth_date"})
+CLEARABLE = frozenset({"height_m", "birth_date", "max_hr"})
 
 
 class ProfileOut(BaseModel):
     display_name: str
     height_m: float | None
     birth_date: dt.date | None
+    max_hr: int | None
     timezone: str
     distance_unit: DistanceUnit
     weight_unit: MassUnit
@@ -41,6 +43,7 @@ class ProfileUpdate(BaseModel):
     display_name: DisplayName | None = None
     height_m: Height | None = None
     birth_date: dt.date | None = None
+    max_hr: MaxHeartRate | None = None
     timezone: TimeZoneName | None = None
     distance_unit: DistanceUnit | None = None
     weight_unit: MassUnit | None = None
@@ -73,6 +76,7 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         display_name=user.display_name,
         height_m=profile.height_m,
         birth_date=profile.birth_date,
+        max_hr=profile.max_hr,
         timezone=profile.timezone,
         distance_unit=profile.distance_unit,
         weight_unit=profile.weight_unit,

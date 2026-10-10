@@ -85,6 +85,9 @@ def test_profile_defaults_and_updates(owner_client: TestClient):
 
     assert owner_client.patch("/api/v1/profile", json={"height_m": None}).json()["height_m"] is None
 
+    assert owner_client.patch("/api/v1/profile", json={"max_hr": 186}).json()["max_hr"] == 186
+    assert owner_client.patch("/api/v1/profile", json={"max_hr": None}).json()["max_hr"] is None
+
 
 @pytest.mark.parametrize(
     "fields",
@@ -92,6 +95,7 @@ def test_profile_defaults_and_updates(owner_client: TestClient):
         {"timezone": "Nowhere/Land"},
         {"weight_unit": "stone"},
         {"height_m": 18.0},
+        {"max_hr": 60},
         {"timezone": None},
     ],
 )

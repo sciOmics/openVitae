@@ -90,7 +90,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] FIT, GPX and TCX import: upload under Activities → Import (files, or .zip and .gz files of them, including whole-account exports) or through the import folder, checked every few minutes, which moves each file to `imported/` or to `failed/` with a note. Originals are kept and can be downloaded; laps and second-by-second samples are stored; duplicates and other copies of a recording are recognised. Types come from the sport, or from a watch profile named like one of your types; the device's time zone is kept when travelling; default gear is assigned.
 - [x] Matching recordings to activities logged by hand or imported from the spreadsheet: same session when times overlap (or, for date-only entries, same day with distance within 5%). Device measurements fill in the activity; effort, notes, gear and type stay.
 - [ ] Undoing a match, and matching synced records (the Garmin backfill vs imported history).
-- [ ] Activity detail page: route, heart rate, pace and elevation charts, laps and splits, heart-rate zones.
+- [x] Activity detail page: the numbers, the route (drawn without map tiles), pace or speed, heart rate and elevation charts with a shared hover, splits per kilometre or mile and the device's laps, time in heart-rate zones (from a max heart rate in Settings, or estimated from age), notes, sets, symptoms and the original files.
 - [ ] Connector framework: configuration, status page, sync cursors, error reporting.
 - [ ] Garmin Connect: login with MFA in the web UI, token storage, scheduled and on-demand sync, throttled history backfill.
 - [ ] Activities from Garmin Connect: summary and original FIT file; strength sets; gear mapping.

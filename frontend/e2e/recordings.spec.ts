@@ -1,4 +1,4 @@
-import { createActivity } from "./support/api";
+import { createActivity, updateProfile } from "./support/api";
 import { dayLabel, localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { openTab } from "./support/ui";
@@ -51,6 +51,7 @@ async function importFiles(page: import("@playwright/test").Page, name: string, 
 }
 
 test("importing a recording adds a run with the device's measurements", async ({ page }) => {
+  await updateProfile(page.request, { max_hr: 190 });
   const start = twoDaysAgo();
   const day = localDate(0, start);
   const dialog = await importFiles(page, "harbour-loop.gpx", gpxRun(start));
@@ -59,6 +60,19 @@ test("importing a recording adds a run with the device's measurements", async ({
   await expect(dialog.getByText("New", { exact: true })).toBeVisible();
   await dialog.getByRole("link", { name: `${dayLabel(day)} · Run` }).click();
 
+  // The summary: the numbers, the route, charts along it, splits and heart-rate zones.
+  await expect(page.getByRole("heading", { name: "Harbour loop" })).toBeVisible();
+  await expect(page.getByText("3.60 km", { exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Route, north up" })).toBeVisible();
+  for (const chart of ["Pace", "Heart rate", "Elevation"]) {
+    await expect(page.getByRole("img", { name: `${chart} along the route` })).toBeVisible();
+  }
+  // Three whole kilometres and the last 600 m, under a header row.
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(5);
+  await expect(page.getByText("Zone 3 · Aerobic")).toBeVisible();
+  await expect(page.getByRole("link", { name: "harbour-loop.gpx" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Edit" }).click();
   await expect(page.getByRole("combobox", { name: "Type" })).toHaveValue("Run");
   await expect(page.getByLabel("Title")).toHaveValue("Harbour loop");
   await expect(page.getByLabel("Distance (km)")).toHaveValue("3.6");
@@ -95,8 +109,9 @@ test("a recording fills in the run you logged by hand and keeps your notes", asy
   await expect(dialog.getByText("Matched", { exact: true })).toBeVisible();
   await dialog.getByRole("link", { name: `${dayLabel(day)} · Run` }).click();
 
-  await expect(page.getByLabel("Distance (km)")).toHaveValue("3.6");
-  await expect(page.getByLabel("Notes")).toHaveValue("Windy along the water");
+  await expect(page.getByText("3.60 km", { exact: true })).toBeVisible();
+  await expect(page.getByText("RPE 6")).toBeVisible();
+  await expect(page.getByText("Windy along the water")).toBeVisible();
 });
 
 test("files that aren't recordings are explained", async ({ page }) => {

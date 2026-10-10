@@ -373,6 +373,7 @@ openVitae holds health data, and is designed to be safe when reachable from the 
 - API types are generated from the backend's OpenAPI schema (`scripts/gen-api.sh`). CI fails if they are out of date.
 - PWA: the app shell is cached for instant start. A workout in progress is saved on the device (IndexedDB) after every set and synced when the connection returns. Client-generated IDs mean retries can't duplicate sets. The server remains the source of truth.
 - Target platforms: iOS Safari (installed with Add to Home Screen) and Chromium-based Android browsers, including GrapheneOS's Vanadium. Both are tested before each release.
+- An activity opens on a read-only summary (`/activities/:id`); its form is at `/activities/:id/edit`. With samples, the summary shows the route drawn as an SVG line from the coordinates, with no map tiles (so positions never reach a map service); pace (speed for rides), heart rate and elevation as small charts on one distance axis that share a hover position; splits per kilometre or mile worked out from the samples, and the device's laps; and time in five heart-rate zones (50–100% of the maximum heart rate from the profile, or estimated from age as 208 − 0.7 × age). The original files can be downloaded from it.
 
 ## 12. Testing
 

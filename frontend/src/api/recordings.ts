@@ -1,5 +1,43 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ApiError, type UploadResult } from "./client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError, unwrap, type UploadResult } from "./client";
+
+// Under the activities key, so changing or deleting an activity refreshes them too.
+const recordingKey = (id: string, what: string) => ["activities", what, id] as const;
+// Enough samples for splits and zones to be accurate to a second or two on long runs.
+const STREAM_POINTS = 4000;
+
+export function useActivityStream(id: string, enabled = true) {
+  return useQuery({
+    queryKey: recordingKey(id, "stream"),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/activities/{activity_id}/stream", {
+          params: { path: { activity_id: id }, query: { max_points: STREAM_POINTS } },
+        }),
+      ),
+    enabled,
+  });
+}
+
+export function useActivityLaps(id: string) {
+  return useQuery({
+    queryKey: recordingKey(id, "laps"),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/activities/{activity_id}/laps", { params: { path: { activity_id: id } } }),
+      ),
+  });
+}
+
+export function useActivityFiles(id: string) {
+  return useQuery({
+    queryKey: recordingKey(id, "files"),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/activities/{activity_id}/files", { params: { path: { activity_id: id } } }),
+      ),
+  });
+}
 
 /** Send recordings (FIT, GPX or TCX files, or .zip and .gz files of them) to be imported. */
 async function uploadRecordings(files: File[]): Promise<UploadResult> {

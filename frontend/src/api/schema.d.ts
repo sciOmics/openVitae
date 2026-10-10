@@ -2773,6 +2773,8 @@ export interface components {
             height_m: number | null;
             /** Birth Date */
             birth_date: string | null;
+            /** Max Hr */
+            max_hr: number | null;
             /** Timezone */
             timezone: string;
             /**
@@ -2809,6 +2811,8 @@ export interface components {
             height_m?: number | null;
             /** Birth Date */
             birth_date?: string | null;
+            /** Max Hr */
+            max_hr?: number | null;
             /** Timezone */
             timezone?: string | null;
             /** Distance Unit */

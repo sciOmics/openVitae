@@ -22,11 +22,14 @@ export function EChart({
   option,
   height,
   label,
+  group,
 }: {
   option: ChartOption;
   height: number;
   /** What the chart shows, for screen readers. */
   label: string;
+  /** Charts in the same group share their hover position (same x values). */
+  group?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
@@ -35,6 +38,10 @@ export function EChart({
     const element = container.current!;
     const instance = echarts.init(element);
     chart.current = instance;
+    if (group) {
+      instance.group = group;
+      echarts.connect(group);
+    }
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(element);
     return () => {
@@ -42,7 +49,7 @@ export function EChart({
       instance.dispose();
       chart.current = null;
     };
-  }, []);
+  }, [group]);
 
   useEffect(() => {
     chart.current?.setOption(option, { notMerge: true });
