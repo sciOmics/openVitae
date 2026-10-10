@@ -96,3 +96,49 @@ def best_efforts(
         if best is not None:
             found[target] = (round(best[0], 1), round(best[1], 1))
     return found
+
+
+# Riegel's exponent: how much slower each doubling of distance is (1.06 suits most runners).
+RIEGEL_EXPONENT = 1.06
+
+
+def riegel(seconds: float, distance_m: float, target_m: float) -> float:
+    """A time over ``target_m``, predicted from one over ``distance_m`` (Riegel's formula)."""
+    return seconds * (target_m / distance_m) ** RIEGEL_EXPONENT
+
+
+def efficiency(distance_m: float, seconds: float, avg_hr: float) -> float | None:
+    """Aerobic efficiency: metres a minute for each heartbeat a minute. Higher is fitter at
+    the same effort."""
+    if distance_m <= 0 or seconds <= 0 or avg_hr <= 0:
+        return None
+    return (distance_m / (seconds / 60)) / avg_hr
+
+
+def decoupling(
+    times: Sequence[float | None],
+    distances: Sequence[float | None],
+    heart_rates: Sequence[float | None],
+) -> float | None:
+    """How much efficiency (speed per heartbeat) dropped from the first half of a run to the
+    second, in percent; under 5% is usually taken as aerobically fit for that run."""
+    points = [
+        (t, d, h)
+        for t, d, h in zip(times, distances, heart_rates, strict=True)
+        if t is not None and d is not None and h is not None and h > 0
+    ]
+    if len(points) < 20:
+        return None
+    middle = points[0][0] + (points[-1][0] - points[0][0]) / 2
+    halves = ([p for p in points if p[0] <= middle], [p for p in points if p[0] >= middle])
+    ratios = []
+    for half in halves:
+        span = half[-1][0] - half[0][0]
+        if span <= 0:
+            return None
+        speed = (half[-1][1] - half[0][1]) / span
+        heart = sum(p[2] for p in half) / len(half)
+        ratios.append(speed / heart)
+    if ratios[0] <= 0:
+        return None
+    return (ratios[0] - ratios[1]) / ratios[0] * 100

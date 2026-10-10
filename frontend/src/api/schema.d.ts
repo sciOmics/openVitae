@@ -1426,6 +1426,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Running Insights
+         * @description Race predictions from the last 12 weeks' best efforts (Riegel's formula), running per
+         *     week, and aerobic efficiency (speed per heartbeat) over time. By default the last 26 weeks.
+         */
+        get: operations["running_insights_api_v1_insights_running_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insights/activities/{activity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity Analysis
+         * @description Aerobic efficiency and decoupling for one run (or ride, walk…), when it has the data.
+         */
+        get: operations["activity_analysis_api_v1_insights_activities__activity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -1553,6 +1594,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityAnalysis */
+        ActivityAnalysis: {
+            /** Efficiency */
+            efficiency: number | null;
+            /** Decoupling Pct */
+            decoupling_pct: number | null;
+        };
         /**
          * ActivityIn
          * @description An activity as entered. Times are local to ``timezone`` (default: the profile's).
@@ -1865,6 +1913,23 @@ export interface components {
             label: string;
             /** Efforts */
             efforts: components["schemas"]["RecordEffort"][];
+        };
+        /** EfficiencyPoint */
+        EfficiencyPoint: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Efficiency */
+            efficiency: number;
+            /** Trend */
+            trend: number;
         };
         /** EffortOut */
         EffortOut: {
@@ -3134,6 +3199,29 @@ export interface components {
              */
             activity_id?: string | null;
         };
+        /** Prediction */
+        Prediction: {
+            /** Distance M */
+            distance_m: number;
+            /** Label */
+            label: string;
+            /** Seconds */
+            seconds: number;
+            /** From Distance M */
+            from_distance_m: number;
+            /** From Seconds */
+            from_seconds: number;
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+        };
         /** Prefill */
         Prefill: {
             template: components["schemas"]["TemplateOut"];
@@ -3433,6 +3521,29 @@ export interface components {
             line: number | null;
             /** Message */
             message: string;
+        };
+        /** RunningInsights */
+        RunningInsights: {
+            /** Predictions */
+            predictions: components["schemas"]["Prediction"][];
+            /** Weeks */
+            weeks: components["schemas"]["RunningWeek"][];
+            /** Efficiency */
+            efficiency: components["schemas"]["EfficiencyPoint"][];
+        };
+        /** RunningWeek */
+        RunningWeek: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Distance M */
+            distance_m: number;
+            /** Runs */
+            runs: number;
+            /** Longest M */
+            longest_m: number | null;
         };
         /** SecondFactorIn */
         SecondFactorIn: {
@@ -7628,6 +7739,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StrengthTrends"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    running_insights_api_v1_insights_running_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningInsights"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_analysis_api_v1_insights_activities__activity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityAnalysis"];
                 };
             };
             /** @description Validation Error */

@@ -3,7 +3,15 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from openvitae.analysis import best_efforts, estimated_1rm, ewma, normal_range
+from openvitae.analysis import (
+    best_efforts,
+    decoupling,
+    efficiency,
+    estimated_1rm,
+    ewma,
+    normal_range,
+    riegel,
+)
 
 from .test_strength import UPPER_A, exercises, log_workout, make_template, sets_from
 
@@ -86,3 +94,16 @@ def test_best_efforts_find_the_fastest_stretch():
     # after it: 800 m at 4 m/s, then 200 m at 3 m/s.
     paused_times = [t if t < 700 else t + 60 for t in times]
     assert best_efforts(paused_times, distances, [1000])[1000] == (266.8, 760.2)
+
+
+def test_riegel_efficiency_and_decoupling():
+    assert riegel(1200, 5000, 10_000) == pytest.approx(1200 * 2**1.06)
+    assert efficiency(10_000, 3000, 150) == pytest.approx(200 / 150)
+    assert efficiency(0, 3000, 150) is None
+    times = list(range(0, 3601, 10))
+    steady = [t * 3 for t in times]
+    # Same pace, heart rate drifting up 10% in the second half: about 9% decoupling.
+    drifting = [140 if t <= 1800 else 154 for t in times]
+    assert decoupling(times, steady, drifting) == pytest.approx(100 * (1 - 140 / 154), abs=0.5)
+    assert decoupling(times, steady, [140] * len(times)) == pytest.approx(0, abs=0.1)
+    assert decoupling(times[:5], steady[:5], [140] * 5) is None

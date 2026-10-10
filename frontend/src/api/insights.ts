@@ -40,6 +40,28 @@ export function useStrengthTrends() {
   });
 }
 
+export function useRunningInsights(range: DateRange) {
+  return useQuery({
+    queryKey: ["activities", "insights", "running", range],
+    queryFn: () => unwrap(api.GET("/api/v1/insights/running", { params: { query: range } })),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Aerobic efficiency and decoupling of one activity. */
+export function useActivityAnalysis(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["activities", "analysis", id],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/insights/activities/{activity_id}", {
+          params: { path: { activity_id: id } },
+        }),
+      ),
+    enabled,
+  });
+}
+
 export function useRecovery(range: DateRange) {
   return useQuery({
     queryKey: ["measurements", "insights", "recovery", range],

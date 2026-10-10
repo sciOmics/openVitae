@@ -110,7 +110,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [ ] Device training load (from Garmin).
 - [ ] Chart builder: any metric over time, overlays, smoothing, date ranges.
 - [x] Running records: the fastest 400 m, 1 km, mile, 5 km, 10 km, half and full marathon within each recorded run (interpolated between samples), ranked on the run's page and listed under More → Running records.
-- [ ] Running: race predictions from best efforts, time in heart-rate zones per week, aerobic efficiency (speed ÷ heart rate) and decoupling, volume trends.
+- [x] Running (More → Running): race predictions for 5 km to the marathon from the fastest efforts of the last 12 weeks (Riegel's formula, only from efforts a quarter to twice the distance), distance per week, and aerobic efficiency (speed ÷ heart rate) per run with its trend; each run's page shows its efficiency and pace:heart-rate decoupling.
+- [ ] Running: time in heart-rate zones per week.
 - [x] Strength trends (Workouts → Trends): sets per week by kind of exercise (push, pull, legs, core…) against the 12-week average, workouts a week and weeks in a row, and the bests beaten (estimated 1RM, heaviest, most reps, longest hold) in the unit they were lifted in.
 - [ ] Strength: sets per individual muscle (the library only knows the kind of exercise).
 - [x] Symptoms vs mileage, gear, terrain and load: each symptom's page shows the two weeks before it started against the eight weeks before those (running and load per week, longest run, the load ratio that day, terrain, the shoes and how far they'd gone), and weekly running around it with the symptom shaded.

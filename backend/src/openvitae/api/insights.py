@@ -11,7 +11,14 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from openvitae.analysis import ewma, exponential_trend, normal_range
+from openvitae.analysis import (
+    decoupling,
+    efficiency,
+    ewma,
+    exponential_trend,
+    normal_range,
+    riegel,
+)
 from openvitae.api.common import get_owned
 from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
 from openvitae.api.exercises import _summary as session_summary
@@ -23,6 +30,7 @@ from openvitae.api.symptoms import _out as symptom_out
 from openvitae.catalog import activity_types, metrics
 from openvitae.models import (
     Activity,
+    ActivityStream,
     BestEffort,
     Exercise,
     Gear,
@@ -32,6 +40,7 @@ from openvitae.models import (
     Symptom,
     User,
 )
+from openvitae.services import streams
 from openvitae.services.efforts import DISTANCES
 from openvitae.services.planning import RUN_TYPES, status_of
 
@@ -735,4 +744,174 @@ def strength_trends(
         weeks=sorted(weeks.values(), key=lambda w: w.week_start),
         records=records,
         weeks_in_a_row=in_a_row,
+    )
+
+
+# --- Running ----------------------------------------------------------------------------------
+
+PREDICT_FROM_WEEKS = 12
+# Race distances to predict, and how far from them an effort may be to predict them.
+PREDICTIONS = {5000: "5 km", 10_000: "10 km", 21_097.5: "Half marathon", 42_195: "Marathon"}
+SHORTEST_FRACTION = 1 / 4.5
+LONGEST_MULTIPLE = 2.0
+# Runs shorter than this say little about aerobic efficiency.
+EFFICIENCY_MIN_S = 20 * 60
+
+
+class Prediction(BaseModel):
+    distance_m: float
+    label: str
+    seconds: float
+    # The effort it's predicted from (a best effort within a run, or a whole run).
+    from_distance_m: float
+    from_seconds: float
+    from_date: dt.date
+    activity_id: uuid.UUID
+
+
+class RunningWeek(BaseModel):
+    week_start: dt.date
+    distance_m: float
+    runs: int
+    longest_m: float | None
+
+
+class EfficiencyPoint(BaseModel):
+    activity_id: uuid.UUID
+    date: dt.date
+    # Metres a minute for each heartbeat a minute, and its smoothed trend.
+    efficiency: float
+    trend: float
+
+
+class RunningInsights(BaseModel):
+    predictions: list[Prediction]
+    weeks: list[RunningWeek]
+    efficiency: list[EfficiencyPoint]
+
+
+@router.get("/running")
+def running_insights(
+    user: CurrentUser, db: DbSession, start: DateQuery = None, end: DateQuery = None
+) -> RunningInsights:
+    """Race predictions from the last 12 weeks' best efforts (Riegel's formula), running per
+    week, and aerobic efficiency (speed per heartbeat) over time. By default the last 26 weeks."""
+    start, end = _range(db, user, start, end)
+    predict_from = end - dt.timedelta(weeks=PREDICT_FROM_WEEKS)
+    runs = list(
+        db.scalars(
+            select(Activity)
+            .where(
+                Activity.user_id == user.id,
+                Activity.type.in_(RUN_TYPES),
+                Activity.local_date.between(min(start, predict_from), end),
+            )
+            .order_by(Activity.local_date, Activity.start_at)
+        )
+    )
+    by_id = {run.id: run for run in runs}
+
+    # Efforts to predict from: best efforts within recorded runs, and whole runs logged by hand.
+    candidates: list[tuple[float, float, Activity]] = []
+    recent = {run.id for run in runs if run.local_date >= predict_from}
+    for effort in db.scalars(select(BestEffort).where(BestEffort.activity_id.in_(recent))):
+        candidates.append((effort.distance_m, effort.seconds, by_id[effort.activity_id]))
+    with_efforts = {c[2].id for c in candidates}
+    for run in runs:
+        seconds = run.moving_s or run.duration_s
+        if run.id in recent and run.id not in with_efforts and run.distance_m and seconds:
+            candidates.append((run.distance_m, seconds, run))
+    predictions = []
+    for target, label in PREDICTIONS.items():
+        usable = [
+            (riegel(seconds, distance, target), distance, seconds, run)
+            for distance, seconds, run in candidates
+            if target * SHORTEST_FRACTION <= distance <= target * LONGEST_MULTIPLE
+        ]
+        if not usable:
+            continue
+        predicted, distance, seconds, run = min(usable, key=lambda u: u[0])
+        predictions.append(
+            Prediction(
+                distance_m=target,
+                label=label,
+                seconds=round(predicted),
+                from_distance_m=distance,
+                from_seconds=seconds,
+                from_date=run.local_date,
+                activity_id=run.id,
+            )
+        )
+
+    week_start = get_profile(db, user).week_start
+    weeks: dict[dt.date, RunningWeek] = {}
+    day = _week_start(start, week_start)
+    while day <= end:
+        weeks[day] = RunningWeek(week_start=day, distance_m=0, runs=0, longest_m=None)
+        day += dt.timedelta(days=7)
+    for run in runs:
+        if run.local_date < start:
+            continue
+        week = weeks[_week_start(run.local_date, week_start)]
+        week.runs += 1
+        week.distance_m = round(week.distance_m + (run.distance_m or 0), 1)
+        if run.distance_m and (week.longest_m is None or run.distance_m > week.longest_m):
+            week.longest_m = run.distance_m
+
+    measured = []
+    for run in runs:
+        seconds = run.moving_s or run.duration_s
+        if run.local_date < start or not (run.avg_hr and run.distance_m and seconds):
+            continue
+        if seconds < EFFICIENCY_MIN_S:
+            continue
+        value = efficiency(run.distance_m, seconds, run.avg_hr)
+        if value is not None:
+            measured.append((run, value))
+    trend = exponential_trend(
+        [run.local_date.toordinal() for run, _ in measured],
+        [value for _, value in measured],
+        half_life_days=21,
+    )
+    return RunningInsights(
+        predictions=predictions,
+        weeks=sorted(weeks.values(), key=lambda w: w.week_start),
+        efficiency=[
+            EfficiencyPoint(
+                activity_id=run.id,
+                date=run.local_date,
+                efficiency=round(value, 3),
+                trend=round(smoothed, 3),
+            )
+            for (run, value), smoothed in zip(measured, trend, strict=True)
+        ],
+    )
+
+
+class ActivityAnalysis(BaseModel):
+    # Metres a minute for each heartbeat a minute, over the whole activity.
+    efficiency: float | None
+    # How much efficiency fell from the first half to the second, in percent (from samples).
+    decoupling_pct: float | None
+
+
+@router.get("/activities/{activity_id}")
+def activity_analysis(activity_id: uuid.UUID, user: CurrentUser, db: DbSession) -> ActivityAnalysis:
+    """Aerobic efficiency and decoupling for one run (or ride, walk…), when it has the data."""
+    activity = get_owned(db, Activity, activity_id, user)
+    seconds = activity.moving_s or activity.duration_s
+    value = (
+        efficiency(activity.distance_m, seconds, activity.avg_hr)
+        if activity.distance_m and seconds and activity.avg_hr
+        else None
+    )
+    drift = None
+    stream = db.get(ActivityStream, activity.id)
+    if stream is not None:
+        columns = streams.decode(stream.data)
+        if columns.get("dist") and columns.get("hr"):
+            drift = decoupling(columns["t"], columns["dist"], columns["hr"])
+    return ActivityAnalysis(
+        efficiency=round(value, 3) if value is not None else None,
+        decoupling_pct=round(drift, 1) if drift is not None else None,
     )
