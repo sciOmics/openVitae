@@ -1,0 +1,25 @@
+import { expect, test } from "./support/fixtures";
+import { expectToast, openMore } from "./support/ui";
+
+// Nothing leaves the machine: the topic is a closed port on this computer.
+const TOPIC = "http://127.0.0.1:9/training-topic";
+
+test("notifications: saving a topic, keeping the token secret, and a test that fails", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await openMore(page, "Settings");
+  const card = page.locator(".mantine-Card-root", { hasText: "Weekly summary" });
+  await card.getByLabel("ntfy topic").fill(TOPIC);
+  await card.getByLabel("Access token").fill("tk_made_up");
+  await card.getByRole("button", { name: "Save notifications" }).click();
+  await expectToast(page, "Notifications saved");
+  await expect(card.getByText("Saved (encrypted). Type a new one to replace it.")).toBeVisible();
+  await expect(card.getByLabel("Access token")).toHaveValue("");
+
+  await card.getByRole("button", { name: "Send a test" }).click();
+  await expect(card.getByText(/^Not sent:/)).toBeVisible();
+
+  await card.getByRole("button", { name: "Stop" }).click();
+  await expect(card.getByRole("button", { name: "Send a test" })).toHaveCount(0);
+});

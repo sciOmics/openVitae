@@ -1,0 +1,137 @@
+import {
+  Alert,
+  Button,
+  Card,
+  Group,
+  PasswordInput,
+  Skeleton,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+} from "@mantine/core";
+import { useForm } from "@mantine/form";
+import { notifications } from "@mantine/notifications";
+import type { NotificationSettings } from "../../api/client";
+import {
+  useNotifications,
+  useSaveNotifications,
+  useStopNotifications,
+  useTestNotification,
+} from "../../api/notifications";
+
+function NotificationsForm({ current }: { current: NotificationSettings }) {
+  const save = useSaveNotifications();
+  const stop = useStopNotifications();
+  const test = useTestNotification();
+  const form = useForm({
+    mode: "controlled",
+    initialValues: {
+      url: current.url ?? "",
+      token: "",
+      weekly_summary: current.weekly_summary,
+      gear_alerts: current.gear_alerts,
+    },
+    validate: {
+      url: (value) =>
+        /^https?:\/\/\S{4,}$/.test(value.trim()) ? null : "The full address, e.g. https://ntfy.sh/your-topic",
+    },
+  });
+  const error = save.error ?? stop.error ?? test.error;
+
+  return (
+    <form
+      onSubmit={form.onSubmit((values) =>
+        save.mutate(
+          {
+            url: values.url.trim(),
+            // Blank keeps the saved token; there's a separate way to remove it.
+            token: values.token.trim() ? values.token.trim() : null,
+            weekly_summary: values.weekly_summary,
+            gear_alerts: values.gear_alerts,
+          },
+          {
+            onSuccess: () => {
+              form.setFieldValue("token", "");
+              notifications.show({ message: "Notifications saved" });
+            },
+          },
+        ),
+      )}
+    >
+      <Stack gap="sm">
+        {error && <Alert color="red">{error.message}</Alert>}
+        <TextInput
+          label="ntfy topic"
+          placeholder="https://ntfy.sh/your-hard-to-guess-topic"
+          {...form.getInputProps("url")}
+        />
+        <PasswordInput
+          label="Access token"
+          description={
+            current.has_token
+              ? "Saved (encrypted). Type a new one to replace it."
+              : "Only for a protected topic on your own server"
+          }
+          autoComplete="off"
+          {...form.getInputProps("token")}
+        />
+        <Switch
+          label="Weekly summary"
+          description="Monday morning (or Sunday, if your weeks start then): last week against the four before"
+          {...form.getInputProps("weekly_summary", { type: "checkbox" })}
+        />
+        <Switch
+          label="Shoes due for retirement"
+          description="When gear passes the distance you planned to retire it at"
+          {...form.getInputProps("gear_alerts", { type: "checkbox" })}
+        />
+        <Group>
+          <Button type="submit" loading={save.isPending}>
+            Save notifications
+          </Button>
+          {current.enabled && (
+            <Button
+              variant="default"
+              loading={test.isPending}
+              onClick={() =>
+                test.mutate(undefined, {
+                  onSuccess: () => notifications.show({ message: "Test sent" }),
+                })
+              }
+            >
+              Send a test
+            </Button>
+          )}
+          {current.enabled && (
+            <Button variant="subtle" color="red" loading={stop.isPending} onClick={() => stop.mutate()}>
+              Stop
+            </Button>
+          )}
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+/** Weekly summaries and gear alerts through ntfy. */
+export function NotificationsCard() {
+  const current = useNotifications();
+  return (
+    <Card withBorder>
+      <Stack gap="sm">
+        <Text fw={500}>Notifications</Text>
+        <Text size="sm" c="dimmed">
+          A summary of your week, and a word when shoes are worn out, through ntfy: an app for
+          iPhone and Android (it works without Google services too). Use your own ntfy server, or
+          a hard-to-guess topic on ntfy.sh: anyone who knows a public topic can read it.
+        </Text>
+        {current.data ? (
+          <NotificationsForm key={String(current.data.enabled)} current={current.data} />
+        ) : (
+          <Skeleton h={120} />
+        )}
+      </Stack>
+    </Card>
+  );
+}

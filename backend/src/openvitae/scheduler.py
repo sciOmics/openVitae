@@ -11,6 +11,7 @@ from openvitae.backup import create_backup, prune_backups
 from openvitae.config import Settings
 from openvitae.services.garmin_sync import run_sync
 from openvitae.services.import_folder import scan_import_folder
+from openvitae.services.notify import run_notifications
 from openvitae.services.weather import look_up_weather
 
 
@@ -60,5 +61,13 @@ def start_scheduler(settings: Settings, session_factory: sessionmaker) -> Backgr
             max_instances=1,
             next_run_time=dt.datetime.now() + dt.timedelta(minutes=3),
         )
+    scheduler.add_job(
+        run_notifications,
+        CronTrigger(minute=5),  # hourly; each summary goes out once, from 7:00 local time
+        args=[settings, session_factory],
+        id="notifications",
+        coalesce=True,
+        max_instances=1,
+    )
     scheduler.start()
     return scheduler

@@ -4983,6 +4983,94 @@
         }
       }
     },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Read Notifications",
+        "operationId": "read_notifications_api_v1_notifications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Save Notifications",
+        "description": "Send notifications to an ntfy topic. The token is stored encrypted.",
+        "operationId": "save_notifications_api_v1_notifications_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Stop Notifications",
+        "operationId": "stop_notifications_api_v1_notifications_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/test": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Send Test",
+        "description": "Send a test message to the topic that's saved.",
+        "operationId": "send_test_api_v1_notifications_test_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/v1/export": {
       "get": {
         "tags": [
@@ -10300,6 +10388,82 @@
           "token"
         ],
         "title": "NewToken"
+      },
+      "NotificationsIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Url"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "weekly_summary": {
+            "type": "boolean",
+            "title": "Weekly Summary",
+            "default": true
+          },
+          "gear_alerts": {
+            "type": "boolean",
+            "title": "Gear Alerts",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "NotificationsIn"
+      },
+      "NotificationsOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "has_token": {
+            "type": "boolean",
+            "title": "Has Token"
+          },
+          "weekly_summary": {
+            "type": "boolean",
+            "title": "Weekly Summary"
+          },
+          "gear_alerts": {
+            "type": "boolean",
+            "title": "Gear Alerts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "url",
+          "has_token",
+          "weekly_summary",
+          "gear_alerts"
+        ],
+        "title": "NotificationsOut"
       },
       "PasswordAndCodeIn": {
         "properties": {

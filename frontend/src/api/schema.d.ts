@@ -1550,6 +1550,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Notifications */
+        get: operations["read_notifications_api_v1_notifications_get"];
+        /**
+         * Save Notifications
+         * @description Send notifications to an ntfy topic. The token is stored encrypted.
+         */
+        put: operations["save_notifications_api_v1_notifications_put"];
+        post?: never;
+        /** Stop Notifications */
+        delete: operations["stop_notifications_api_v1_notifications_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Test
+         * @description Send a test message to the topic that's saved.
+         */
+        post: operations["send_test_api_v1_notifications_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/export": {
         parameters: {
             query?: never;
@@ -3000,6 +3042,36 @@ export interface components {
             last_used_at: string | null;
             /** Token */
             token: string;
+        };
+        /** NotificationsIn */
+        NotificationsIn: {
+            /** Url */
+            url: string;
+            /** Token */
+            token?: string | null;
+            /**
+             * Weekly Summary
+             * @default true
+             */
+            weekly_summary: boolean;
+            /**
+             * Gear Alerts
+             * @default true
+             */
+            gear_alerts: boolean;
+        };
+        /** NotificationsOut */
+        NotificationsOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Url */
+            url: string | null;
+            /** Has Token */
+            has_token: boolean;
+            /** Weekly Summary */
+            weekly_summary: boolean;
+            /** Gear Alerts */
+            gear_alerts: boolean;
         };
         /** PasswordAndCodeIn */
         PasswordAndCodeIn: {
@@ -7969,6 +8041,95 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GarminStatus"];
                 };
+            };
+        };
+    };
+    read_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+        };
+    };
+    save_notifications_api_v1_notifications_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_notifications_api_v1_notifications_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    send_test_api_v1_notifications_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -312,7 +312,7 @@ For example, a strength session logged set-by-set in the app gains heart rate, d
 
 ### 8.6 Notifications (Phase 3)
 
-Notifications go through ntfy, which is self-hostable and has apps for iOS and Android, including Android without Google services. Apprise can optionally be used for other services. Browser Web Push may come later, but on Android it depends on Google Play services. Example notifications: gear nearing retirement, a missing weigh-in, the weekly summary.
+Notifications go through ntfy, which is self-hostable and has apps for iOS and Android, including Android without Google services. Each person can set an ntfy topic URL (Settings → Connections), with an access token for a protected topic, stored encrypted with the server key. An hourly job sends what's due: the weekly summary (a few lines from the weekly report, on the first day of the week from 7:00 local time, once) and an alert when gear passes its retirement distance (once per piece of gear). "Send a test" checks the topic. Messages are short and go only to that topic; a public topic on ntfy.sh is readable by anyone who knows its name, which the settings say. Apprise for other services, and alerts such as a missing weigh-in, may come later. Browser Web Push may come later too, but on Android it depends on Google Play services.
 
 ### 8.7 LLM features and MCP (Phase 4)
 
