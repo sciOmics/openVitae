@@ -95,7 +95,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Garmin Connect: sign-in with two-step verification in the web UI (password never stored; tokens in the secrets folder), hourly and on-demand sync, one request a second, pausing when Garmin asks, history back to a chosen day in batches.
 - [x] Activities from Garmin Connect as their original FIT files (matched with what was logged by hand), or from the summary for ones typed in on the website.
 - [x] Daily wellness from Garmin Connect: resting HR, HRV, sleep duration and score, Body Battery, stress, steps, VO2 max, training readiness; a reading entered by hand wins.
-- [ ] From Garmin Connect, still to come: strength sets, gear mapping, training status and load, race predictions.
+- [x] Gear from Garmin Connect: the shoes picked there are used when gear here has that name or alias.
+- [ ] From Garmin Connect, still to come: strength sets, training status and load, race predictions.
 - [x] Weather from Open-Meteo, if switched on in the profile: conditions, temperature, feels-like, humidity, wind and rain at the start, sending only the area rounded to about 10 km.
 - [ ] Offline place names.
 - [ ] Optional: push manual weigh-ins to Garmin Connect.

@@ -266,9 +266,9 @@ Garmin offers no API for individuals; its developer program only accepts busines
 
 What is synced:
 
-- **Activities:** the original FIT file of each new activity, imported through the recordings pipeline (§8.3), with Garmin's activity name as the title when there is none. Activities typed in on Garmin's website have no file and come from their summary instead (type, time, distance, heart rate, calories). A failed download stops the run rather than settling for the summary.
+- **Activities:** the original FIT file of each new activity, imported through the recordings pipeline (§8.3), with Garmin's activity name as the title when there is none, and the shoes picked in Garmin Connect when gear here has that name (or alias): they beat the type's default on a new activity, and only fill a gap on one logged by hand. Activities typed in on Garmin's website have no file and come from their summary instead (type, time, distance, heart rate, calories). A failed download stops the run rather than settling for the summary.
 - **Daily wellness**, as measurements dated by Garmin's calendar day: resting heart rate, overnight HRV, sleep duration and score, Body Battery (the day's high), average stress, steps, VO2 max and the morning training readiness. The last three days are fetched again on each sync, because Garmin finalises sleep and HRV after waking. A reading entered by hand for the same metric and day wins; Garmin's "not enough data" values are skipped.
-- Not yet: strength sets from the watch (to be used only when no manual log exists), Garmin gear records (so synced activities pick up the right shoes), training status and load, race predictions.
+- Not yet: strength sets from the watch (to be used only when no manual log exists), training status and load, race predictions.
 
 Optional write-back (later): manual weigh-ins can be pushed to Garmin Connect so its calorie and VO2 max calculations use current weight, and planned workouts can be pushed to the watch.
 

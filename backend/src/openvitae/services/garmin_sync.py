@@ -26,7 +26,7 @@ from openvitae.api.profile import get_profile
 from openvitae.catalog import METRICS, bind_user_catalog
 from openvitae.config import Settings
 from openvitae.ids import uuid7
-from openvitae.models import Activity, Connection, ConnectorItem, Measurement, User
+from openvitae.models import Activity, Connection, ConnectorItem, Gear, Measurement, User
 from openvitae.services.catalog import load_user_catalog
 from openvitae.services.garmin import (
     GarminSession,
@@ -146,6 +146,23 @@ def summary_activity(item: dict[str, Any]) -> ParsedActivity | None:
     )
 
 
+def _local_gear(db: Session, user_id: uuid.UUID, items: list[dict[str, Any]]) -> Gear | None:
+    """Your gear that Garmin's gear for an activity is called, by name or by an alias."""
+    names = {
+        str(item.get(key)).strip().casefold()
+        for item in items
+        for key in ("displayName", "customMakeModel")
+        if item.get(key)
+    }
+    if not names:
+        return None
+    for gear in db.scalars(select(Gear).where(Gear.user_id == user_id)):
+        known = {gear.name.strip().casefold(), *(a.strip().casefold() for a in gear.aliases or [])}
+        if known & names:
+            return gear
+    return None
+
+
 def _import_activity(
     db: Session, user: User, session: GarminSession, item: dict[str, Any], files_dir: Path
 ) -> str:
@@ -168,6 +185,12 @@ def _import_activity(
         name = (item.get("activityName") or "").strip()
         if activity is not None and name and not activity.title:
             activity.title = name[:200]
+        if activity is not None and status in ("added", "merged"):
+            # The shoes picked in Garmin Connect, if they're known here; on a new activity they
+            # beat the type's default, on one logged by hand they only fill a gap.
+            gear = _local_gear(db, user.id, session.activity_gear(int(activity_id)))
+            if gear is not None and (status == "added" or activity.gear_id is None):
+                activity.gear_id = gear.id
     elif (parsed := summary_activity(item)) is not None:
         activity, status = import_summary(db, user, parsed, PROVIDER)
         local_id, message = activity.id, None
