@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createActivity, listMeasurements, setUpCoach } from "./support/api";
+import { createActivity, listMeasurements, listPlanned, setUpCoach } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { expectToast, openMore, selectOption } from "./support/ui";
@@ -28,7 +28,9 @@ const NOTE_FORM = {
  * A stand-in for an OpenAI-compatible model on this computer: it asks for the weekly report,
  * then answers; a request without tools (the connection test) just gets "Ready."
  */
-async function fakeModel(): Promise<{ server: Server; url: string; requests: ChatRequest[] }> {
+async function fakeModel(
+  plan: object = { workouts: [] },
+): Promise<{ server: Server; url: string; requests: ChatRequest[] }> {
   const requests: ChatRequest[] = [];
   const server = createServer((request, response) => {
     let body = "";
@@ -37,14 +39,13 @@ async function fakeModel(): Promise<{ server: Server; url: string; requests: Cha
       const chat = JSON.parse(body) as ChatRequest;
       requests.push(chat);
       const looked = chat.messages.some((m) => m.role === "tool");
-      const form = typeof chat.tool_choice === "object" && chat.tool_choice.function?.name === "propose_log";
+      const forced = typeof chat.tool_choice === "object" ? chat.tool_choice.function?.name : undefined;
+      const form = forced === "propose_log" ? NOTE_FORM : forced === "propose_plan" ? plan : null;
       const message = form
         ? {
             role: "assistant",
             content: null,
-            tool_calls: [
-              { id: "f1", type: "function", function: { name: "propose_log", arguments: JSON.stringify(NOTE_FORM) } },
-            ],
+            tool_calls: [{ id: "f1", type: "function", function: { name: forced, arguments: JSON.stringify(form) } }],
           }
         : !chat.tools
         ? { role: "assistant", content: "Ready." }
@@ -152,6 +153,50 @@ test("coach: a note read into a workout, a ride and a weigh-in, checked, then lo
     expect(types).toEqual(["bike", "strength"]);
     const weights = await listMeasurements(page.request, "body_weight");
     expect(weights.map((w) => Math.round(w.value * 10) / 10)).toEqual([73.7]);
+  } finally {
+    model.server.close();
+  }
+});
+
+test("coach: a draft of the next weeks, picked from, then planned", async ({ page }) => {
+  const model = await fakeModel({
+    summary: "Two runs building to a long one, with strength in between.",
+    workouts: [
+      { date: localDate(1), type: "run", title: "Easy run", distance: 8, time_of_day: "morning" },
+      { date: localDate(3), type: "strength", title: "Strength" },
+      { date: localDate(6), type: "run", title: "Long run", distance: 13.3, notes: "Keep it easy" },
+    ],
+  });
+  try {
+    await setUpCoach(page.request, {
+      provider: "openai",
+      base_url: model.url,
+      model: "fake-model",
+      shared: ["training", "plans"],
+      weekly_review: false,
+    });
+    await page.goto("/plan");
+    await page.getByRole("button", { name: "Draft" }).click();
+    const dialog = page.getByRole("dialog", { name: "Draft with the coach" });
+    await dialog.getByLabel("What should it plan?").fill("Two runs and a strength session this week");
+    await dialog.getByRole("button", { name: "Draft it" }).click();
+
+    await expect(dialog.getByText("Two runs building to a long one")).toBeVisible();
+    await expect(dialog.getByText("Run: Long run · 13.3 km")).toBeVisible();
+    await dialog.getByRole("checkbox", { name: /Strength training: Strength/ }).uncheck();
+    await dialog.getByRole("button", { name: "Add 2 to the plan" }).click();
+    await expectToast(page, "2 workouts added to the plan");
+    await expect(dialog).toBeHidden();
+
+    const planned = await listPlanned(page.request);
+    expect(planned.map((p) => [p.date, p.title, p.target_distance_m])).toEqual([
+      [localDate(1), "Easy run", 8000],
+      [localDate(6), "Long run", 13300],
+    ]);
+    // The model saw recent training and what's planned, and only the request as the question.
+    const asked = model.requests.find((r) => typeof r.tool_choice === "object")!;
+    expect(asked.messages[0].content).toContain("Recent training, a week at a time");
+    expect(asked.messages[1].content).toBe("Two runs and a strength session this week");
   } finally {
     model.server.close();
   }

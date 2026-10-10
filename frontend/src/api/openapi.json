@@ -5335,6 +5335,48 @@
         }
       }
     },
+    "/api/v1/coach/draft-plan": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Draft Plan",
+        "description": "Draft planned workouts with the coach, for the person to pick from: nothing is planned.\nNeeds training and plans shared with the coach, as the recent weeks of training, what's\nalready planned and races ahead go to its model.",
+        "operationId": "draft_plan_api_v1_coach_draft_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDraft"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -7611,6 +7653,142 @@
           "efforts"
         ],
         "title": "DistanceRecords"
+      },
+      "DraftIn": {
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Request"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "weeks": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 1.0,
+            "title": "Weeks",
+            "default": 2
+          }
+        },
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "DraftIn"
+      },
+      "DraftedWorkout": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "time_of_day": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "evening",
+              "any"
+            ],
+            "title": "Time Of Day"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          },
+          "target_distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Distance M"
+          },
+          "target_duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Duration S"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "type",
+          "title",
+          "time_of_day",
+          "template_id",
+          "template",
+          "target_distance_m",
+          "target_duration_s",
+          "notes"
+        ],
+        "title": "DraftedWorkout"
       },
       "EfficiencyPoint": {
         "properties": {
@@ -12137,6 +12315,54 @@
           "activity_id"
         ],
         "title": "PersonalRecord"
+      },
+      "PlanDraft": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "workouts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftedWorkout"
+            },
+            "type": "array",
+            "title": "Workouts"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "summary",
+          "workouts",
+          "notes"
+        ],
+        "title": "PlanDraft"
       },
       "PlanIn": {
         "properties": {

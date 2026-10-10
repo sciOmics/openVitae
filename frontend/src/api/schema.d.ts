@@ -1641,6 +1641,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coach/draft-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Plan
+         * @description Draft planned workouts with the coach, for the person to pick from: nothing is planned.
+         *     Needs training and plans shared with the coach, as the recent weeks of training, what's
+         *     already planned and races ahead go to its model.
+         */
+        post: operations["draft_plan_api_v1_coach_draft_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/connections/garmin": {
         parameters: {
             query?: never;
@@ -2335,6 +2357,45 @@ export interface components {
             label: string;
             /** Efforts */
             efforts: components["schemas"]["RecordEffort"][];
+        };
+        /** DraftIn */
+        DraftIn: {
+            /** Request */
+            request: string;
+            /** Start */
+            start?: string | null;
+            /**
+             * Weeks
+             * @default 2
+             */
+            weeks: number;
+        };
+        /** DraftedWorkout */
+        DraftedWorkout: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Type */
+            type: string;
+            /** Title */
+            title: string | null;
+            /**
+             * Time Of Day
+             * @enum {string}
+             */
+            time_of_day: "morning" | "evening" | "any";
+            /** Template Id */
+            template_id: string | null;
+            /** Template */
+            template: string | null;
+            /** Target Distance M */
+            target_distance_m: number | null;
+            /** Target Duration S */
+            target_duration_s: number | null;
+            /** Notes */
+            notes: string | null;
         };
         /** EfficiencyPoint */
         EfficiencyPoint: {
@@ -3586,6 +3647,25 @@ export interface components {
             reps?: number | null;
             /** Unit */
             unit?: ("kg" | "lb") | null;
+        };
+        /** PlanDraft */
+        PlanDraft: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Summary */
+            summary: string | null;
+            /** Workouts */
+            workouts: components["schemas"]["DraftedWorkout"][];
+            /** Notes */
+            notes: string[];
         };
         /** PlanIn */
         PlanIn: {
@@ -8827,6 +8907,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_plan_api_v1_coach_draft_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDraft"];
                 };
             };
             /** @description Validation Error */
