@@ -8,9 +8,11 @@ from openvitae.analysis import (
     decoupling,
     efficiency,
     estimated_1rm,
+    estimated_max_hr,
     ewma,
     normal_range,
     riegel,
+    zone_seconds,
 )
 
 from .test_strength import UPPER_A, exercises, log_workout, make_template, sets_from
@@ -107,3 +109,11 @@ def test_riegel_efficiency_and_decoupling():
     assert decoupling(times, steady, drifting) == pytest.approx(100 * (1 - 140 / 154), abs=0.5)
     assert decoupling(times, steady, [140] * len(times)) == pytest.approx(0, abs=0.1)
     assert decoupling(times[:5], steady[:5], [140] * 5) is None
+
+
+def test_zone_seconds_and_estimated_max():
+    times = [0, 60, 120, 180, 240]
+    heart = [90, 130, 150, 175, 175]
+    # Each sample counts for the 30 s cap; 90 bpm is below zone 1 for a max of 190.
+    assert zone_seconds(times, heart, 190) == [0, 30, 30, 0, 30]
+    assert estimated_max_hr(39) == 181

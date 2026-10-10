@@ -43,6 +43,16 @@ export async function createOwner(request: APIRequestContext): Promise<void> {
   await call(request, "POST", "/api/v1/auth/setup", body);
 }
 
+/** Uploads a recording as the import dialog would. */
+export async function uploadRecording(request: APIRequestContext, name: string, content: string) {
+  const response = await request.post("/api/v1/activity-files", {
+    headers: CSRF_HEADER,
+    multipart: { files: { name, mimeType: "application/octet-stream", buffer: Buffer.from(content) } },
+  });
+  if (!response.ok()) throw new Error(`upload answered ${response.status()}: ${await response.text()}`);
+  return (await response.json()) as Schemas["UploadResult"];
+}
+
 export function updateProfile(request: APIRequestContext, changes: Schemas["ProfileUpdate"]) {
   return call<Schemas["ProfileOut"]>(request, "PATCH", "/api/v1/profile", changes);
 }

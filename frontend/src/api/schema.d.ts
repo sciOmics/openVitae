@@ -2755,6 +2755,13 @@ export interface components {
              */
             two_factor_required: boolean;
         };
+        /** MaxHeartRate */
+        MaxHeartRate: {
+            /** Bpm */
+            bpm: number;
+            /** Estimated */
+            estimated: boolean;
+        };
         /**
          * MeasurementIn
          * @description A reading in the metric's unit (kg, %, bpm…). The time is optional and local.
@@ -3602,6 +3609,9 @@ export interface components {
             weeks: components["schemas"]["RunningWeek"][];
             /** Efficiency */
             efficiency: components["schemas"]["EfficiencyPoint"][];
+            /** Zones */
+            zones: components["schemas"]["WeekZones"][];
+            max_hr: components["schemas"]["MaxHeartRate"] | null;
         };
         /** RunningWeek */
         RunningWeek: {
@@ -4481,6 +4491,23 @@ export interface components {
             started_on: string;
             /** Resolved On */
             resolved_on: string | null;
+        };
+        /**
+         * WeekZones
+         * @description Running time in heart-rate zones: easy (zones 1 and 2), moderate (3), hard (4 and 5).
+         */
+        WeekZones: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Easy S */
+            easy_s: number;
+            /** Moderate S */
+            moderate_s: number;
+            /** Hard S */
+            hard_s: number;
         };
         /**
          * WorkoutIn
