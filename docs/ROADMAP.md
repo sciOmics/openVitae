@@ -145,7 +145,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [ ] Optional: estimate a meal from a photo with a vision-capable LLM (opt-in, ties into Phase 4).
 - [x] Meal logging with quick re-logging of recent and frequent items: by day and meal, from the foods logged most in the last 60 days, a search, a new food, or a quick entry; numbers are kept as logged.
 - [x] Calorie and macro targets, with each day's totals against them; supplements with nutrition (protein shakes) count toward the totals. The food log is in export and import, in a "nutrition" tool for assistants, and in the coach's "Food" category (off by default).
-- [ ] Energy balance: intake vs watch-estimated expenditure vs weight trend, and an adaptive estimate of actual daily expenditure.
+- [x] Energy balance (Food → Energy balance): intake against the watch's estimate of energy burned (Garmin's daily total, a new "Energy burned" metric) and the weight trend, a week at a time, and an adaptive estimate of what's actually burned: the last four weeks' average intake minus the weight trend's slope times 7,700 kcal/kg, once 21 of 28 days are logged and there are 4 weigh-ins.
 - [ ] An in-run fuel log and a race fueling planner using the fuel library.
 
 ## Phase 6: Public release

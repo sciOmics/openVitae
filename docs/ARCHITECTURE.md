@@ -241,6 +241,8 @@ Foods (from Open Food Facts, USDA FoodData Central or custom), recipes, meal ent
 
 So far: a **food** has its nutrition per serving (calories, protein, carbs, fat, fiber), what a serving is and, when known, its weight, an optional barcode and where it came from. A **food entry** is servings of a food on a day and meal (breakfast, lunch, dinner, snack), or a quick entry with numbers of its own; its numbers are copied in when logged, so editing or deleting the food later doesn't rewrite what was eaten, and changing an entry's servings scales them. Daily targets for calories, protein, carbs and fat live in the profile. Daily totals add the nutrition of supplements taken (per dose, in proportion to the amount), so protein shakes count.
 
+Energy balance puts each day's intake beside the watch's estimate of energy burned (Garmin's daily total, stored as the "energy_out" metric) and the smoothed weight trend, up to yesterday, since today isn't over. Its estimate of what's actually burned uses the last 28 days: the average intake over the days logged, minus the least-squares slope of the weigh-ins times 7,700 kcal per kilogram; it waits for 21 logged days and weigh-ins on 4 days, and says which is missing.
+
 Camera scanning reads barcodes and nutrition or supplement labels in the browser, and always shows the result for confirmation before saving. The server's Permissions-Policy currently blocks the camera (`camera=()`); this feature changes it to `camera=(self)`.
 
 ## 7. API

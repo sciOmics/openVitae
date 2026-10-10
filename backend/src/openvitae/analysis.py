@@ -174,3 +174,24 @@ def zone_seconds(
 def estimated_max_hr(age: int) -> int:
     """Tanaka's estimate of maximum heart rate from age: 208 - 0.7 x age."""
     return round(208 - 0.7 * age)
+
+
+# Energy in a kilogram of body mass gained or lost: the usual rough figure, mostly fat.
+KCAL_PER_KG = 7700
+
+
+def slope_per_day(days: Sequence[float], values: Sequence[float]) -> float | None:
+    """The least-squares slope of values over days (change a day), or None without at least
+    two different days."""
+    if len(days) != len(values) or len(set(days)) < 2:
+        return None
+    mean_day, mean_value = sum(days) / len(days), sum(values) / len(values)
+    spread = sum((d - mean_day) ** 2 for d in days)
+    return (
+        sum((d - mean_day) * (v - mean_value) for d, v in zip(days, values, strict=True)) / spread
+    )
+
+
+def adaptive_expenditure(intake_per_day: float, weight_change_per_day_kg: float) -> float:
+    """What must have been burned a day for that intake to explain the weight trend."""
+    return intake_per_day - weight_change_per_day_kg * KCAL_PER_KG

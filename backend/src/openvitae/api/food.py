@@ -10,11 +10,13 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, or_, select
 
+from openvitae.analysis import adaptive_expenditure, exponential_trend, slope_per_day
 from openvitae.api.common import changed_fields, get_owned
 from openvitae.api.deps import CurrentUser, DbSession
+from openvitae.api.measurements import _day_position
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
-from openvitae.models import Food, FoodEntry, SupplementIntake
+from openvitae.models import Food, FoodEntry, Measurement, SupplementIntake
 
 router = APIRouter(tags=["food"])
 
@@ -426,3 +428,128 @@ def nutrition(
             fat_g=profile.fat_target_g,
         ),
     )
+
+
+# --- Energy balance ---------------------------------------------------------------------------
+
+# The estimate of what's burned looks back four weeks, and needs most days logged and a few
+# weigh-ins to go on.
+ESTIMATE_DAYS = 28
+MIN_LOGGED_DAYS = 21
+MIN_WEIGH_INS = 4
+
+
+class EnergyDay(BaseModel):
+    date: dt.date
+    # What was eaten (supplements included); none on days nothing was logged.
+    intake: float | None
+    # The watch's estimate of all the energy used, resting included, when it has one.
+    burned: float | None
+    # Body weight, smoothed (kg), on days with a reading.
+    weight_trend: float | None
+
+
+class EnergyEstimate(BaseModel):
+    """What's actually burned a day, worked out from what was eaten and how the weight moved
+    over the last four weeks."""
+
+    first: dt.date
+    last: dt.date
+    burned: float
+    logged_days: int
+    # Averages over the days logged, and the weight's change over the four weeks (kg).
+    intake: float
+    weight_change_kg: float
+    # The watch's average over the same days, to compare.
+    watch: float | None
+
+
+class EnergyBalance(BaseModel):
+    days: list[EnergyDay]
+    estimate: EnergyEstimate | None
+    # Why there's no estimate yet.
+    missing: str | None
+
+
+@router.get("/nutrition/energy")
+def energy_balance(
+    user: CurrentUser,
+    db: DbSession,
+    start: Annotated[dt.date | None, Query()] = None,
+    end: Annotated[dt.date | None, Query()] = None,
+) -> EnergyBalance:
+    """Each day's intake, the watch's estimate of energy burned and the weight trend, with an
+    estimate of what's actually burned from the last four weeks. By default the eight weeks up
+    to yesterday: today isn't over."""
+    yesterday = _today(db, user) - dt.timedelta(days=1)
+    end = min(end or yesterday, yesterday)
+    start = start or end - dt.timedelta(days=55)
+    if start > end:
+        start = end
+    eaten = {
+        day.date: day.total.calories if day.entries else None
+        for day in nutrition(user, db, start=start, end=end).days
+    }
+    burned: dict[dt.date, list[float]] = defaultdict(list)
+    for reading in db.scalars(
+        select(Measurement).where(
+            Measurement.user_id == user.id,
+            Measurement.metric == "energy_out",
+            Measurement.local_date.between(start, end),
+        )
+    ):
+        burned[reading.local_date].append(reading.value)
+    readings = sorted(
+        db.scalars(
+            select(Measurement).where(
+                Measurement.user_id == user.id,
+                Measurement.metric == "body_weight",
+                Measurement.local_date <= end,
+                # Earlier readings settle the trend before the range starts.
+                Measurement.local_date >= start - dt.timedelta(days=60),
+            )
+        ),
+        key=_day_position,
+    )
+    positions = [_day_position(m) for m in readings]
+    trend = exponential_trend(positions, [m.value for m in readings]) if readings else []
+    trend_on = {m.local_date: value for m, value in zip(readings, trend, strict=True)}
+    days = [
+        EnergyDay(
+            date=day,
+            intake=eaten.get(day),
+            burned=round(sum(burned[day]) / len(burned[day])) if burned[day] else None,
+            weight_trend=round(trend_on[day], 2) if day in trend_on else None,
+        )
+        for day in (start + dt.timedelta(days=n) for n in range((end - start).days + 1))
+    ]
+
+    first = end - dt.timedelta(days=ESTIMATE_DAYS - 1)
+    window = [d for d in days if d.date >= first]
+    logged = [d.intake for d in window if d.intake is not None]
+    weigh_ins = [
+        (p, m.value) for p, m in zip(positions, readings, strict=True) if m.local_date >= first
+    ]
+    missing = None
+    if len(logged) < MIN_LOGGED_DAYS:
+        missing = (
+            f"Log what you eat on at least {MIN_LOGGED_DAYS} of the last {ESTIMATE_DAYS} days "
+            f"({len(logged)} so far)."
+        )
+    elif len({int(p) for p, _ in weigh_ins}) < MIN_WEIGH_INS:
+        missing = f"Weigh in on at least {MIN_WEIGH_INS} days in the last {ESTIMATE_DAYS}."
+    estimate = None
+    if missing is None:
+        slope = slope_per_day([p for p, _ in weigh_ins], [v for _, v in weigh_ins]) or 0.0
+        intake = sum(logged) / len(logged)
+        watched = [d.burned for d in window if d.burned is not None]
+        estimate = EnergyEstimate(
+            first=first,
+            last=end,
+            burned=round(adaptive_expenditure(intake, slope)),
+            logged_days=len(logged),
+            intake=round(intake),
+            weight_change_kg=round(slope * ESTIMATE_DAYS, 2),
+            watch=round(sum(watched) / len(watched)) if watched else None,
+        )
+    return EnergyBalance(days=days, estimate=estimate, missing=missing)

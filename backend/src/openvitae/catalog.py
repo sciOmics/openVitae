@@ -84,6 +84,8 @@ METRICS: dict[str, Metric] = {
         Metric("body_battery", "Body Battery (high)", "", "other", "up", 0, 0, 100, device=True),
         Metric("stress", "Stress (average)", "", "other", "down", 0, 0, 100, device=True),
         Metric("steps", "Steps", "steps", "other", "up", 0, 0, 200_000, device=True),
+        # The watch's estimate of all the energy used that day, resting included.
+        Metric("energy_out", "Energy burned", "kcal", "other", "none", 0, 500, 15_000, device=True),
     ]
 }
 
