@@ -31,6 +31,7 @@ from openvitae.catalog import activity_types
 from openvitae.ids import uuid7
 from openvitae.models import Activity, ActivityFile, ActivityLap, ActivityStream, Gear, User
 from openvitae.services import streams
+from openvitae.services.efforts import record_best_efforts, refresh_best_efforts
 from openvitae.services.matching import (
     DEVICE_FIELDS,
     MANUAL_SOURCES,
@@ -412,6 +413,7 @@ def _store_details(db: Session, activity: Activity, parsed: ParsedActivity, file
                 data=streams.encode(samples),
             )
         )
+        record_best_efforts(db, activity, samples)
     for position, lap in enumerate(parsed.laps):
         db.add(_lap(lap, activity.id, file_id, position))
     db.flush()
@@ -599,6 +601,9 @@ def separate_recording(
     db.flush()
     # A second recording of a session never had its samples kept: keep them now.
     _store_details(db, separated, parsed, file.id)
+    db.flush()
+    refresh_best_efforts(db, original.id)
+    refresh_best_efforts(db, separated.id)
     link_activity(db, original)
     link_activity(db, separated)
     return original, separated

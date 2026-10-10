@@ -70,6 +70,23 @@ class ActivityLap(UUIDPrimaryKey, Base):
     trigger: Mapped[str | None] = mapped_column(String(20))
 
 
+class BestEffort(UUIDPrimaryKey, Base):
+    """The fastest time over a standard distance (1 km, 5 km…) within one activity, worked out
+    from its samples."""
+
+    __tablename__ = "best_efforts"
+    __table_args__ = (Index("ix_best_efforts_user_id_distance_m", "user_id", "distance_m"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    activity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("activities.id", ondelete="CASCADE"), index=True
+    )
+    distance_m: Mapped[float]
+    seconds: Mapped[float]
+    # When it started, in seconds from the start of the activity.
+    start_s: Mapped[float]
+
+
 class ActivityStream(Timestamps, Base):
     """An activity's samples (time, position, altitude, heart rate…) as compressed columns."""
 

@@ -109,7 +109,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
   - HRV and resting heart rate: daily readings, 7-day average and a normal range from the 60 days before, with a plain-words status.
 - [ ] Device training load (from Garmin).
 - [ ] Chart builder: any metric over time, overlays, smoothing, date ranges.
-- [ ] Running: best efforts and personal records vs goals, race predictions, time in heart-rate zones per week, aerobic efficiency (speed ÷ heart rate) and decoupling, volume trends.
+- [x] Running records: the fastest 400 m, 1 km, mile, 5 km, 10 km, half and full marathon within each recorded run (interpolated between samples), ranked on the run's page and listed under More → Running records.
+- [ ] Running: race predictions from best efforts, time in heart-rate zones per week, aerobic efficiency (speed ÷ heart rate) and decoupling, volume trends.
 - [ ] Strength: weekly sets per muscle group, personal records, consistency (estimated 1RM is done).
 - [ ] Symptoms vs mileage, gear, terrain and load.
 - [ ] Goal projections from trends, e.g. the date the weight goal will be reached at the current rate.

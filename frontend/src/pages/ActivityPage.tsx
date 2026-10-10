@@ -21,6 +21,7 @@ import { useProfile } from "../api/profile";
 import { useActivityLaps, useActivityStream } from "../api/recordings";
 import { ActivityIcon } from "../components/activities/ActivityIcon";
 import { ActivityStats } from "../components/activities/ActivityStats";
+import { BestEffortsCard } from "../components/activities/BestEffortsCard";
 import { HeartRateZones } from "../components/activities/HeartRateZones";
 import { LapsAndSplits } from "../components/activities/LapsAndSplits";
 import { RecordingFilesCard } from "../components/activities/RecordingFilesCard";
@@ -162,6 +163,7 @@ function ActivityView({
           unit={units.distance}
           showSpeed={showSpeed}
         />
+        {activity.has_stream && <BestEffortsCard activityId={activity.id} unit={units.distance} />}
         {columns && hasHeartRate && (
           <Card withBorder padding="sm">
             <Text fw={600} mb="xs">

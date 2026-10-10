@@ -19,6 +19,26 @@ export function useActivityStream(id: string, enabled = true) {
   });
 }
 
+export function useBestEfforts(id: string, enabled = true) {
+  return useQuery({
+    queryKey: recordingKey(id, "best-efforts"),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/activities/{activity_id}/best-efforts", {
+          params: { path: { activity_id: id } },
+        }),
+      ),
+    enabled,
+  });
+}
+
+export function useRecords() {
+  return useQuery({
+    queryKey: ["activities", "records"],
+    queryFn: () => unwrap(api.GET("/api/v1/records")),
+  });
+}
+
 export function useActivityLaps(id: string) {
   return useQuery({
     queryKey: recordingKey(id, "laps"),

@@ -485,3 +485,28 @@ def test_the_import_folder_imports_and_tidies_up(client: TestClient, settings: S
     assert sorted(o.status for o in outcomes) == ["added", "duplicate"]
     # A second run.fit doesn't overwrite the first in imported/.
     assert len(list((folder / "imported").iterdir())) == 3
+
+
+def test_best_efforts_rank_runs_and_make_records(client: TestClient):
+    slow = upload(client, ("slow.fit", fit_activity(speed=3.0)))[0]["activity_id"]
+    fast_start = START + dt.timedelta(days=1)
+    fast = upload(client, ("fast.fit", fit_activity(speed=3.5, start=fast_start, serial=7)))
+    fast_id = fast[0]["activity_id"]
+    walk_start = START + dt.timedelta(days=2)
+    upload(client, ("walk.fit", fit_activity(speed=1.5, start=walk_start, sport="walking")))
+
+    efforts = client.get(f"/api/v1/activities/{fast_id}/best-efforts").json()
+    assert [e["label"] for e in efforts] == ["400 m", "1 km", "1 mile", "5 km"]
+    one_k = next(e for e in efforts if e["label"] == "1 km")
+    assert one_k["seconds"] == pytest.approx(1000 / 3.5, abs=0.2) and one_k["rank"] == 1
+    slower = client.get(f"/api/v1/activities/{slow}/best-efforts").json()
+    assert {e["rank"] for e in slower} == {2}
+
+    records = {r["label"]: r for r in client.get("/api/v1/records").json()}
+    assert list(records) == ["400 m", "1 km", "1 mile", "5 km"]
+    assert [e["activity_id"] for e in records["5 km"]["efforts"]] == [fast_id, slow]
+
+    # A run deleted takes its efforts with it.
+    client.delete(f"/api/v1/activities/{fast_id}")
+    records = client.get("/api/v1/records").json()
+    assert [e["activity_id"] for e in records[0]["efforts"]] == [slow]

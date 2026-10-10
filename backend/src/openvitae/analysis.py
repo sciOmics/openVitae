@@ -60,3 +60,39 @@ def normal_range(values: Sequence[float], min_count: int = 14) -> tuple[float, f
     mean = sum(values) / len(values)
     spread = (sum((v - mean) ** 2 for v in values) / (len(values) - 1)) ** 0.5
     return mean - spread, mean + spread
+
+
+def best_efforts(
+    times: Sequence[float | None], distances: Sequence[float | None], targets: Sequence[float]
+) -> dict[float, tuple[float, float]]:
+    """The fastest time to cover each target distance (m) anywhere within one activity, as
+    (seconds, start in seconds from the beginning). Starts between samples are interpolated,
+    so an effort isn't rounded to whole samples; time stopped within an effort counts."""
+    points: list[tuple[float, float]] = []
+    furthest = float("-inf")
+    for t, d in zip(times, distances, strict=True):
+        if t is None or d is None:
+            continue
+        furthest = max(furthest, d)  # GPS distance can wobble back; it never really does
+        points.append((t, furthest))
+    found: dict[float, tuple[float, float]] = {}
+    for target in targets:
+        if len(points) < 2 or points[-1][1] - points[0][1] < target:
+            continue
+        best: tuple[float, float] | None = None
+        start = 0
+        for end in range(1, len(points)):
+            end_time, end_distance = points[end]
+            # The latest start from which the target is still covered.
+            while start + 1 < end and end_distance - points[start + 1][1] >= target:
+                start += 1
+            if end_distance - points[start][1] < target:
+                continue
+            (t0, d0), (t1, d1) = points[start], points[start + 1]
+            fraction = (end_distance - target - d0) / (d1 - d0) if d1 > d0 else 0.0
+            begin = t0 + min(max(fraction, 0.0), 1.0) * (t1 - t0)
+            if best is None or end_time - begin < best[0]:
+                best = (end_time - begin, begin)
+        if best is not None:
+            found[target] = (round(best[0], 1), round(best[1], 1))
+    return found
