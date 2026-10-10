@@ -31,3 +31,8 @@ class Profile(Timestamps, Base):
     week_start: Mapped[str] = mapped_column(String(6), default="monday")  # monday | sunday
     # Look up the weather for activities with a route (sends the rounded area to Open-Meteo).
     weather_lookup: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Daily food targets (none when empty).
+    calorie_target: Mapped[int | None]
+    protein_target_g: Mapped[float | None]
+    carbs_target_g: Mapped[float | None]
+    fat_target_g: Mapped[float | None]

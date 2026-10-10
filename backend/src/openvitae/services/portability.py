@@ -27,6 +27,7 @@ from openvitae.api.catalog import ActivityTypeIn, MetricIn
 from openvitae.api.charts import ChartIn
 from openvitae.api.common import local_to_utc, utc_to_local_time
 from openvitae.api.exercises import ExerciseIn
+from openvitae.api.food import NUTRIENTS, EntryIn, FoodIn
 from openvitae.api.fuel import FuelIn
 from openvitae.api.gear import GearIn
 from openvitae.api.goals import ALL_KIND_FIELDS, KIND_FIELDS, GoalIn, MilestoneIn
@@ -44,6 +45,8 @@ from openvitae.models import (
     CustomActivityType,
     CustomMetric,
     Exercise,
+    Food,
+    FoodEntry,
     FuelProduct,
     Gear,
     Goal,
@@ -263,6 +266,10 @@ def _profile_rows(db: Session, user: User):
         "temperature_unit": p.temperature_unit,
         "week_start": p.week_start,
         "weather_lookup": p.weather_lookup,
+        "calorie_target": p.calorie_target,
+        "protein_target_g": p.protein_target_g,
+        "carbs_target_g": p.carbs_target_g,
+        "fat_target_g": p.fat_target_g,
     }
 
 
@@ -873,6 +880,63 @@ def _symptom_load(ctx: Context, row: dict[str, Any]) -> str:
     return _upsert(ctx, Symptom, row_id, values)
 
 
+FOOD_FIELDS = list(FoodIn.model_fields)
+
+
+def _food_rows(db: Session, user: User):
+    for food in db.scalars(select(Food).where(Food.user_id == user.id).order_by(Food.name)):
+        yield {
+            "id": food.id,
+            **{f: getattr(food, f) for f in FOOD_FIELDS},
+            "source": food.source,
+            "external_id": food.external_id,
+        }
+
+
+def _food_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    values = {
+        **_validated(FoodIn, row).model_dump(),
+        "source": row.get("source") or "manual",
+        "external_id": row.get("external_id"),
+    }
+    return _upsert(ctx, Food, row_id, values)
+
+
+ENTRY_COLUMNS = ["id", "date", "meal", "food_id", "name", "servings", *NUTRIENTS, "note"]
+
+
+def _food_entry_rows(db: Session, user: User):
+    entries = db.scalars(
+        select(FoodEntry)
+        .where(FoodEntry.user_id == user.id)
+        .order_by(FoodEntry.local_date, FoodEntry.created_at)
+    )
+    for entry in entries:
+        yield {
+            "id": entry.id,
+            "date": entry.local_date,
+            **{c: getattr(entry, c) for c in ENTRY_COLUMNS if c not in ("id", "date")},
+        }
+
+
+def _food_entry_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(EntryIn, {**row, "id": None})
+    if body.name is None or body.calories is None:
+        raise RowError("name and calories are required")
+    values = {
+        "local_date": body.date,
+        "meal": body.meal,
+        "food_id": _owned(ctx, Food, body.food_id, "food"),
+        "name": body.name,
+        "servings": body.servings,
+        **{n: getattr(body, n) for n in NUTRIENTS},
+        "note": body.note,
+    }
+    return _upsert(ctx, FoodEntry, row_id, values)
+
+
 def _chart_rows(db: Session, user: User):
     charts = db.scalars(
         select(SavedChart).where(SavedChart.user_id == user.id).order_by(SavedChart.name)
@@ -972,6 +1036,8 @@ TABLES = [
     Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
     Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
+    Table("foods.csv", ["id", *FOOD_FIELDS, "source", "external_id"], _food_rows, _food_load),
+    Table("food_entries.csv", ENTRY_COLUMNS, _food_entry_rows, _food_entry_load),
 ]
 TABLE_FILES = {table.file: table for table in TABLES}
 JSON_COLUMNS = {

@@ -70,6 +70,10 @@ def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
         "/api/v1/measurements",
         json=[{"metric": "body_weight", "value": 70, "date": "2026-05-01"}],
     )
+    c.post(
+        "/api/v1/food-entries",
+        json={"date": "2026-05-01", "meal": "lunch", "name": "Soup", "calories": 310},
+    )
     c = without_session(c)
 
     runs = call(c, token, "list_activities", type="trail_run")
@@ -104,6 +108,8 @@ def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
     assert totals["label"] == "Time: Martial arts" and totals["points"][0]["value"] == 5400
     assert "error" in call(c, token, "series", series="measurement")
     assert "error" in call(c, token, "series", series="measurement:shoe_size")
+    eaten = call(c, token, "nutrition", start="2026-05-01", end="2026-05-01")
+    assert eaten["days"][0]["total"]["calories"] == 310 and eaten["eaten"][0]["name"] == "Soup"
     mat = call(c, token, "martial_arts", start="2026-04-27", end="2026-05-03")
     assert mat["disciplines"][0]["discipline"] == "bjj" and mat["weeks"][0]["mat_s"] == 5400
 

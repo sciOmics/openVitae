@@ -37,7 +37,7 @@ from openvitae.services.plan_draft import PlanDraft, drafter_instructions, to_dr
 router = APIRouter(prefix="/coach", tags=["coach"])
 
 Provider = Literal["openai", "anthropic"]
-CategoryKey = Literal["profile", "training", "body", "symptoms", "plans"]
+CategoryKey = Literal["profile", "training", "body", "symptoms", "plans", "food"]
 # Earlier messages sent along with a question, so the coach can follow the conversation.
 HISTORY = 12
 

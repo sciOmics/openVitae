@@ -139,13 +139,14 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 
 ## Phase 5: Food and calorie tracking
 
-- Food search (USDA FoodData Central), custom foods and recipes.
-- Camera scanning with the phone: barcodes (looked up in Open Food Facts) for foods and supplements, and nutrition-facts or supplement labels read into an entry for you to confirm.
-- Optional: estimate a meal from a photo with a vision-capable LLM (opt-in, ties into Phase 4).
-- Meal logging with quick re-logging of recent and frequent items.
-- Calorie and macro targets.
-- Energy balance: intake vs watch-estimated expenditure vs weight trend, and an adaptive estimate of actual daily expenditure.
-- An in-run fuel log and a race fueling planner using the fuel library.
+- [x] Custom foods with nutrition per serving (More → Food), searched by name or brand.
+- [ ] Food search (USDA FoodData Central), and recipes.
+- [ ] Camera scanning with the phone: barcodes (looked up in Open Food Facts) for foods and supplements, and nutrition-facts or supplement labels read into an entry for you to confirm.
+- [ ] Optional: estimate a meal from a photo with a vision-capable LLM (opt-in, ties into Phase 4).
+- [x] Meal logging with quick re-logging of recent and frequent items: by day and meal, from the foods logged most in the last 60 days, a search, a new food, or a quick entry; numbers are kept as logged.
+- [x] Calorie and macro targets, with each day's totals against them; supplements with nutrition (protein shakes) count toward the totals. The food log is in export and import, in a "nutrition" tool for assistants, and in the coach's "Food" category (off by default).
+- [ ] Energy balance: intake vs watch-estimated expenditure vs weight trend, and an adaptive estimate of actual daily expenditure.
+- [ ] An in-run fuel log and a race fueling planner using the fuel library.
 
 ## Phase 6: Public release
 

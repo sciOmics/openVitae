@@ -22,8 +22,11 @@ WeekStart = Literal["monday", "sunday"]
 Height = Annotated[float, Field(gt=0.5, lt=2.8, description="Metres")]
 MaxHeartRate = Annotated[int, Field(ge=100, le=250, description="Beats per minute")]
 DisplayName = Annotated[str, Field(min_length=1, max_length=128)]
+CalorieTarget = Annotated[int, Field(ge=500, le=10_000, description="kcal a day")]
+GramsTarget = Annotated[float, Field(gt=0, le=1000, description="Grams a day")]
+TARGETS = ("calorie_target", "protein_target_g", "carbs_target_g", "fat_target_g")
 # Fields a PATCH may set to null; the rest can be changed but not cleared.
-CLEARABLE = frozenset({"height_m", "birth_date", "max_hr"})
+CLEARABLE = frozenset({"height_m", "birth_date", "max_hr", *TARGETS})
 
 
 class ProfileOut(BaseModel):
@@ -38,6 +41,11 @@ class ProfileOut(BaseModel):
     temperature_unit: TemperatureUnit
     week_start: WeekStart
     weather_lookup: bool
+    # Daily food targets.
+    calorie_target: int | None
+    protein_target_g: float | None
+    carbs_target_g: float | None
+    fat_target_g: float | None
 
 
 class ProfileUpdate(BaseModel):
@@ -52,6 +60,10 @@ class ProfileUpdate(BaseModel):
     temperature_unit: TemperatureUnit | None = None
     week_start: WeekStart | None = None
     weather_lookup: bool | None = None
+    calorie_target: CalorieTarget | None = None
+    protein_target_g: GramsTarget | None = None
+    carbs_target_g: GramsTarget | None = None
+    fat_target_g: GramsTarget | None = None
 
 
 def new_profile(user: User, timezone: str | None = None) -> Profile:
@@ -86,6 +98,7 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         temperature_unit=profile.temperature_unit,
         week_start=profile.week_start,
         weather_lookup=profile.weather_lookup,
+        **{name: getattr(profile, name) for name in TARGETS},
     )
 
 

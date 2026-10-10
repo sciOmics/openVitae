@@ -11,6 +11,7 @@ import {
   IconKarate,
   IconMessageChatbot,
   IconPill,
+  IconSalad,
   IconRun,
   IconSettings,
   IconShoe,
@@ -73,6 +74,12 @@ const LINKS = [
     label: "Records",
     description: "Your fastest 1 km, 5 km, 10 km and more",
     icon: IconTrophy,
+  },
+  {
+    to: "/food",
+    label: "Food",
+    description: "What you ate, against your daily targets",
+    icon: IconSalad,
   },
   {
     to: "/supplements",

@@ -22,6 +22,8 @@ Assistants that speak MCP, such as Claude, can read your data at `/mcp` with a p
 
 The same page sets up notifications: a summary of each week and the alerts you choose (worn-out shoes, a missed weigh-in, a jump in training load), through ntfy or, with Apprise, Telegram, Signal, email and many other services.
 
+**More → Food** logs what you eat by meal, from your own foods (or a quick entry), against daily calorie and macro targets; protein shakes logged as supplements count too.
+
 ## The coach
 
 **More → Coach** answers questions about your training and health by looking things up in your log, with a language model you choose in Settings: one on your own network through an OpenAI-compatible server such as Ollama, a hosted service, or Anthropic's API. It can also read a note ("bench 3x8 @ 135, 20 min easy bike") into records to log, draft the next weeks of your plan, and review each week; nothing it reads or drafts is saved until you confirm it. Nothing is sent anywhere until you set it up, you choose which kinds of data it may look at, and each answer shows exactly what it looked up. See [Deploying](docs/DEPLOYMENT.md#10-coach-optional).

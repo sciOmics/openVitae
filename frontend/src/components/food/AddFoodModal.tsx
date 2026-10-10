@@ -1,0 +1,297 @@
+import {
+  Alert,
+  Button,
+  Group,
+  Modal,
+  NumberInput,
+  SegmentedControl,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  UnstyledButton,
+} from "@mantine/core";
+import { useDebouncedValue } from "@mantine/hooks";
+import { useState } from "react";
+import type { Food } from "../../api/client";
+import { useCreateEntry, useCreateFood, useFoods, useRecentFoods } from "../../api/food";
+import { amount, MEALS, type Meal } from "../../lib/food";
+
+type Mode = "recent" | "search" | "new" | "quick";
+
+const blank = (value: number | string) => value === "" || value === null;
+const grams = (value: number | string) => (blank(value) ? null : Number(value));
+
+/** A food to pick from a list: its name, serving and calories. */
+function FoodRow({ food, note, onPick }: { food: Food; note?: string; onPick: () => void }) {
+  return (
+    <UnstyledButton onClick={onPick} py={6} style={{ display: "block", width: "100%" }}>
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <div style={{ minWidth: 0 }}>
+          <Text size="sm" fw={500} truncate>
+            {food.name}
+            {food.brand && (
+              <Text span size="sm" c="dimmed">
+                {" "}
+                {food.brand}
+              </Text>
+            )}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {food.serving}
+            {note && ` · ${note}`}
+          </Text>
+        </div>
+        <Text size="sm" style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+          {amount(food.calories, "kcal")} kcal
+        </Text>
+      </Group>
+    </UnstyledButton>
+  );
+}
+
+/** How many servings of a picked food, then it's logged. */
+function Servings({
+  food,
+  initial,
+  saving,
+  onAdd,
+  onBack,
+}: {
+  food: Food;
+  initial: number;
+  saving: boolean;
+  onAdd: (servings: number) => void;
+  onBack: () => void;
+}) {
+  const [servings, setServings] = useState<number | string>(initial);
+  const count = Number(servings) || 0;
+  return (
+    <Stack>
+      <div>
+        <Text fw={500}>{food.name}</Text>
+        <Text size="sm" c="dimmed">
+          {food.serving}: {amount(food.calories, "kcal")} kcal
+          {food.protein_g != null && ` · ${amount(food.protein_g, "g")} g protein`}
+        </Text>
+      </div>
+      <NumberInput
+        label="Servings"
+        min={0.25}
+        max={100}
+        step={0.25}
+        decimalScale={2}
+        value={servings}
+        onChange={setServings}
+        data-autofocus
+      />
+      <Text size="sm">{count > 0 && `${amount(food.calories * count, "kcal")} kcal`}</Text>
+      <Group>
+        <Button onClick={() => onAdd(count)} loading={saving} disabled={count <= 0}>
+          Add
+        </Button>
+        <Button variant="default" onClick={onBack}>
+          Back
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
+
+/** Log something eaten: a recent food, one searched for, a new food, or a quick entry. */
+export function AddFoodModal({
+  opened,
+  date,
+  meal: initialMeal,
+  onClose,
+}: {
+  opened: boolean;
+  date: string;
+  meal: Meal;
+  onClose: () => void;
+}) {
+  return (
+    <Modal opened={opened} onClose={onClose} title="Add food" size="lg">
+      {opened && <AddFood key={`${date}-${initialMeal}`} date={date} initialMeal={initialMeal} onDone={onClose} />}
+    </Modal>
+  );
+}
+
+function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Meal; onDone: () => void }) {
+  const [meal, setMeal] = useState<Meal>(initialMeal);
+  const recent = useRecentFoods();
+  const [mode, setMode] = useState<Mode>(recent.data?.length === 0 ? "search" : "recent");
+  const [query, setQuery] = useState("");
+  const [debounced] = useDebouncedValue(query, 250);
+  const found = useFoods(debounced);
+  const [picked, setPicked] = useState<{ food: Food; servings: number } | null>(null);
+  const create = useCreateEntry();
+  const createFood = useCreateFood();
+  const [draft, setDraft] = useState({
+    name: "",
+    brand: "",
+    serving: "1 serving",
+    calories: "" as number | string,
+    protein: "" as number | string,
+    carbs: "" as number | string,
+    fat: "" as number | string,
+    fiber: "" as number | string,
+  });
+  const error = create.error ?? createFood.error;
+
+  function log(foodId: string, servings: number) {
+    create.mutate({ date, meal, food_id: foodId, servings, id: crypto.randomUUID() }, { onSuccess: onDone });
+  }
+
+  function addNew(keep: boolean) {
+    const numbers = {
+      calories: Number(draft.calories),
+      protein_g: grams(draft.protein),
+      carbs_g: grams(draft.carbs),
+      fat_g: grams(draft.fat),
+      fiber_g: grams(draft.fiber),
+    };
+    if (!keep) {
+      create.mutate(
+        { date, meal, name: draft.name.trim(), servings: 1, ...numbers, id: crypto.randomUUID() },
+        { onSuccess: onDone },
+      );
+      return;
+    }
+    createFood.mutate(
+      {
+        name: draft.name.trim(),
+        brand: draft.brand.trim() || null,
+        serving: draft.serving.trim() || "1 serving",
+        ...numbers,
+        archived: false,
+      },
+      { onSuccess: (food) => log(food.id, 1) },
+    );
+  }
+
+  if (picked) {
+    return (
+      <Servings
+        food={picked.food}
+        initial={picked.servings}
+        saving={create.isPending}
+        onAdd={(servings) => log(picked.food.id, servings)}
+        onBack={() => setPicked(null)}
+      />
+    );
+  }
+
+  const ready = draft.name.trim() && !blank(draft.calories);
+  // The value is read in the handler: the event is gone by the time React applies the update.
+  const text = (key: "name" | "brand" | "serving", value: string) =>
+    setDraft((d) => ({ ...d, [key]: value }));
+  const field = (key: keyof typeof draft) => ({
+    value: draft[key],
+    onChange: (value: number | string) => setDraft((d) => ({ ...d, [key]: value })),
+  });
+
+  return (
+    <Stack>
+      <SegmentedControl
+        size="xs"
+        data={MEALS.map((m) => ({ value: m.value, label: m.label }))}
+        value={meal}
+        onChange={(value) => setMeal(value as Meal)}
+      />
+      <SegmentedControl
+        data={[
+          { value: "recent", label: "Recent" },
+          { value: "search", label: "Search" },
+          { value: "new", label: "New food" },
+          { value: "quick", label: "Quick" },
+        ]}
+        value={mode}
+        onChange={(value) => setMode(value as Mode)}
+      />
+      {error && <Alert color="red">{error.message}</Alert>}
+      {mode === "recent" &&
+        (recent.data?.length ? (
+          <Stack gap={0}>
+            {recent.data.map((r) => (
+              <FoodRow
+                key={r.food.id}
+                food={r.food}
+                note={`${r.times}× lately`}
+                onPick={() => setPicked({ food: r.food, servings: r.servings })}
+              />
+            ))}
+          </Stack>
+        ) : (
+          <Text size="sm" c="dimmed">
+            Foods you log show up here for next time.
+          </Text>
+        ))}
+      {mode === "search" && (
+        <>
+          <TextInput
+            placeholder="Search your foods"
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+            data-autofocus
+          />
+          <Stack gap={0}>
+            {(found.data ?? []).map((food) => (
+              <FoodRow key={food.id} food={food} onPick={() => setPicked({ food, servings: 1 })} />
+            ))}
+            {found.data?.length === 0 && (
+              <Text size="sm" c="dimmed">
+                No food matches. Add it as a new food.
+              </Text>
+            )}
+          </Stack>
+        </>
+      )}
+      {(mode === "new" || mode === "quick") && (
+        <Stack gap="xs">
+          <TextInput
+            label="Name"
+            value={draft.name}
+            onChange={(e) => text("name", e.currentTarget.value)}
+          />
+          {mode === "new" && (
+            <SimpleGrid cols={2} spacing="xs">
+              <TextInput
+                label="Brand"
+                value={draft.brand}
+                onChange={(e) => text("brand", e.currentTarget.value)}
+              />
+              <TextInput
+                label="Serving"
+                description="e.g. 1 cup, 1 bar, 100 g"
+                value={draft.serving}
+                onChange={(e) => text("serving", e.currentTarget.value)}
+              />
+            </SimpleGrid>
+          )}
+          <SimpleGrid cols={{ base: 2, xs: 3 }} spacing="xs">
+            <NumberInput label="Calories" suffix=" kcal" min={0} max={10000} {...field("calories")} />
+            <NumberInput label="Protein" suffix=" g" min={0} max={2000} decimalScale={1} {...field("protein")} />
+            <NumberInput label="Carbs" suffix=" g" min={0} max={2000} decimalScale={1} {...field("carbs")} />
+            <NumberInput label="Fat" suffix=" g" min={0} max={2000} decimalScale={1} {...field("fat")} />
+            <NumberInput label="Fiber" suffix=" g" min={0} max={2000} decimalScale={1} {...field("fiber")} />
+          </SimpleGrid>
+          <Text size="xs" c="dimmed">
+            {mode === "new"
+              ? "Numbers for one serving. The food is kept for next time."
+              : "Logged once, without keeping a food."}
+          </Text>
+          <Group>
+            <Button
+              onClick={() => addNew(mode === "new")}
+              loading={create.isPending || createFood.isPending}
+              disabled={!ready}
+            >
+              {mode === "new" ? "Save and add" : "Add"}
+            </Button>
+          </Group>
+        </Stack>
+      )}
+    </Stack>
+  );
+}
