@@ -2355,6 +2355,8 @@ export interface components {
             achieved_on: string | null;
             /** Days Left */
             days_left: number | null;
+            /** Projected On */
+            projected_on: string | null;
         };
         /** GoalUpdate */
         GoalUpdate: {

@@ -8242,6 +8242,18 @@
               }
             ],
             "title": "Days Left"
+          },
+          "projected_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected On"
           }
         },
         "type": "object",
@@ -8265,7 +8277,8 @@
           "as_of",
           "fraction",
           "achieved_on",
-          "days_left"
+          "days_left",
+          "projected_on"
         ],
         "title": "GoalOut"
       },

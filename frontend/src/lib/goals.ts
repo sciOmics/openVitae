@@ -58,6 +58,22 @@ export function describeTarget(goal: Goal, units: GoalUnits): string | null {
   }
 }
 
+/**
+ * When a measurement goal would be reached at the rate of the last four weeks, against its
+ * deadline: "At this rate, around Nov 28: before your deadline".
+ */
+export function describeProjection(
+  goal: Goal,
+  today: string,
+): { text: string; tone: "good" | "warning" | "neutral" } | null {
+  if (!goal.projected_on || goal.achieved_on) return null;
+  const when = `At this rate, around ${formatDayLabel(goal.projected_on, today)}`;
+  if (!goal.target_date) return { text: when, tone: "neutral" };
+  return goal.projected_on <= goal.target_date
+    ? { text: `${when}: before your deadline`, tone: "good" }
+    : { text: `${when}: after your deadline`, tone: "warning" };
+}
+
 /** Where it stands: "Achieved Oct 4", "Due today", "83 days left", "12 days overdue". */
 export function goalStatus(goal: Goal, today: string): { label: string; color: string } | null {
   if (goal.achieved_on) {

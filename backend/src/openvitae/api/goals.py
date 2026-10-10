@@ -2,6 +2,7 @@
 
 import datetime as dt
 import uuid
+from dataclasses import replace
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
@@ -30,6 +31,7 @@ from openvitae.services.goals import (
     MilestoneSpan,
     Progress,
     milestone_windows,
+    projected_date,
     projected_time,
     running_best,
     series_progress,
@@ -129,6 +131,8 @@ class GoalOut(BaseModel):
     fraction: float | None
     achieved_on: dt.date | None
     days_left: int | None
+    # Measurement goals: when the target would be reached at the rate of the last four weeks.
+    projected_on: dt.date | None
 
 
 GOAL_FIELDS = (
@@ -149,7 +153,10 @@ def _metric_progress(db: Session, user: User, goal: Goal) -> Progress:
     trend = exponential_trend([_day_position(m) for m in readings], [m.value for m in readings])
     points = [(m.local_date, t) for m, t in zip(readings, trend, strict=True)]
     lower = goal.direction == "at_most"
-    return series_progress(points, goal.target_value, lower, goal.start_date)
+    progress = series_progress(points, goal.target_value, lower, goal.start_date)
+    if progress.achieved_on is not None:
+        return progress
+    return replace(progress, projected_on=projected_date(points, goal.target_value, lower))
 
 
 def _run_progress(db: Session, user: User, goal: Goal) -> Progress:
@@ -217,6 +224,7 @@ def _goal_out(db: Session, user: User, goal: Goal, today: dt.date) -> GoalOut:
         fraction=progress.fraction,
         achieved_on=progress.achieved_on,
         days_left=(goal.target_date - today).days if goal.target_date else None,
+        projected_on=progress.projected_on,
     )
 
 
