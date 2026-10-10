@@ -10727,6 +10727,66 @@
         "title": "FuelPart",
         "description": "Fuel taken during an activity that day (a gel on a long run, say)."
       },
+      "FuelPlan": {
+        "properties": {
+          "products": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Products"
+          },
+          "carbs_per_hour": {
+            "type": "integer",
+            "maximum": 150.0,
+            "minimum": 20.0,
+            "title": "Carbs Per Hour",
+            "default": 60
+          },
+          "first_minute": {
+            "type": "integer",
+            "maximum": 180.0,
+            "minimum": 0.0,
+            "title": "First Minute",
+            "default": 30
+          },
+          "caffeine_cap_mg": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caffeine Cap Mg"
+          },
+          "expected_s": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 604800.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "products"
+        ],
+        "title": "FuelPlan",
+        "description": "How race-day fueling is planned: products from the fuel library, taken in turn, at a\nrate of carbs an hour from a first minute, keeping caffeine under a cap. The schedule is\nworked out from these and the products as they are now."
+      },
       "FuelUpdate": {
         "properties": {
           "category": {
@@ -15843,6 +15903,16 @@
               }
             ],
             "title": "Notes"
+          },
+          "fuel_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FuelPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -15976,6 +16046,16 @@
             ],
             "title": "Notes"
           },
+          "fuel_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FuelPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -15999,6 +16079,7 @@
           "result_time_s",
           "activity_id",
           "notes",
+          "fuel_plan",
           "id",
           "days_until"
         ],
@@ -16153,6 +16234,16 @@
               }
             ],
             "title": "Notes"
+          },
+          "fuel_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FuelPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

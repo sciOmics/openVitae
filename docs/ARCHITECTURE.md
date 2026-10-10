@@ -243,6 +243,8 @@ So far: a **food** has its nutrition per serving (calories, protein, carbs, fat,
 
 Fuel taken during an activity (servings of a fuel-library product at a minute into it, or something else) keeps its amounts as logged, like food entries; the activity shows the totals with carbs and sodium an hour over its time, and the day's food totals include it.
 
+A race can keep a fueling plan's settings (products from the fuel library in turn, carbs an hour, the first minute, a caffeine limit, an expected time); the app works out the schedule from them and the products as they are now: each next serving comes once the last one's carbs are "used" at the rate, products past the caffeine limit are passed over, and nothing is planned in the last ten minutes.
+
 Energy balance puts each day's intake beside the watch's estimate of energy burned (Garmin's daily total, stored as the "energy_out" metric) and the smoothed weight trend, up to yesterday, since today isn't over. Its estimate of what's actually burned uses the last 28 days: the average intake over the days logged, minus the least-squares slope of the weigh-ins times 7,700 kcal per kilogram; it waits for 21 logged days and weigh-ins on 4 days, and says which is missing.
 
 Camera scanning reads barcodes and nutrition or supplement labels in the browser, and always shows the result for confirmation before saving. The server's Permissions-Policy currently blocks the camera (`camera=()`); this feature changes it to `camera=(self)`.

@@ -63,6 +63,19 @@ def _check_owned(db: Session, user: User, model: type, record_id: uuid.UUID | No
 # --- Races -------------------------------------------------------------------------------------
 
 
+class FuelPlan(BaseModel):
+    """How race-day fueling is planned: products from the fuel library, taken in turn, at a
+    rate of carbs an hour from a first minute, keeping caffeine under a cap. The schedule is
+    worked out from these and the products as they are now."""
+
+    products: Annotated[list[uuid.UUID], Field(min_length=1, max_length=8)]
+    carbs_per_hour: Annotated[int, Field(ge=20, le=150)] = 60
+    first_minute: Annotated[int, Field(ge=0, le=180)] = 30
+    caffeine_cap_mg: Annotated[int, Field(ge=0, le=1000)] | None = None
+    # How long the race should take, when it isn't the goal time.
+    expected_s: Seconds | None = None
+
+
 class RaceIn(BaseModel):
     name: Name
     date: dt.date
@@ -75,6 +88,7 @@ class RaceIn(BaseModel):
     result_time_s: Seconds | None = None
     activity_id: uuid.UUID | None = None
     notes: Notes | None = None
+    fuel_plan: FuelPlan | None = None
 
 
 class RaceUpdate(BaseModel):
@@ -89,6 +103,7 @@ class RaceUpdate(BaseModel):
     result_time_s: Seconds | None = None
     activity_id: uuid.UUID | None = None
     notes: Notes | None = None
+    fuel_plan: FuelPlan | None = None
 
 
 class RaceOut(RaceIn):
@@ -97,6 +112,11 @@ class RaceOut(RaceIn):
     id: uuid.UUID
     # Days from today to race day (negative once it's past).
     days_until: int
+
+
+def _plan(plan: FuelPlan | None) -> dict | None:
+    """As stored: JSON, with the product ids as text."""
+    return plan.model_dump(mode="json") if plan else None
 
 
 def _race_out(race: Race, today: dt.date) -> RaceOut:
@@ -118,7 +138,9 @@ def list_races(user: CurrentUser, db: DbSession) -> list[RaceOut]:
 @router.post("/races", status_code=status.HTTP_201_CREATED)
 def create_race(body: RaceIn, user: CurrentUser, db: DbSession) -> RaceOut:
     _check_owned(db, user, Activity, body.activity_id, "activity")
-    race = Race(user_id=user.id, **body.model_dump())
+    race = Race(
+        user_id=user.id, **body.model_dump(exclude={"fuel_plan"}), fuel_plan=_plan(body.fuel_plan)
+    )
     db.add(race)
     db.commit()
     return _race_out(race, _today(db, user))
@@ -129,6 +151,8 @@ def update_race(race_id: uuid.UUID, body: RaceUpdate, user: CurrentUser, db: DbS
     race = get_owned(db, Race, race_id, user)
     updates = changed_fields(body, required=frozenset({"name", "date", "kind", "status"}))
     _check_owned(db, user, Activity, updates.get("activity_id"), "activity")
+    if "fuel_plan" in updates:
+        updates["fuel_plan"] = _plan(body.fuel_plan)
     for name, value in updates.items():
         setattr(race, name, value)
     db.commit()
