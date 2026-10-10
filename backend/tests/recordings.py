@@ -59,6 +59,7 @@ def fit_activity(
     rpe: int | None = None,
     max_hr: int | None = None,
     summary: bool = True,
+    training_effect: tuple[float, float] | None = None,
 ) -> bytes:
     """A FIT activity file like a watch writes: records, laps, a session and the activity."""
     points = list(track(seconds, speed=speed, start=start))
@@ -138,6 +139,10 @@ def fit_activity(
             session["sport_profile_name"] = profile_name
         if rpe is not None:
             session["workout_rpe"] = rpe
+        if training_effect is not None:
+            aerobic, anaerobic = training_effect
+            session["total_training_effect"] = aerobic
+            session["total_anaerobic_training_effect"] = anaerobic
         encoder.write_mesg(session)
         local = int(end.timestamp() + utc_offset_hours * 3600) - FIT_EPOCH_S
         encoder.write_mesg(

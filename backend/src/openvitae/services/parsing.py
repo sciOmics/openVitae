@@ -136,6 +136,9 @@ class ParsedActivity:
     rpe: int | None = None
     laps: list[ParsedLap] = field(default_factory=list)
     samples: Columns = field(default_factory=dict)
+    # What the device worked out about the effort: aerobic_effect and anaerobic_effect
+    # (Garmin's training effect, 0 to 5), training_load.
+    training: dict[str, float] = field(default_factory=dict)
     # Guesses and repairs, reported with the import.
     notes: list[str] = field(default_factory=list)
 
@@ -371,6 +374,19 @@ def _fit_rpe(value: Any) -> int | None:
     return min(10, max(1, rpe))
 
 
+def _fit_training(session: dict[str, Any]) -> dict[str, float]:
+    """Garmin's training effect for the session (0 to 5), when the device recorded it."""
+    found = {}
+    for key, name in (
+        ("aerobic_effect", "total_training_effect"),
+        ("anaerobic_effect", "total_anaerobic_training_effect"),
+    ):
+        value = _num(session.get(name))
+        if value is not None and 0 <= value <= 5:
+            found[key] = round(value, 1)
+    return found
+
+
 def _fit_samples(records: list[dict], start: dt.datetime, both_feet: bool) -> Columns:
     columns: Columns = {
         "t": [],
@@ -524,6 +540,7 @@ def parse_fit(content: bytes, fallback_id: str) -> list[ParsedActivity]:
             ),
             calories=_int(session.get("total_calories")),
             rpe=_fit_rpe(session.get("workout_rpe")),
+            training=_fit_training(session),
             notes=list(notes),
         )
         in_session = [r for r in records if start <= r["timestamp"] <= end]

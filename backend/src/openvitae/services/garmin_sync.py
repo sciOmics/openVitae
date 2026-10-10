@@ -186,6 +186,19 @@ def _import_activity(
         if activity is not None and name and not activity.title:
             activity.title = name[:200]
         if activity is not None and status in ("added", "merged"):
+            # Garmin's training load and effect, when the file didn't carry them.
+            training = {
+                key: round(value, 1)
+                for key, field_name in (
+                    ("training_load", "activityTrainingLoad"),
+                    ("aerobic_effect", "aerobicTrainingEffect"),
+                    ("anaerobic_effect", "anaerobicTrainingEffect"),
+                )
+                if (value := _number(item.get(field_name))) is not None
+                and key not in activity.extra
+            }
+            if training:
+                activity.extra = {**activity.extra, **training}
             # The shoes picked in Garmin Connect, if they're known here; on a new activity they
             # beat the type's default, on one logged by hand they only fill a gap.
             gear = _local_gear(db, user.id, session.activity_gear(int(activity_id)))

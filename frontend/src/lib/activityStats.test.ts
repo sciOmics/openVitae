@@ -84,3 +84,19 @@ describe("climbing", () => {
     expect(gainOnly).toEqual([{ label: "Climb", value: "50 m" }]);
   });
 });
+
+describe("device numbers", () => {
+  it("shows the watch's training effect and load", () => {
+    const stats = activityStats(
+      activity({ extra: { aerobic_effect: 3.2, anaerobic_effect: 1.1, training_load: 112.4 } }),
+      UNITS,
+      false,
+    );
+    expect(stats).toEqual([
+      { label: "Aerobic effect", value: "3.2" },
+      { label: "Anaerobic effect", value: "1.1" },
+      { label: "Training load", value: "112" },
+    ]);
+  });
+});
+

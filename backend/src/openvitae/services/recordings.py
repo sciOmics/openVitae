@@ -300,6 +300,10 @@ def _complete(
     if parsed.device and "device" not in activity.extra:
         activity.extra = {**activity.extra, "device": parsed.device}
         replaced["device"] = None
+    missing = {k: v for k, v in parsed.training.items() if k not in activity.extra}
+    if missing:
+        activity.extra = {**activity.extra, **missing}
+        replaced.setdefault("training", sorted(missing))
     if by_hand:
         change("source", source)
         change("external_id", parsed.external_id)
@@ -354,7 +358,7 @@ def _new_activity(
         start_at=parsed.start_at,
         timezone=zone,
         gear_id=_default_gear(db, user.id, activity_type, day),
-        extra={"device": parsed.device} if parsed.device else {},
+        extra={**({"device": parsed.device} if parsed.device else {}), **parsed.training},
         source=source,
         external_id=parsed.external_id,
         **{name: plausible(name, getattr(parsed, name)) for name in DEVICE_FIELDS},
@@ -568,6 +572,8 @@ def separate_recording(
     for name, value in file.replaced.items():
         if name == "device":
             original.extra = {k: v for k, v in original.extra.items() if k != "device"}
+        elif name == "training":
+            original.extra = {k: v for k, v in original.extra.items() if k not in value}
         else:
             restore = _RESTORE.get(name)
             setattr(original, name, restore(value) if restore and value is not None else value)

@@ -529,3 +529,17 @@ def test_a_run_with_rising_heart_rate_shows_decoupling(client: TestClient):
     manual = client.post("/api/v1/activities", json={"type": "yoga", "date": "2026-05-01"}).json()
     empty = client.get(f"/api/v1/insights/activities/{manual['id']}").json()
     assert empty == {"efficiency": None, "decoupling_pct": None}
+
+
+def test_the_devices_training_effect_is_kept_and_goes_with_the_recording(client: TestClient):
+    logged = client.post(
+        "/api/v1/activities", json={"type": "run", "date": "2026-05-02", "extra": {}}
+    ).json()
+    [outcome] = upload(client, ("run.fit", fit_activity(training_effect=(3.2, 1.1))))
+    run = activity(client, outcome["activity_id"])
+    assert run["id"] == logged["id"]
+    assert run["extra"]["aerobic_effect"] == 3.2 and run["extra"]["anaerobic_effect"] == 1.1
+    [file] = client.get(f"/api/v1/activities/{run['id']}/files").json()
+    separated = client.post(f"/api/v1/activity-files/{file['id']}/separate").json()
+    assert separated["original"]["extra"] == {}
+    assert separated["separated"]["extra"]["aerobic_effect"] == 3.2
