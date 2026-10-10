@@ -140,7 +140,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 ## Phase 5: Food and calorie tracking
 
 - [x] Custom foods with nutrition per serving (More → Food), searched by name or brand.
-- [ ] Food search (USDA FoodData Central), and recipes.
+- [x] Food search in USDA FoodData Central for generic foods (fruit, rice, chicken…), per 100 g, beyond your own foods; a result fills a new food to check. Works without signing up (DEMO_KEY, low limits); your own free key raises them.
+- [ ] Recipes.
 - [x] Food barcodes, typed or scanned with the phone's camera (where the browser reads barcodes: Chromium on Android; on iPhones, typed): found among your foods, or looked up in Open Food Facts to fill a new food for you to check.
 - [ ] Supplement barcodes, and nutrition-facts or supplement labels read into an entry for you to confirm.
 - [ ] Optional: estimate a meal from a photo with a vision-capable LLM (opt-in, ties into Phase 4).

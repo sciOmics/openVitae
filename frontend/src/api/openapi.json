@@ -3244,6 +3244,55 @@
         }
       }
     },
+    "/api/v1/foods/search-usda": {
+      "get": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Search Usda Foods",
+        "description": "Generic foods (fruit, rice, chicken breast\u2026) in USDA FoodData Central, per 100 g, to\nconfirm and save as new foods. Only the search is sent there.",
+        "operationId": "search_usda_foods_api_v1_foods_search_usda_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FoodIn"
+                  },
+                  "title": "Response Search Usda Foods Api V1 Foods Search Usda Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/foods/{food_id}": {
       "patch": {
         "tags": [
@@ -10082,7 +10131,8 @@
             "type": "string",
             "enum": [
               "manual",
-              "openfoodfacts"
+              "openfoodfacts",
+              "usda"
             ],
             "title": "Source",
             "default": "manual"
@@ -10228,7 +10278,8 @@
             "type": "string",
             "enum": [
               "manual",
-              "openfoodfacts"
+              "openfoodfacts",
+              "usda"
             ],
             "title": "Source",
             "default": "manual"

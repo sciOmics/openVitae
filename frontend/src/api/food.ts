@@ -90,3 +90,10 @@ export function useBarcodeLookup() {
       unwrap(api.GET("/api/v1/foods/barcode/{barcode}", { params: { path: { barcode } } })),
   });
 }
+
+/** Generic foods in USDA FoodData Central, per 100 g, to confirm as new foods. */
+export function useUsdaSearch() {
+  return useMutation({
+    mutationFn: (q: string) => unwrap(api.GET("/api/v1/foods/search-usda", { params: { query: { q } } })),
+  });
+}

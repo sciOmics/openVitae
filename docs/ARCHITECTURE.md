@@ -249,7 +249,7 @@ Energy balance puts each day's intake beside the watch's estimate of energy burn
 
 Camera scanning reads barcodes and nutrition or supplement labels in the browser, and always shows the result for confirmation before saving. The server's Permissions-Policy allows the camera for the app itself only (`camera=(self)`).
 
-So far, barcodes: typed, or scanned with the browser's barcode reader where it has one (Chromium on Android; Safari doesn't yet). A barcode is matched against your own foods first; otherwise only the barcode is sent to Open Food Facts (its address is a setting, so tests point it at a closed port), and what comes back fills the new-food form, per serving when the product says what a serving is and per 100 g otherwise, to check before saving. Foods record whether they came from there.
+So far, barcodes: typed, or scanned with the browser's barcode reader where it has one (Chromium on Android; Safari doesn't yet). A barcode is matched against your own foods first; otherwise only the barcode is sent to Open Food Facts (its address is a setting, so tests point it at a closed port), and what comes back fills the new-food form, per serving when the product says what a serving is and per 100 g otherwise, to check before saving. A search can also go beyond your own foods to USDA FoodData Central's generic foods (only the search is sent; values per 100 g, energy from kilojoules when that's all there is). Foods record which of these they came from.
 
 ## 7. API
 

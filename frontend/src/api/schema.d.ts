@@ -1068,6 +1068,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/search-usda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Usda Foods
+         * @description Generic foods (fruit, rice, chicken breast…) in USDA FoodData Central, per 100 g, to
+         *     confirm and save as new foods. Only the search is sent there.
+         */
+        get: operations["search_usda_foods_api_v1_foods_search_usda_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/foods/{food_id}": {
         parameters: {
             query?: never;
@@ -2993,7 +3014,7 @@ export interface components {
              * @default manual
              * @enum {string}
              */
-            source: "manual" | "openfoodfacts";
+            source: "manual" | "openfoodfacts" | "usda";
         };
         /** FoodOut */
         FoodOut: {
@@ -3035,7 +3056,7 @@ export interface components {
              * @default manual
              * @enum {string}
              */
-            source: "manual" | "openfoodfacts";
+            source: "manual" | "openfoodfacts" | "usda";
             /**
              * Id
              * Format: uuid
@@ -8142,6 +8163,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarcodeResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_usda_foods_api_v1_foods_search_usda_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodIn"][];
                 };
             };
             /** @description Validation Error */

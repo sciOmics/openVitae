@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     weather_interval_minutes: int = 15
     # Where barcodes are looked up (Open Food Facts, or a mirror of it).
     food_lookup_url: str = "https://world.openfoodfacts.org"
+    # Food search in USDA FoodData Central; DEMO_KEY works without signing up, with low limits.
+    usda_url: str = "https://api.nal.usda.gov/fdc/v1"
+    usda_api_key: str = "DEMO_KEY"
     api_docs_enabled: bool = True
 
     @property
