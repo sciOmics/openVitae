@@ -1,7 +1,8 @@
-"""HTTP middleware: CSRF guard and security headers."""
+"""HTTP middleware: request size limits, CSRF guard and security headers."""
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
@@ -26,8 +27,51 @@ CONTENT_SECURITY_POLICY = "; ".join(
 # The interactive API docs load their scripts from a CDN, so they skip the strict policy.
 CSP_EXEMPT_PREFIXES = ("/api/docs",)
 
+# The largest request bodies: recordings (a .zip of many) up to 2 GB, anything else 64 MB,
+# which is far more than any form, import or photo needs.
+MAX_BODY_BYTES = 64 * 1024 * 1024
+MAX_RECORDINGS_BYTES = 2 * 1024**3
+RECORDINGS_PATH = "/api/v1/activity-files"
+
+
+class BodyTooLarge(Exception):
+    """A request without a declared length went on past the limit."""
+
+
+class BodySizeLimit:
+    """Refuses request bodies over the limit before they're read (and spooled to disk): by the
+    declared length, or by counting when there isn't one."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        limit = MAX_RECORDINGS_BYTES if scope["path"] == RECORDINGS_PATH else MAX_BODY_BYTES
+        declared = dict(scope["headers"]).get(b"content-length", b"")
+        if declared.isdigit() and int(declared) > limit:
+            detail = f"Larger than {limit // 2**20} MB"
+            await JSONResponse({"detail": detail}, status_code=413)(scope, receive, send)
+            return
+        seen = 0
+
+        async def counted() -> Message:
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > limit:
+                raise BodyTooLarge
+            return message
+
+        await self.app(scope, counted, send)
+
 
 def install_middleware(app: FastAPI) -> None:
+    # Innermost, so refusals still get the security headers below.
+    app.add_middleware(BodySizeLimit)
+
     # Registered first, so it runs inside the security-headers middleware below.
     @app.middleware("http")
     async def require_csrf_header(request: Request, call_next):

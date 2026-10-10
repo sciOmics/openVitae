@@ -75,6 +75,8 @@ from openvitae.services.catalog import as_activity_type, as_metric
 FORMAT = "openvitae-export"
 FORMAT_VERSION = 1
 MAX_ERRORS = 200
+# What an uploaded .zip (an export, or a spreadsheet) may unpack to, all together.
+MAX_UNPACKED_BYTES = 512 * 1024 * 1024
 
 README = """openVitae export
 ================
@@ -1189,10 +1191,23 @@ class Upload:
     notes: list[str] = field(default_factory=list)
 
 
+def _check_unpacked(content: bytes) -> None:
+    """Refuse a .zip that would unpack to far more than any export (a "zip bomb"). Reading
+    never goes past the sizes the .zip declares for its files, so checking those is enough."""
+    try:
+        infos = zipfile.ZipFile(io.BytesIO(content)).infolist()
+    except zipfile.BadZipFile:
+        return  # reported by whatever reads it
+    if sum(info.file_size for info in infos) > MAX_UNPACKED_BYTES:
+        raise RowError(f"That file unpacks to more than {MAX_UNPACKED_BYTES // 2**20} MB")
+
+
 def read_upload(filename: str, content: bytes) -> Upload:
     """The CSV files in an upload: every known file in a zip, a single CSV named like one, or
     a training spreadsheet (.xlsx) converted to them."""
     name = filename.rsplit("/", 1)[-1].lower()
+    if name.endswith((".xlsx", ".zip")):
+        _check_unpacked(content)
     if name.endswith(".xlsx"):
         # Imported here: the converter itself uses the table definitions in this module.
         from openvitae.services.workbook import WorkbookError, convert, to_csv_files

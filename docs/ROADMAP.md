@@ -161,7 +161,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [ ] A bundled exercise database from a source whose licence allows it.
 - [ ] Demo mode with generated data.
 - [ ] Licence, CONTRIBUTING guide, issue templates, versioning and migration policy.
-- [ ] Security review.
+- [ ] Security review: a first pass is done (automated scans, request and .zip size limits; see Architecture §9); a review by a person is still to come.
 
 ## Later and ideas
 

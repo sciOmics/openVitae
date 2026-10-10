@@ -358,7 +358,11 @@ openVitae holds health data, and is designed to be safe when reachable from the 
 - Security headers: a strict Content Security Policy (scripts only from the app itself, plus compiling the barcode reader's WebAssembly), frame denial, no referrer, and a restrictive permissions policy.
 - Forwarded headers are trusted only from configured proxy addresses.
 - Secrets kept in the database (two-factor seeds, later LLM keys) are encrypted with a server key generated on first run in `/data/secrets`. Connector tokens are files with owner-only permissions; connector passwords are never stored.
+- Uploads have limits: request bodies are refused past 64 MB (2 GB for recordings, which may come as a .zip of many) before they're read; imports, recordings and photos have their own smaller limits; a .zip that would unpack to more than 512 MB isn't opened, and recordings in a .zip are checked one by one. GPX and TCX files are parsed with DTDs forbidden.
 - Backups contain health data and should be stored encrypted (e.g. an encrypted backup task on the NAS).
+- With more than one account (not yet), addresses a user may set (the coach's model server, notification servers) would let them reach other machines on the server's network; today the one user is the owner, for whom that's the point (a model on the home network).
+
+A first security review (October 2026) ran bandit on the server code and pip-audit and pnpm audit on the dependencies: nothing to fix there. It added the request and .zip limits above. Still to do before a public release: a review by a person, and the multi-user points above.
 
 ## 10. Deployment
 

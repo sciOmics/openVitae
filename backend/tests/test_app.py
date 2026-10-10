@@ -70,3 +70,19 @@ def test_missing_files_and_api_paths_are_404(web_client: TestClient):
 def test_cannot_escape_the_web_root(web_client: TestClient):
     response = web_client.get("/..%2fsecret.txt")
     assert "outside the web root" not in response.text
+
+
+def test_request_bodies_over_the_limit_are_refused(client: TestClient, monkeypatch):
+    from openvitae import middleware
+
+    monkeypatch.setattr(middleware, "MAX_BODY_BYTES", 100)
+    big = client.post("/api/v1/auth/login", content=b"x" * 101)
+    assert big.status_code == 413
+    assert big.headers["x-content-type-options"] == "nosniff"
+    # Without a declared length, it's counted, and reading stops there.
+    streamed = client.post("/api/v1/auth/login", content=iter([b"x" * 60, b"x" * 60]))
+    assert streamed.status_code == 400
+    # Recordings may be larger.
+    monkeypatch.setattr(middleware, "MAX_RECORDINGS_BYTES", 1000)
+    files = {"files": ("ride.fit", b"x" * 500, "application/octet-stream")}
+    assert client.post("/api/v1/activity-files", files=files).status_code != 413
