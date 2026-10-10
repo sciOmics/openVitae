@@ -157,7 +157,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Install, upgrade, backup and reverse-proxy documentation: Synology step by step, and any Linux machine with Docker Compose behind Caddy or nginx (docs/DEPLOYMENT.md).
 - [x] Onboarding: after setup, welcome steps for units and the time zone, a few facts (birth date, height, max heart rate, today's weight), a body-weight goal, and where data comes from (Settings for Garmin, two-factor sign-in and restoring an export; Activities for importing files). Each step is saved as it's left, and any can be skipped.
 - [ ] Multi-user accounts and OIDC single sign-on.
-- [ ] Generic CSV/XLSX import with column mapping.
+- [x] Measurements from another app's CSV file or spreadsheet, with column mapping (Settings → Your data): the date and time columns, how dates are written, and each column's metric and unit, guessed from the column names; checked first, and the same file imported twice changes nothing.
+- [ ] The same for activities and other records.
 - [ ] A bundled exercise database from a source whose licence allows it.
 - [x] Demo data: `openvitae demo` makes a new server's first account and fills it with a few months of made-up runs, rides, workouts with sets, martial arts, body numbers, supplements, meals and goals (`--zip` writes the same as an import file); it goes in through the usual checked import.
 - [ ] A public demo mode (read-only, reset each night).

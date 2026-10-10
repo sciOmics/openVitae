@@ -6897,6 +6897,104 @@
           }
         }
       }
+    },
+    "/api/v1/import/sheet": {
+      "post": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Preview Sheet",
+        "description": "The columns and first rows of another app's file, with a guess at which column is the\ndate (and time) and which hold which metric.",
+        "operationId": "preview_sheet_api_v1_import_sheet_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_sheet_api_v1_import_sheet_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/import/sheet/measurements": {
+      "post": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Import Sheet Measurements",
+        "description": "Readings from the chosen columns. Nothing is saved unless every reading is valid, and\neach is known by its metric and time, so importing the same file again changes nothing.",
+        "operationId": "import_sheet_measurements_api_v1_import_sheet_measurements_post",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only report what would change",
+              "default": true,
+              "title": "Dry Run"
+            },
+            "description": "Only report what would change"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_sheet_measurements_api_v1_import_sheet_measurements_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8240,6 +8338,42 @@
         ],
         "title": "Body_import_data_api_v1_import_post"
       },
+      "Body_import_sheet_measurements_api_v1_import_sheet_measurements_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "A CSV file or a spreadsheet (.xlsx)"
+          },
+          "mapping": {
+            "type": "string",
+            "title": "Mapping",
+            "description": "Which columns hold what: a SheetMapping as JSON"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "mapping"
+        ],
+        "title": "Body_import_sheet_measurements_api_v1_import_sheet_measurements_post"
+      },
+      "Body_preview_sheet_api_v1_import_sheet_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "A CSV file or a spreadsheet (.xlsx)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_sheet_api_v1_import_sheet_post"
+      },
       "Body_read_food_label_api_v1_coach_read_label_post": {
         "properties": {
           "photo": {
@@ -8804,6 +8938,39 @@
           "code"
         ],
         "title": "CodeIn"
+      },
+      "ColumnMetric": {
+        "properties": {
+          "column": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Column"
+          },
+          "metric": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Metric"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "metric"
+        ],
+        "title": "ColumnMetric"
       },
       "Day": {
         "properties": {
@@ -18281,6 +18448,121 @@
           "password"
         ],
         "title": "SetupIn"
+      },
+      "SheetPreview": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "sample": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Sample"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "date_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Column"
+          },
+          "time_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Column"
+          },
+          "date_order": {
+            "type": "string",
+            "enum": [
+              "ymd",
+              "mdy",
+              "dmy"
+            ],
+            "title": "Date Order"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnMetric"
+            },
+            "type": "array",
+            "title": "Metrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "columns",
+          "sample",
+          "rows",
+          "date_column",
+          "time_column",
+          "date_order",
+          "metrics"
+        ],
+        "title": "SheetPreview"
+      },
+      "SheetResult": {
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "title": "Applied"
+          },
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          },
+          "unchanged": {
+            "type": "integer",
+            "title": "Unchanged"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          },
+          "error_count": {
+            "type": "integer",
+            "title": "Error Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "applied",
+          "added",
+          "updated",
+          "unchanged",
+          "errors",
+          "error_count"
+        ],
+        "title": "SheetResult"
       },
       "SlotIn": {
         "properties": {
