@@ -87,15 +87,16 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 
 ## Phase 2: Automatic data
 
-- Connector framework: configuration, status page, sync cursors, error reporting.
-- Garmin Connect: login with MFA in the web UI, token storage, scheduled and on-demand sync, throttled history backfill.
-- Activities: summary and original FIT file; laps, streams and strength sets; gear mapping.
-- Daily wellness: resting HR, HRV, sleep, Body Battery, stress, steps, VO2 max, training readiness, training status and load, race predictions.
-- FIT, GPX and TCX upload, plus a watched import folder.
-- Matching and merging of manual, imported and synced records, including imported spreadsheet history vs the Garmin backfill.
-- Weather (Open-Meteo) and offline place names.
-- Activity detail page: map, heart rate, pace and elevation charts, laps and splits, heart-rate zones.
-- Optional: push manual weigh-ins to Garmin Connect.
+- [x] FIT, GPX and TCX import: upload under Activities → Import (files, or .zip and .gz files of them, including whole-account exports) or through the import folder, checked every few minutes, which moves each file to `imported/` or to `failed/` with a note. Originals are kept and can be downloaded; laps and second-by-second samples are stored; duplicates and other copies of a recording are recognised. Types come from the sport, or from a watch profile named like one of your types; the device's time zone is kept when travelling; default gear is assigned.
+- [x] Matching recordings to activities logged by hand or imported from the spreadsheet: same session when times overlap (or, for date-only entries, same day with distance within 5%). Device measurements fill in the activity; effort, notes, gear and type stay.
+- [ ] Undoing a match, and matching synced records (the Garmin backfill vs imported history).
+- [ ] Activity detail page: route, heart rate, pace and elevation charts, laps and splits, heart-rate zones.
+- [ ] Connector framework: configuration, status page, sync cursors, error reporting.
+- [ ] Garmin Connect: login with MFA in the web UI, token storage, scheduled and on-demand sync, throttled history backfill.
+- [ ] Activities from Garmin Connect: summary and original FIT file; strength sets; gear mapping.
+- [ ] Daily wellness: resting HR, HRV, sleep, Body Battery, stress, steps, VO2 max, training readiness, training status and load, race predictions.
+- [ ] Weather (Open-Meteo) and offline place names.
+- [ ] Optional: push manual weigh-ins to Garmin Connect.
 
 ## Phase 3: Analytics and insights
 

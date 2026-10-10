@@ -1128,6 +1128,7 @@
           "activities"
         ],
         "summary": "Delete Activity",
+        "description": "Deletes its laps, samples and original files too.",
         "operationId": "delete_activity_api_v1_activities__activity_id__delete",
         "parameters": [
           {
@@ -1144,6 +1145,237 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activity-files": {
+      "post": {
+        "tags": [
+          "recordings"
+        ],
+        "summary": "Upload Recordings",
+        "description": "Import recordings. Each becomes a new activity, or completes the one already logged for\nthe same session (one entered by hand keeps your notes, effort and gear).",
+        "operationId": "upload_recordings_api_v1_activity_files_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_recordings_api_v1_activity_files_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activity_id}/files": {
+      "get": {
+        "tags": [
+          "recordings"
+        ],
+        "summary": "List Recording Files",
+        "operationId": "list_recording_files_api_v1_activities__activity_id__files_get",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecordingFile"
+                  },
+                  "title": "Response List Recording Files Api V1 Activities  Activity Id  Files Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activity-files/{file_id}": {
+      "get": {
+        "tags": [
+          "recordings"
+        ],
+        "summary": "Download Recording File",
+        "description": "The original file, exactly as it was imported.",
+        "operationId": "download_recording_file_api_v1_activity_files__file_id__get",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "File Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activity_id}/laps": {
+      "get": {
+        "tags": [
+          "recordings"
+        ],
+        "summary": "List Laps",
+        "operationId": "list_laps_api_v1_activities__activity_id__laps_get",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LapOut"
+                  },
+                  "title": "Response List Laps Api V1 Activities  Activity Id  Laps Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activity_id}/stream": {
+      "get": {
+        "tags": [
+          "recordings"
+        ],
+        "summary": "Read Stream",
+        "description": "Samples as columns: ``t`` (seconds from the start) and the channels recorded, e.g.\n``lat``, ``lon``, ``alt`` (m), ``dist`` (m), ``speed`` (m/s), ``hr``, ``cad``, ``power``.",
+        "operationId": "read_stream_api_v1_activities__activity_id__stream_get",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          },
+          {
+            "name": "max_points",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 100,
+              "description": "Thin the samples out to at most this many",
+              "default": 2000,
+              "title": "Max Points"
+            },
+            "description": "Thin the samples out to at most this many"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -4740,6 +4972,14 @@
             "type": "integer",
             "title": "Set Count"
           },
+          "has_stream": {
+            "type": "boolean",
+            "title": "Has Stream"
+          },
+          "has_route": {
+            "type": "boolean",
+            "title": "Has Route"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -4784,6 +5024,8 @@
           "external_id",
           "pace_s_per_km",
           "set_count",
+          "has_stream",
+          "has_route",
           "created_at",
           "updated_at"
         ],
@@ -5277,6 +5519,24 @@
           "file"
         ],
         "title": "Body_import_data_api_v1_import_post"
+      },
+      "Body_upload_recordings_api_v1_activity_files_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "FIT, GPX or TCX files, or .zip or .gz files holding them"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_upload_recordings_api_v1_activity_files_post"
       },
       "CodeIn": {
         "properties": {
@@ -5774,6 +6034,81 @@
         },
         "type": "object",
         "title": "ExerciseUpdate"
+      },
+      "FileOutcome": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "added",
+              "merged",
+              "duplicate",
+              "skipped",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "status",
+          "message",
+          "activity_id",
+          "date",
+          "type"
+        ],
+        "title": "FileOutcome"
       },
       "FuelIn": {
         "properties": {
@@ -7530,6 +7865,176 @@
           "created_at"
         ],
         "title": "IntakeOut"
+      },
+      "LapOut": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "start_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "moving_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moving S"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Gain M"
+          },
+          "elevation_loss_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elevation Loss M"
+          },
+          "avg_hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Hr"
+          },
+          "max_hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hr"
+          },
+          "avg_cadence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Cadence"
+          },
+          "avg_power_w": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Power W"
+          },
+          "calories": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calories"
+          },
+          "intensity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intensity"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "start_at",
+          "duration_s",
+          "moving_s",
+          "distance_m",
+          "elevation_gain_m",
+          "elevation_loss_m",
+          "avg_hr",
+          "max_hr",
+          "avg_cadence",
+          "avg_power_w",
+          "calories",
+          "intensity",
+          "trigger"
+        ],
+        "title": "LapOut"
       },
       "LinkedActivity": {
         "properties": {
@@ -10102,6 +10607,46 @@
         "type": "object",
         "title": "RaceUpdate"
       },
+      "RecordingFile": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "original_name": {
+            "type": "string",
+            "title": "Original Name"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "original_name",
+          "size_bytes",
+          "origin",
+          "created_at"
+        ],
+        "title": "RecordingFile"
+      },
       "RecoveryCodes": {
         "properties": {
           "recovery_codes": {
@@ -11079,6 +11624,50 @@
         },
         "type": "object",
         "title": "SlotUpdate"
+      },
+      "StreamOut": {
+        "properties": {
+          "point_count": {
+            "type": "integer",
+            "title": "Point Count"
+          },
+          "has_route": {
+            "type": "boolean",
+            "title": "Has Route"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
+          "data": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "point_count",
+          "has_route",
+          "channels",
+          "data"
+        ],
+        "title": "StreamOut"
       },
       "SupplementIn": {
         "properties": {
@@ -12280,6 +12869,22 @@
           "recovery_codes_remaining"
         ],
         "title": "TwoFactorStatus"
+      },
+      "UploadResult": {
+        "properties": {
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/FileOutcome"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcomes"
+        ],
+        "title": "UploadResult"
       },
       "UserOut": {
         "properties": {

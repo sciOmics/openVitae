@@ -13,13 +13,14 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { IconPlus, IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useActivities, useActivityTypes } from "../api/activities";
 import type { Activity } from "../api/client";
 import { ActivitiesTabs } from "../components/activities/ActivitiesTabs";
 import { ActivityRow } from "../components/activities/ActivityRow";
+import { ImportFilesModal } from "../components/activities/ImportFilesModal";
 import { useUnits } from "../hooks/useUnits";
 import { CATEGORY_LABELS, type Category } from "../lib/activityTypes";
 import { formatWeekLabel, weekStartOf, type WeekStart } from "../lib/dates";
@@ -45,6 +46,7 @@ export function ActivitiesPage() {
   const activities = useActivities();
   const types = useActivityTypes();
   const [category, setCategory] = useState<Category | "all">("all");
+  const [importing, setImporting] = useState(false);
 
   const typeByKey = new Map(types.data?.map((t) => [t.key, t]));
   const visible = (activities.data ?? []).filter(
@@ -57,9 +59,18 @@ export function ActivitiesPage() {
       <Stack>
         <Group justify="space-between">
           <Title order={2}>Activities</Title>
-          <Button component={Link} to="/activities/new" leftSection={<IconPlus size={18} />}>
-            Log activity
-          </Button>
+          <Group gap="xs">
+            <Button
+              variant="default"
+              leftSection={<IconUpload size={18} />}
+              onClick={() => setImporting(true)}
+            >
+              Import
+            </Button>
+            <Button component={Link} to="/activities/new" leftSection={<IconPlus size={18} />}>
+              Log activity
+            </Button>
+          </Group>
         </Group>
         <ActivitiesTabs value="/activities" />
 
@@ -119,6 +130,7 @@ export function ActivitiesPage() {
           </Card>
         ))}
       </Stack>
+      <ImportFilesModal opened={importing} onClose={() => setImporting(false)} />
     </Container>
   );
 }

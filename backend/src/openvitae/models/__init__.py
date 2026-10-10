@@ -8,6 +8,7 @@ from openvitae.models.goals import Goal, Milestone
 from openvitae.models.measurement import Measurement
 from openvitae.models.planning import PlannedWorkout, Race, ScheduleSlot, TrainingPlan
 from openvitae.models.profile import Profile
+from openvitae.models.recording import ActivityFile, ActivityLap, ActivityStream
 from openvitae.models.strength import Exercise, StrengthSet, TemplateItem, WorkoutTemplate
 from openvitae.models.supplement import Supplement, SupplementIntake
 from openvitae.models.symptom import Symptom
@@ -16,6 +17,9 @@ from openvitae.models.user import AccessToken, AuthSession, RecoveryCode, User
 __all__ = [
     "AccessToken",
     "Activity",
+    "ActivityFile",
+    "ActivityLap",
+    "ActivityStream",
     "AuthSession",
     "Base",
     "CustomActivityType",

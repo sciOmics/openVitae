@@ -93,6 +93,16 @@ curl -X POST -H "Authorization: Bearer ovt_…" -H "Content-Type: application/js
 
 In the Shortcuts app, use "Get contents of URL" with the same header. The API is described at `/api/docs` on your server.
 
+## 8. Recordings from a watch or app (optional)
+
+FIT, GPX and TCX files can be uploaded under Activities → Import. For many files at once, such as a whole-account export from Garmin Connect (a .zip with zips inside), use the import folder instead:
+
+1. In File Station, open `docker/openvitae/data/import` (it's created on first start).
+2. Copy the files or the .zip into it.
+3. Within a few minutes each file is imported and moved to `import/imported/`. Files that couldn't be imported go to `import/failed/` with a `.txt` note saying why.
+
+openVitae keeps its own copy of every recording in `data/files`, so the files in `import/imported/` can be deleted once you've checked the activities.
+
 ## Updating
 
 Over SSH:
@@ -109,7 +119,7 @@ On older Container Manager versions, the command is `docker-compose` instead of 
 
 - Every night at 03:00 (container time zone), a consistent snapshot of the database is written to `data/backups`; the last 14 are kept.
 - Add `/volume1/docker/openvitae/data` to a Hyper Backup task with client-side encryption enabled, because it contains health data.
-- Back up the whole folder, not just the database. `data/secrets/server.key` decrypts the two-factor secrets stored in the database. A database restored without its key can't check two-factor codes; if that happens, use `disable-2fa` below.
+- Back up the whole folder, not just the database. `data/files` holds your original activity recordings, which the nightly snapshots don't include. `data/secrets/server.key` decrypts the two-factor secrets stored in the database. A database restored without its key can't check two-factor codes; if that happens, use `disable-2fa` below.
 - **To restore:**
   1. Stop the project.
   2. Replace `data/openvitae.db` with a backup file, and delete `openvitae.db-wal` and `openvitae.db-shm` if they exist.
@@ -139,6 +149,7 @@ sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 | `OPENVITAE_BACKUP_HOUR` | `3` | Hour of the nightly backup |
 | `OPENVITAE_BACKUP_KEEP` | `14` | Number of nightly backups to keep |
 | `OPENVITAE_API_DOCS_ENABLED` | `true` | Serve interactive API docs at `/api/docs` |
+| `OPENVITAE_IMPORT_INTERVAL_MINUTES` | `5` | How often the import folder is checked; `0` turns it off |
 
 ## Troubleshooting
 

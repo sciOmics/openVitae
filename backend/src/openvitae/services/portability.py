@@ -84,6 +84,10 @@ To restore or move your data, import this .zip (or any single .csv from it) in
 Settings -> Your data. Rows are matched by id, so importing the same file twice changes nothing.
 Rows without an id are added as new records. Import never deletes anything.
 
+Recordings from devices (FIT, GPX and TCX files) aren't included: they stay in the server's
+data folder (files/). After a restore, put the original files in the import folder, and their
+laps and samples are attached to the restored activities again.
+
 Passwords and two-factor secrets are never exported.
 """
 

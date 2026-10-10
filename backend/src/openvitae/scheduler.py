@@ -1,10 +1,15 @@
 """Background jobs on an in-process scheduler (the app runs as one process, so jobs run once)."""
 
+import datetime as dt
+
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
+from sqlalchemy.orm import sessionmaker
 
 from openvitae.backup import create_backup, prune_backups
 from openvitae.config import Settings
+from openvitae.services.import_folder import scan_import_folder
 
 
 def nightly_backup(settings: Settings) -> None:
@@ -12,7 +17,7 @@ def nightly_backup(settings: Settings) -> None:
     prune_backups(settings.backups_dir, label="nightly", keep=settings.backup_keep)
 
 
-def start_scheduler(settings: Settings) -> BackgroundScheduler:
+def start_scheduler(settings: Settings, session_factory: sessionmaker) -> BackgroundScheduler:
     scheduler = BackgroundScheduler()
     scheduler.add_job(
         nightly_backup,
@@ -22,5 +27,16 @@ def start_scheduler(settings: Settings) -> BackgroundScheduler:
         coalesce=True,
         misfire_grace_time=6 * 3600,  # still run if the NAS was asleep at the scheduled time
     )
+    if settings.import_interval_minutes > 0:
+        scheduler.add_job(
+            scan_import_folder,
+            IntervalTrigger(minutes=settings.import_interval_minutes),
+            args=[settings, session_factory],
+            id="import-folder",
+            coalesce=True,
+            max_instances=1,
+            # First look shortly after starting, then every interval.
+            next_run_time=dt.datetime.now() + dt.timedelta(seconds=30),
+        )
     scheduler.start()
     return scheduler
