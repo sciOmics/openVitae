@@ -7,6 +7,7 @@ anywhere until one is set up, and then only what the tools return for the kinds 
 person shares with it. The coach only reads: it can't change anything.
 """
 
+import base64
 import json
 import urllib.error
 import urllib.request
@@ -335,6 +336,23 @@ async def ask(
         ACTING_USER.reset(token)
 
 
+# A photo sent with a request: its media type (image/jpeg…) and its bytes.
+Image = tuple[str, bytes]
+
+
+def _user_content(text: str, image: Image | None, provider: str) -> str | list[dict[str, Any]]:
+    """The person's message: the text, with the photo when there is one."""
+    if image is None:
+        return text
+    media, data = image
+    encoded = base64.b64encode(data).decode()
+    if provider == "anthropic":
+        source = {"type": "base64", "media_type": media, "data": encoded}
+        return [{"type": "image", "source": source}, {"type": "text", "text": text}]
+    photo = {"type": "image_url", "image_url": {"url": f"data:{media};base64,{encoded}"}}
+    return [{"type": "text", "text": text}, photo]
+
+
 def _arguments(raw: Any) -> dict[str, Any] | None:
     """A tool call's arguments, given as JSON text (OpenAI) or an object (Anthropic)."""
     if isinstance(raw, dict):
@@ -356,12 +374,14 @@ async def fill_in(
     tool: str,
     description: str,
     schema: dict[str, Any],
+    image: Image | None = None,
 ) -> dict[str, Any]:
-    """Have the model read ``text`` into the arguments of one tool, which isn't run: its
-    arguments are the answer (a form filled in from a note, say)."""
+    """Have the model read ``text`` (and the photo, when there is one) into the arguments of
+    one tool, which isn't run: its arguments are the answer (a form filled in from a note, or
+    from a photo of a label)."""
     try:
         with anyio.fail_after(DEADLINE_S):
-            return await _fill_in(model, post, system, text, tool, description, schema)
+            return await _fill_in(model, post, system, text, tool, description, schema, image)
     except TimeoutError as error:
         raise CoachFailed(f"no answer within {DEADLINE_S // 60} minutes") from error
 
@@ -374,7 +394,9 @@ async def _fill_in(
     tool: str,
     description: str,
     schema: dict[str, Any],
+    image: Image | None,
 ) -> dict[str, Any]:
+    content = _user_content(text, image, model.provider)
     if model.provider == "anthropic":
         url = f"{(model.base_url or ANTHROPIC_URL).rstrip('/')}/messages"
         headers = {"x-api-key": model.api_key or "", "anthropic-version": ANTHROPIC_VERSION}
@@ -382,7 +404,7 @@ async def _fill_in(
             "model": model.model,
             "max_tokens": 2048,
             "system": system,
-            "messages": [{"role": "user", "content": text}],
+            "messages": [{"role": "user", "content": content}],
             "tools": [{"name": tool, "description": description, "input_schema": schema}],
             "tool_choice": {"type": "tool", "name": tool},
         }
@@ -398,7 +420,10 @@ async def _fill_in(
         headers = {"Authorization": f"Bearer {model.api_key}"} if model.api_key else {}
         body = {
             "model": model.model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}],
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": content},
+            ],
             "tools": [
                 {
                     "type": "function",

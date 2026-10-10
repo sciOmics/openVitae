@@ -15,6 +15,7 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { IconBarcode } from "@tabler/icons-react";
 import { useCallback, useState } from "react";
 import type { Food, FoodInput } from "../../api/client";
+import { useCoachSettings, useEstimateMeal, useReadFoodLabel } from "../../api/coach";
 import {
   useBarcodeLookup,
   useCreateEntry,
@@ -25,6 +26,7 @@ import {
 } from "../../api/food";
 import { canScan } from "../../lib/barcode";
 import { amount, MEALS, type Meal } from "../../lib/food";
+import { PhotoButton } from "../coach/PhotoButton";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { FoodRow } from "./FoodRow";
 
@@ -125,8 +127,20 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
   });
   const lookup = useBarcodeLookup();
   const usda = useUsdaSearch();
+  const label = useReadFoodLabel();
+  const estimate = useEstimateMeal();
+  const photos = useCoachSettings().data?.configured;
   const [scanning, setScanning] = useState(false);
-  const error = create.error ?? createFood.error ?? lookup.error ?? usda.error;
+  // What the photo should be read with (a meal's), and what was read from one.
+  const [photoNote, setPhotoNote] = useState("");
+  const [fromPhoto, setFromPhoto] = useState<string | null>(null);
+  const error =
+    create.error ?? createFood.error ?? lookup.error ?? usda.error ?? label.error ?? estimate.error;
+  // Only the latest lookup's message shows.
+  const resetLookups = useCallback(() => {
+    for (const mutation of [lookup, usda, label, estimate]) mutation.reset();
+    setFromPhoto(null);
+  }, [lookup, usda, label, estimate]);
 
   // A food found elsewhere fills the new-food form, to check before saving.
   const fillFrom = useCallback((found: FoodInput) => {
@@ -151,7 +165,7 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
     (barcode: string) => {
       setScanning(false);
       setDraft((d) => ({ ...d, barcode }));
-      usda.reset(); // only the latest lookup's message shows
+      resetLookups();
       lookup.mutate(barcode, {
         onSuccess: ({ food, found }) => {
           if (food) setPicked({ food, servings: 1 });
@@ -159,8 +173,39 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
         },
       });
     },
-    [lookup, usda, fillFrom],
+    [lookup, resetLookups, fillFrom],
   );
+
+  function readLabel(photo: Blob) {
+    resetLookups();
+    label.mutate(photo, {
+      onSuccess: (found) => {
+        fillFrom({ ...found, barcode: draft.barcode || null });
+        setFromPhoto("Read from the label by your coach's model: check it before saving.");
+      },
+    });
+  }
+
+  function estimateMeal(photo: Blob) {
+    resetLookups();
+    estimate.mutate(
+      { photo, note: photoNote },
+      {
+        onSuccess: (meal) => {
+          setDraft((d) => ({
+            ...d,
+            name: meal.name,
+            calories: meal.calories,
+            protein: meal.protein_g ?? "",
+            carbs: meal.carbs_g ?? "",
+            fat: meal.fat_g ?? "",
+            fiber: meal.fiber_g ?? "",
+          }));
+          setFromPhoto("Estimated from the photo by your coach's model: adjust it before adding.");
+        },
+      },
+    );
+  }
 
   function log(foodId: string, servings: number) {
     create.mutate({ date, meal, food_id: foodId, servings, id: crypto.randomUUID() }, { onSuccess: onDone });
@@ -233,7 +278,10 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
           { value: "quick", label: "Quick" },
         ]}
         value={mode}
-        onChange={(value) => setMode(value as Mode)}
+        onChange={(value) => {
+          setMode(value as Mode);
+          setFromPhoto(null);
+        }}
       />
       {error && <Alert color="red">{error.message}</Alert>}
       {mode === "recent" &&
@@ -283,7 +331,7 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
               loading={usda.isPending}
               style={{ alignSelf: "flex-start" }}
               onClick={() => {
-                lookup.reset(); // only the latest lookup's message shows
+                resetLookups();
                 usda.mutate(query.trim());
               }}
             >
@@ -319,7 +367,6 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
             <Group gap="xs" align="flex-end" wrap="nowrap">
               <TextInput
                 label="Barcode"
-                description="Looked up in your foods, then Open Food Facts"
                 inputMode="numeric"
                 value={draft.barcode}
                 onChange={(e) => {
@@ -342,6 +389,29 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
                 </Button>
               )}
             </Group>
+          )}
+          {mode === "new" && (
+            <Text size="xs" c="dimmed" mt={-4}>
+              A barcode is looked up in your foods, then in Open Food Facts.
+            </Text>
+          )}
+          {mode === "new" && <PhotoButton label="Read a label" loading={label.isPending} onPhoto={readLabel} />}
+          {mode === "quick" && photos && (
+            <>
+              <TextInput
+                placeholder="Anything the photo won't show (optional)"
+                aria-label="About the meal"
+                value={photoNote}
+                onChange={(e) => setPhotoNote(e.currentTarget.value)}
+                maxLength={200}
+              />
+              <PhotoButton label="Estimate from a photo" loading={estimate.isPending} onPhoto={estimateMeal} />
+            </>
+          )}
+          {fromPhoto && (
+            <Text size="xs" c="dimmed">
+              {fromPhoto}
+            </Text>
           )}
           {mode === "new" && draft.source !== "manual" && (
             <Text size="xs" c="dimmed">

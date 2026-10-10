@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, unwrap, type CoachMessage, type CoachSettingsInput } from "./client";
+import {
+  ApiError,
+  api,
+  unwrap,
+  type CoachMessage,
+  type CoachSettingsInput,
+  type FoodInput,
+  type MealEstimate,
+  type SupplementInput,
+} from "./client";
 
 const settingsKey = ["coach", "settings"] as const;
 const messagesKey = ["coach", "messages"] as const;
@@ -71,5 +80,44 @@ export function useDraftPlan() {
   return useMutation({
     mutationFn: (body: { request: string; start: string; weeks: number }) =>
       unwrap(api.POST("/api/v1/coach/draft-plan", { body })),
+  });
+}
+
+/** Send a photo to be read by the coach's model; nothing is saved, and the photo isn't kept. */
+async function sendPhoto<T>(path: string, photo: Blob, note?: string): Promise<T> {
+  const form = new FormData();
+  form.append("photo", photo, "photo.jpg");
+  if (note?.trim()) form.append("note", note.trim());
+  const response = await fetch(`/api/v1/coach/${path}`, {
+    method: "POST",
+    body: form,
+    // The backend rejects state-changing requests without this header (CSRF protection).
+    headers: { "X-Requested-With": "openvitae" },
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = typeof body?.detail === "string" ? body.detail : response.statusText;
+    throw new ApiError(response.status, detail);
+  }
+  return body as T;
+}
+
+/** A nutrition label read into a new food, to check. */
+export function useReadFoodLabel() {
+  return useMutation({ mutationFn: (photo: Blob) => sendPhoto<FoodInput>("read-label", photo) });
+}
+
+/** A supplement label read into a new supplement, to check. */
+export function useReadSupplementLabel() {
+  return useMutation({
+    mutationFn: (photo: Blob) => sendPhoto<SupplementInput>("read-supplement-label", photo),
+  });
+}
+
+/** A meal estimated from a photo of it, to check before logging. */
+export function useEstimateMeal() {
+  return useMutation({
+    mutationFn: ({ photo, note }: { photo: Blob; note: string }) =>
+      sendPhoto<MealEstimate>("estimate-meal", photo, note),
   });
 }

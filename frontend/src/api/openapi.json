@@ -6434,6 +6434,132 @@
         }
       }
     },
+    "/api/v1/coach/read-label": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Read Food Label",
+        "description": "Read a photo of a nutrition label into a new food, for the person to check: nothing is\nsaved. The photo goes to the coach's model, and isn't kept.",
+        "operationId": "read_food_label_api_v1_coach_read_label_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_read_food_label_api_v1_coach_read_label_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoodIn"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/coach/read-supplement-label": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Read Supplement Label",
+        "description": "Read a photo of a supplement label into a new supplement (a dose of one serving), for\nthe person to check: nothing is saved. The photo goes to the coach's model, and isn't\nkept.",
+        "operationId": "read_supplement_label_api_v1_coach_read_supplement_label_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_read_supplement_label_api_v1_coach_read_supplement_label_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplementIn"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/coach/estimate-meal": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Estimate Meal",
+        "description": "Estimate a meal from a photo of it, for the person to check before logging it: nothing\nis saved. The photo goes to the coach's model, and isn't kept.",
+        "operationId": "estimate_meal_api_v1_coach_estimate_meal_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_estimate_meal_api_v1_coach_estimate_meal_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealEstimate"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -8071,6 +8197,34 @@
         ],
         "title": "BarcodeResult"
       },
+      "Body_estimate_meal_api_v1_coach_estimate_meal_post": {
+        "properties": {
+          "photo": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Photo",
+            "description": "A JPEG, PNG or WebP photo of at most 8 MB"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Anything to add, e.g. \"a large bowl\""
+          }
+        },
+        "type": "object",
+        "required": [
+          "photo"
+        ],
+        "title": "Body_estimate_meal_api_v1_coach_estimate_meal_post"
+      },
       "Body_import_data_api_v1_import_post": {
         "properties": {
           "file": {
@@ -8085,6 +8239,62 @@
           "file"
         ],
         "title": "Body_import_data_api_v1_import_post"
+      },
+      "Body_read_food_label_api_v1_coach_read_label_post": {
+        "properties": {
+          "photo": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Photo",
+            "description": "A JPEG, PNG or WebP photo of at most 8 MB"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Anything to add, e.g. \"a large bowl\""
+          }
+        },
+        "type": "object",
+        "required": [
+          "photo"
+        ],
+        "title": "Body_read_food_label_api_v1_coach_read_label_post"
+      },
+      "Body_read_supplement_label_api_v1_coach_read_supplement_label_post": {
+        "properties": {
+          "photo": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Photo",
+            "description": "A JPEG, PNG or WebP photo of at most 8 MB"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Anything to add, e.g. \"a large bowl\""
+          }
+        },
+        "type": "object",
+        "required": [
+          "photo"
+        ],
+        "title": "Body_read_supplement_label_api_v1_coach_read_supplement_label_post"
       },
       "Body_upload_recordings_api_v1_activity_files_post": {
         "properties": {
@@ -13630,6 +13840,82 @@
           "estimated"
         ],
         "title": "MaxHeartRate"
+      },
+      "MealEstimate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "calories": {
+            "type": "number",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Calories",
+            "description": "kcal"
+          },
+          "protein_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protein G"
+          },
+          "carbs_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbs G"
+          },
+          "fat_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fat G"
+          },
+          "fiber_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiber G"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "calories"
+        ],
+        "title": "MealEstimate",
+        "description": "A meal estimated from a photo of it, to log once."
       },
       "MeasurementIn": {
         "properties": {

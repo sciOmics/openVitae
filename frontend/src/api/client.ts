@@ -76,6 +76,7 @@ export type EnergyDay = components["schemas"]["EnergyDay"];
 export type ActivityFuel = components["schemas"]["ActivityFuel"];
 export type FuelTakenInput = components["schemas"]["TakenIn"];
 export type BarcodeResult = components["schemas"]["BarcodeResult"];
+export type MealEstimate = components["schemas"]["MealEstimate"];
 export type Recipe = components["schemas"]["RecipeOut"];
 export type RecipeInput = components["schemas"]["RecipeIn"];
 export type Ingredient = components["schemas"]["IngredientOut"];
