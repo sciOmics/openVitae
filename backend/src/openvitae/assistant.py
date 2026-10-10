@@ -185,6 +185,7 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
             result = _dump(activity)
             result["laps"] = _dump(recordings.list_laps(activity_id, user, db))
             result["best_efforts"] = _dump(records.activity_best_efforts(activity_id, user, db))
+            result["analysis"] = _dump(insights.activity_analysis(activity_id, user, db))
             if activity.set_count:
                 result["sets"] = _dump(workouts.read_workout(activity_id, user, db).sets)
             return _compact(result)
@@ -288,6 +289,17 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
         the shoes used and how far they'd gone, terrain, and weekly running around it."""
         return await run(
             ctx, lambda db, user: _dump(insights.symptom_context(symptom_id, user, db))
+        )
+
+    @server.tool(annotations=READ_ONLY)
+    async def running(
+        ctx: Context, start: dt.date | None = None, end: dt.date | None = None
+    ) -> dict[str, Any]:
+        """Running: race predictions (5 km to the marathon, from the fastest efforts of the last
+        12 weeks), distance and runs per week, and aerobic efficiency (metres a minute per
+        heartbeat a minute) of each run with its trend. Default: the last 26 weeks."""
+        return await run(
+            ctx, lambda db, user: _dump(insights.running_insights(user, db, start, end))
         )
 
     @server.tool(annotations=READ_ONLY)

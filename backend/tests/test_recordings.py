@@ -519,3 +519,13 @@ def test_the_weekly_report_lists_new_records(client: TestClient):
     assert [r["label"] for r in report["records"]] == ["400 m", "1 km", "1 mile", "5 km"]
     earlier = client.get("/api/v1/insights/week", params={"start": "2026-04-25"}).json()
     assert earlier["records"] == []  # beaten since
+
+
+def test_a_run_with_rising_heart_rate_shows_decoupling(client: TestClient):
+    [outcome] = upload(client, ("run.fit", fit_activity()))  # steady pace, heart rate 130 to 150
+    analysis = client.get(f"/api/v1/insights/activities/{outcome['activity_id']}").json()
+    assert 5 < analysis["decoupling_pct"] < 9
+    assert analysis["efficiency"] == pytest.approx((5400 / 30) / 140, abs=0.01)
+    manual = client.post("/api/v1/activities", json={"type": "yoga", "date": "2026-05-01"}).json()
+    empty = client.get(f"/api/v1/insights/activities/{manual['id']}").json()
+    assert empty == {"efficiency": None, "decoupling_pct": None}

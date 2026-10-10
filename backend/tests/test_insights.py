@@ -223,3 +223,31 @@ def test_strength_trends_count_sets_and_spot_new_bests(client: TestClient):
     assert ("Dead hang", "longest_hold", "2026-09-28") in kinds
     latest = trends["records"][0]
     assert latest["date"] == "2026-09-28" and latest["value"] > latest["previous"]
+
+
+def test_running_predictions_volume_and_efficiency(client: TestClient):
+    def run(days_ago: int, metres: int, seconds: int, hr: int):
+        body = {
+            "type": "run",
+            "date": (TODAY - dt.timedelta(days=days_ago)).isoformat(),
+            "distance_m": metres,
+            "duration_s": seconds,
+            "avg_hr": hr,
+            "extra": {},
+        }
+        assert client.post("/api/v1/activities", json=body).status_code == 201
+
+    run(21, 10_000, 3000, 150)  # 10 km in 50:00
+    run(14, 18_000, 6300, 140)  # a long run
+    run(7, 5000, 1380, 165)  # 5 km in 23:00
+    result = client.get("/api/v1/insights/running", params={"end": TODAY.isoformat()}).json()
+    predictions = {p["label"]: p for p in result["predictions"]}
+    assert predictions["5 km"]["seconds"] == 1380  # the 5 km itself
+    assert predictions["10 km"]["seconds"] == pytest.approx(1380 * 2**1.06, abs=1)
+    assert predictions["Marathon"]["from_distance_m"] == 10_000  # the 5 km is too short for it
+    assert len(result["weeks"]) == 27  # 26 weeks back, partly
+    assert sum(w["distance_m"] for w in result["weeks"]) == 33_000
+    assert max(w["longest_m"] or 0 for w in result["weeks"]) == 18_000
+    points = result["efficiency"]
+    assert [p["date"] for p in points] == sorted(p["date"] for p in points) and len(points) == 3
+    assert points[0]["efficiency"] == pytest.approx((10_000 / 50) / 150, abs=0.001)

@@ -4692,6 +4692,118 @@
         }
       }
     },
+    "/api/v1/insights/running": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Running Insights",
+        "description": "Race predictions from the last 12 weeks' best efforts (Riegel's formula), running per\nweek, and aerobic efficiency (speed per heartbeat) over time. By default the last 26 weeks.",
+        "operationId": "running_insights_api_v1_insights_running_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningInsights"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/activities/{activity_id}": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Activity Analysis",
+        "description": "Aerobic efficiency and decoupling for one run (or ride, walk\u2026), when it has the data.",
+        "operationId": "activity_analysis_api_v1_insights_activities__activity_id__get",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityAnalysis"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/connections/garmin": {
       "get": {
         "tags": [
@@ -4945,6 +5057,38 @@
   },
   "components": {
     "schemas": {
+      "ActivityAnalysis": {
+        "properties": {
+          "efficiency": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efficiency"
+          },
+          "decoupling_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decoupling Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "efficiency",
+          "decoupling_pct"
+        ],
+        "title": "ActivityAnalysis"
+      },
       "ActivityIn": {
         "properties": {
           "id": {
@@ -6242,6 +6386,36 @@
           "efforts"
         ],
         "title": "DistanceRecords"
+      },
+      "EfficiencyPoint": {
+        "properties": {
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "efficiency": {
+            "type": "number",
+            "title": "Efficiency"
+          },
+          "trend": {
+            "type": "number",
+            "title": "Trend"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "date",
+          "efficiency",
+          "trend"
+        ],
+        "title": "EfficiencyPoint"
       },
       "EffortOut": {
         "properties": {
@@ -10885,6 +11059,51 @@
         "type": "object",
         "title": "PlannedUpdate"
       },
+      "Prediction": {
+        "properties": {
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "from_distance_m": {
+            "type": "number",
+            "title": "From Distance M"
+          },
+          "from_seconds": {
+            "type": "number",
+            "title": "From Seconds"
+          },
+          "from_date": {
+            "type": "string",
+            "format": "date",
+            "title": "From Date"
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "label",
+          "seconds",
+          "from_distance_m",
+          "from_seconds",
+          "from_date",
+          "activity_id"
+        ],
+        "title": "Prediction"
+      },
       "Prefill": {
         "properties": {
           "template": {
@@ -11973,6 +12192,74 @@
           "message"
         ],
         "title": "RowProblem"
+      },
+      "RunningInsights": {
+        "properties": {
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/Prediction"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/RunningWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "efficiency": {
+            "items": {
+              "$ref": "#/components/schemas/EfficiencyPoint"
+            },
+            "type": "array",
+            "title": "Efficiency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "predictions",
+          "weeks",
+          "efficiency"
+        ],
+        "title": "RunningInsights"
+      },
+      "RunningWeek": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "longest_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longest M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "distance_m",
+          "runs",
+          "longest_m"
+        ],
+        "title": "RunningWeek"
       },
       "SecondFactorIn": {
         "properties": {

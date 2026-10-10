@@ -18,6 +18,7 @@ import { useActivity, useActivityTypes } from "../api/activities";
 import type { Activity, ActivityType } from "../api/client";
 import { useGear } from "../api/gear";
 import { useProfile } from "../api/profile";
+import { useActivityAnalysis } from "../api/insights";
 import { useActivityLaps, useActivityStream } from "../api/recordings";
 import { ActivityIcon } from "../components/activities/ActivityIcon";
 import { ActivityStats } from "../components/activities/ActivityStats";
@@ -32,6 +33,7 @@ import { ActivitySymptomsCard } from "../components/symptoms/ActivitySymptomsCar
 import { useUnits } from "../hooks/useUnits";
 import { activityStats } from "../lib/activityStats";
 import { formatDayLabel, todayIso } from "../lib/dates";
+import { describeDecoupling } from "../lib/running";
 import { maxHeartRate } from "../lib/streams";
 import { weatherLine } from "../lib/weather";
 
@@ -127,6 +129,11 @@ function ActivityView({
   ].filter(Boolean);
   const device = typeof activity.extra.device === "string" ? activity.extra.device : null;
   const weather = weatherLine(activity.extra.weather, units);
+  const analysis = useActivityAnalysis(
+    activity.id,
+    Boolean(activity.avg_hr && activity.distance_m),
+  );
+  const drift = analysis.data?.decoupling_pct;
   const strength = type?.category === "strength" || activity.set_count > 0;
 
   return (
@@ -142,6 +149,19 @@ function ActivityView({
         {weather && (
           <Text size="sm" c="dimmed">
             Weather: {weather}
+          </Text>
+        )}
+        {analysis.data?.efficiency != null && (
+          <Text size="sm" c="dimmed">
+            Aerobic efficiency {analysis.data.efficiency.toFixed(2)}
+            {drift != null && (
+              <>
+                {" · decoupling "}
+                <Text span c={describeDecoupling(drift).tone === "warning" ? "orange" : undefined}>
+                  {describeDecoupling(drift).text}
+                </Text>
+              </>
+            )}
           </Text>
         )}
 

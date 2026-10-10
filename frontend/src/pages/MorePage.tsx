@@ -8,6 +8,7 @@ import {
   IconFirstAidKit,
   IconFlag,
   IconPill,
+  IconRun,
   IconSettings,
   IconShoe,
   IconTarget,
@@ -41,8 +42,14 @@ const LINKS = [
     icon: IconFlag,
   },
   {
+    to: "/running",
+    label: "Running",
+    description: "Race predictions, distance per week and aerobic efficiency",
+    icon: IconRun,
+  },
+  {
     to: "/records",
-    label: "Running records",
+    label: "Records",
     description: "Your fastest 1 km, 5 km, 10 km and more",
     icon: IconTrophy,
   },
