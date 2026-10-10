@@ -87,7 +87,7 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
   (sleep_score, training_readiness, body_battery, stress) are out of 100.
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
 - List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles,
-  spec) hold JSON.
+  spec, fuel_plan) hold JSON.
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
 
 To restore or move your data, import this .zip (or any single .csv from it) in
@@ -691,7 +691,8 @@ def _race_load(ctx: Context, row: dict[str, Any]) -> str:
     row_id = _uuid(row.get("id"), "id")
     body = _validated(RaceIn, row)
     values = {
-        **body.model_dump(include=set(RACE_FIELDS)),
+        **body.model_dump(include=set(RACE_FIELDS) - {"fuel_plan"}),
+        "fuel_plan": body.fuel_plan.model_dump(mode="json") if body.fuel_plan else None,
         "activity_id": _owned(ctx, Activity, body.activity_id, "activity"),
     }
     return _upsert(ctx, Race, row_id, values)
@@ -1089,6 +1090,7 @@ JSON_COLUMNS = {
     "muscles",
     "secondary_muscles",
     "spec",
+    "fuel_plan",
 }
 
 

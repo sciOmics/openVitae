@@ -3144,6 +3144,30 @@ export interface components {
             /** Carbs G */
             carbs_g: number;
         };
+        /**
+         * FuelPlan
+         * @description How race-day fueling is planned: products from the fuel library, taken in turn, at a
+         *     rate of carbs an hour from a first minute, keeping caffeine under a cap. The schedule is
+         *     worked out from these and the products as they are now.
+         */
+        FuelPlan: {
+            /** Products */
+            products: string[];
+            /**
+             * Carbs Per Hour
+             * @default 60
+             */
+            carbs_per_hour: number;
+            /**
+             * First Minute
+             * @default 30
+             */
+            first_minute: number;
+            /** Caffeine Cap Mg */
+            caffeine_cap_mg?: number | null;
+            /** Expected S */
+            expected_s?: number | null;
+        };
         /** FuelUpdate */
         FuelUpdate: {
             /** Category */
@@ -4561,6 +4585,7 @@ export interface components {
             activity_id?: string | null;
             /** Notes */
             notes?: string | null;
+            fuel_plan?: components["schemas"]["FuelPlan"] | null;
         };
         /** RaceOut */
         RaceOut: {
@@ -4597,6 +4622,7 @@ export interface components {
             activity_id: string | null;
             /** Notes */
             notes: string | null;
+            fuel_plan: components["schemas"]["FuelPlan"] | null;
             /**
              * Id
              * Format: uuid
@@ -4629,6 +4655,7 @@ export interface components {
             activity_id?: string | null;
             /** Notes */
             notes?: string | null;
+            fuel_plan?: components["schemas"]["FuelPlan"] | null;
         };
         /** RecentFood */
         RecentFood: {

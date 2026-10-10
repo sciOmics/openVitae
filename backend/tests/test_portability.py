@@ -41,6 +41,9 @@ def seed_everything(client: TestClient) -> None:
         "activity_id": run["id"],
     }
     race = client.post("/api/v1/races", json=race).json()
+    gel = client.post("/api/v1/fuel", json={"category": "gel", "name": "Race gel", "carbs_g": 22})
+    plan = {"products": [gel.json()["id"]], "carbs_per_hour": 65}
+    client.patch(f"/api/v1/races/{race['id']}", json={"fuel_plan": plan})
     block = {"name": "Marathon block", "goal_race_id": race["id"]}
     block = client.post("/api/v1/plans", json=block).json()
     in_block = {"plan_id": block["id"], "type": "run"}
@@ -202,6 +205,8 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     gear = fresh_client.get("/api/v1/gear").json()[0]
     assert gear["distance_m"] == pytest.approx(42380)
     # Plans keep their goal race, and the race-day plan stays fulfilled by the run.
+    (restored_race,) = fresh_client.get("/api/v1/races").json()
+    assert restored_race["fuel_plan"]["carbs_per_hour"] == 65
     (block,) = fresh_client.get("/api/v1/plans").json()
     assert (block["goal_race"]["name"], block["workout_count"]) == ("City Marathon", 2)
     planned = fresh_client.get("/api/v1/planned-workouts").json()
@@ -215,7 +220,8 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     assert goals["Bench 30 kg"]["exercise_id"] in fresh_names
     assert goals["Bench 30 kg"]["current"] is not None
     assert fresh_client.get("/api/v1/milestones").json()[0]["title"] == "Blue belt"
-    assert fresh_client.get("/api/v1/fuel").json()[0]["carbs_g"] == 25
+    fuel = {f["name"]: f for f in fresh_client.get("/api/v1/fuel").json()}
+    assert fuel["Energy gel"]["carbs_g"] == 25
     assert fresh_client.get("/api/v1/symptoms").json()[0]["body_area"] == "Left knee"
     (chart,) = fresh_client.get("/api/v1/charts").json()
     assert chart["spec"]["series"][1] == "training:distance:type:run"

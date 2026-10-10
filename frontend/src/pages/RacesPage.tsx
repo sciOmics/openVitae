@@ -13,10 +13,11 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { IconFlag, IconPlus } from "@tabler/icons-react";
+import { IconBottle, IconFlag, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import type { Race } from "../api/client";
 import { useRaces } from "../api/planning";
+import { FuelPlanModal } from "../components/planning/FuelPlanModal";
 import { RaceFormModal } from "../components/planning/RaceFormModal";
 import { useUnits } from "../hooks/useUnits";
 import { formatDayLabel } from "../lib/dates";
@@ -67,11 +68,14 @@ function RaceList({
   races,
   unit,
   onOpen,
+  onFuel,
 }: {
   title: string;
   races: Race[];
   unit: DistanceUnit;
   onOpen: (race: Race) => void;
+  // Upcoming races can have a fueling plan.
+  onFuel?: (race: Race) => void;
 }) {
   if (races.length === 0) return null;
   return (
@@ -83,6 +87,17 @@ function RaceList({
         <div key={race.id}>
           {index > 0 && <Divider />}
           <RaceRow race={race} unit={unit} onOpen={() => onOpen(race)} />
+          {onFuel && (
+            <Button
+              variant="subtle"
+              size="compact-sm"
+              leftSection={<IconBottle size={14} />}
+              mb={6}
+              onClick={() => onFuel(race)}
+            >
+              {race.fuel_plan ? `Fueling plan: ${race.fuel_plan.carbs_per_hour} g carbs an hour` : "Fueling plan"}
+            </Button>
+          )}
         </div>
       ))}
     </Card>
@@ -97,6 +112,7 @@ export function RacesPage() {
     opened: false,
     race: null,
   });
+  const [fueling, setFueling] = useState<Race | null>(null);
   const all = races.data ?? [];
   const upcoming = all.filter((r) => r.days_until >= 0);
   // Most recent first.
@@ -130,6 +146,7 @@ export function RacesPage() {
           races={upcoming}
           unit={units.distance}
           onOpen={(race) => setModal({ opened: true, race })}
+          onFuel={setFueling}
         />
         <RaceList
           title="Past"
@@ -138,6 +155,7 @@ export function RacesPage() {
           onOpen={(race) => setModal({ opened: true, race })}
         />
       </Stack>
+      <FuelPlanModal race={fueling} onClose={() => setFueling(null)} />
       <RaceFormModal
         opened={modal.opened}
         race={modal.race}
