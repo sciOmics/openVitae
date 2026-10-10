@@ -20,6 +20,12 @@ Assistants that speak MCP, such as Claude, can read your data at `/mcp` with a p
 
 **Settings → Connections** links Garmin Connect: new activities and daily numbers (resting heart rate, HRV, sleep, steps and more) then arrive by themselves, and history can be fetched back to a day you pick. See [Deploying](docs/DEPLOYMENT.md#9-garmin-connect-optional) for how it signs in.
 
+The same page sets up notifications: a summary of each week and the alerts you choose (worn-out shoes, a missed weigh-in, a jump in training load), through ntfy or, with Apprise, Telegram, Signal, email and many other services.
+
+## The coach
+
+**More → Coach** answers questions about your training and health by looking things up in your log, with a language model you choose in Settings: one on your own network through an OpenAI-compatible server such as Ollama, a hosted service, or Anthropic's API. It can also read a note ("bench 3x8 @ 135, 20 min easy bike") into records to log, draft the next weeks of your plan, and review each week; nothing it reads or drafts is saved until you confirm it. Nothing is sent anywhere until you set it up, you choose which kinds of data it may look at, and each answer shows exactly what it looked up. See [Deploying](docs/DEPLOYMENT.md#10-coach-optional).
+
 ## Development
 
 You need [uv](https://docs.astral.sh/uv/), Node.js 22.22+ with pnpm, and optionally Docker.
