@@ -43,6 +43,7 @@ class FakeGarmin:
         self.files: dict[int, bytes] = {}
         self.days: dict[dt.date, dict[str, Any]] = {}
         self.downloads: list[int] = []
+        self.gear: dict[int, list[dict[str, Any]]] = {}
         self.fail: Exception | None = None
 
     def add_run(self, activity_id: int, start: dt.datetime, name: str = "Lakeside Running"):
@@ -115,6 +116,9 @@ class FakeGarmin:
         self._check()
         self.downloads.append(activity_id)
         return self.files[activity_id]
+
+    def activity_gear(self, activity_id: int) -> list[dict[str, Any]]:
+        return self.gear.get(activity_id, [])
 
     def daily_summary(self, day: dt.date) -> dict[str, Any]:
         return self.days.get(day, {}).get("summary", {})
@@ -395,3 +399,17 @@ def test_history_must_be_in_the_past(client: TestClient):
     link(client)
     tomorrow = (TODAY + dt.timedelta(days=2)).isoformat()
     assert client.patch(BASE, json={"history_from": tomorrow}).status_code == 422
+
+
+def test_shoes_picked_in_garmin_connect_are_used(client: TestClient, fake):
+    daily = client.post(
+        "/api/v1/gear", json={"name": "Daily trainers", "default_for": ["run"]}
+    ).json()
+    racers = client.post("/api/v1/gear", json={"name": "Road racers", "aliases": ["RR 2"]}).json()
+    fake.add_run(901, NOW - dt.timedelta(days=2))
+    fake.gear[901] = [{"displayName": "rr 2", "gearTypeName": "Shoes"}]
+    fake.add_run(902, NOW - dt.timedelta(days=1), name="Second Running")
+    fake.gear[902] = [{"displayName": "Shoes we don't know", "gearTypeName": "Shoes"}]
+    link(client)
+    gear = {a["title"]: a["gear_id"] for a in client.get("/api/v1/activities").json()}
+    assert gear == {"Lakeside Running": racers["id"], "Second Running": daily["id"]}
