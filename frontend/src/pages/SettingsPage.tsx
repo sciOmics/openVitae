@@ -3,6 +3,7 @@ import { AccessTokensCard } from "../components/settings/AccessTokensCard";
 import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
 import { DataCard } from "../components/settings/DataCard";
 import { GarminCard } from "../components/settings/GarminCard";
+import { NotificationsCard } from "../components/settings/NotificationsCard";
 import { OwnCatalogCard } from "../components/settings/OwnCatalogCard";
 import { ProfileCard } from "../components/settings/ProfileCard";
 import { TwoFactorCard } from "../components/settings/TwoFactorCard";
@@ -18,6 +19,7 @@ export function SettingsPage() {
           Connections
         </Title>
         <GarminCard />
+        <NotificationsCard />
         <Title order={4} mt="sm">
           Security
         </Title>

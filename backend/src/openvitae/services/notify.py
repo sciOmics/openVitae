@@ -1,0 +1,173 @@
+"""Notifications through ntfy (https://ntfy.sh, or a server you run): a summary of each week,
+and a word when shoes pass the distance you planned to retire them at. Off until a topic is
+set in Settings; what's sent is short and goes only to that topic."""
+
+import datetime as dt
+import logging
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from openvitae import __version__
+from openvitae.api.gear import _usage as gear_usage
+from openvitae.api.insights import WeekReport, week_report
+from openvitae.api.profile import get_profile
+from openvitae.catalog import bind_user_catalog
+from openvitae.config import Settings
+from openvitae.crypto import decrypt
+from openvitae.models import Gear, NotificationSettings, User
+from openvitae.services.catalog import load_user_catalog
+
+log = logging.getLogger(__name__)
+
+# The weekly summary goes out on the first day of the week, from this hour (local time).
+SUMMARY_HOUR = 7
+METRES_PER_MILE = 1609.344
+
+Sender = Callable[[str, str, str, str | None], None]
+
+
+class NotifyFailed(Exception):
+    """The notification server couldn't be reached or refused the message."""
+
+
+def send(url: str, title: str, message: str, token: str | None = None) -> None:
+    """Publish one message to an ntfy topic URL."""
+    headers = {"Title": title.encode("utf-8"), "User-Agent": f"openVitae/{__version__}"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, data=message.encode(), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            response.read()
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        raise NotifyFailed(str(error)) from error
+
+
+def _distance(metres: float, unit: str) -> str:
+    return f"{metres / METRES_PER_MILE:.1f} mi" if unit == "mi" else f"{metres / 1000:.1f} km"
+
+
+def _duration(seconds: float) -> str:
+    minutes = round(seconds / 60)
+    return f"{minutes // 60}h {minutes % 60:02d}m" if minutes >= 60 else f"{minutes}m"
+
+
+def _against(value: float, usual: float | None, show: Callable[[float], str]) -> str:
+    if usual is None or usual == 0:
+        return show(value)
+    change = round((value - usual) / usual * 100)
+    if abs(change) < 5:
+        return f"{show(value)}, about your usual"
+    return f"{show(value)}, {change:+d}% on your usual {show(usual)}"
+
+
+def summary_text(report: WeekReport, unit: str) -> tuple[str, str]:
+    """The title and body of a week's summary: a few short lines."""
+    first = report.start.strftime("%b %-d")
+    last = report.end.strftime("%b %-d")
+    lines = [f"{report.sessions} sessions · {_duration(report.duration_s)}"]
+    if report.run_distance_m:
+        lines.append(
+            "Running "
+            + _against(
+                report.run_distance_m, report.run_distance_before_m, lambda m: _distance(m, unit)
+            )
+        )
+    if report.load:
+        lines.append("Load " + _against(report.load, report.load_before, lambda v: f"{v:,.0f}"))
+    if report.planned:
+        lines.append(f"Plan: {report.planned_done} of {report.planned} done")
+    if report.records:
+        lines.append("New records: " + ", ".join(r.label for r in report.records))
+    numbers = {n.metric: n for n in report.numbers}
+    recovery = [
+        f"{name} {numbers[key].this_week:g}{suffix}"
+        for key, name, suffix in (
+            ("hrv", "HRV", " ms"),
+            ("resting_hr", "resting HR", " bpm"),
+            ("sleep_duration", "sleep", " h"),
+        )
+        if key in numbers and numbers[key].this_week is not None
+    ]
+    if recovery:
+        lines.append(" · ".join(recovery))
+    ongoing = [s for s in report.symptoms if s.resolved_on is None]
+    if ongoing:
+        lines.append("Ongoing: " + ", ".join(s.body_area or s.kind for s in ongoing))
+    return f"Your week, {first} \u2013 {last}", "\n".join(lines)
+
+
+def token_of(settings: Settings, entry: NotificationSettings) -> str | None:
+    """The topic's access token, decrypted (None without one)."""
+    return decrypt(settings.secrets_dir, entry.token_encrypted) if entry.token_encrypted else None
+
+
+def _weekly(
+    db: Session,
+    user: User,
+    entry: NotificationSettings,
+    settings: Settings,
+    now: dt.datetime,
+    sender: Sender,
+) -> None:
+    profile = get_profile(db, user)
+    local = now.astimezone(ZoneInfo(profile.timezone))
+    first_day = 0 if profile.week_start == "monday" else 6
+    if local.weekday() != first_day or local.hour < SUMMARY_HOUR:
+        return
+    this_week = local.date()
+    if entry.last_summary_week == this_week:
+        return
+    report = week_report(user, db, this_week - dt.timedelta(days=7))
+    title, body = summary_text(report, profile.distance_unit)
+    sender(entry.url, title, body, token_of(settings, entry))
+    entry.last_summary_week = this_week
+
+
+def _gear(
+    db: Session, user: User, entry: NotificationSettings, settings: Settings, sender: Sender
+) -> None:
+    usage = gear_usage(db, user)
+    unit = get_profile(db, user).distance_unit
+    alerted = set(entry.gear_alerted or [])
+    for gear in db.scalars(select(Gear).where(Gear.user_id == user.id, Gear.retired_on.is_(None))):
+        if not gear.retire_at_m or str(gear.id) in alerted:
+            continue
+        total = gear.initial_distance_m + (usage.get(gear.id, (0, 0, None))[0] or 0)
+        if total >= gear.retire_at_m:
+            sender(
+                entry.url,
+                f"{gear.name} are due for retirement",
+                f"They've done {_distance(total, unit)}, past the "
+                f"{_distance(gear.retire_at_m, unit)} you planned to retire them at.",
+                token_of(settings, entry),
+            )
+            alerted.add(str(gear.id))
+    entry.gear_alerted = sorted(alerted)
+
+
+def run_notifications(
+    settings: Settings,
+    session_factory: sessionmaker,
+    now: dt.datetime | None = None,
+    sender: Sender = send,
+) -> None:
+    """Send whatever is due: weekly summaries and gear alerts. Runs every hour."""
+    now = now or dt.datetime.now(dt.UTC)
+    with session_factory() as db:
+        for entry in list(db.scalars(select(NotificationSettings))):
+            user = db.get(User, entry.user_id)
+            bind_user_catalog(*load_user_catalog(db, user.id))
+            try:
+                if entry.weekly_summary:
+                    _weekly(db, user, entry, settings, now, sender)
+                if entry.gear_alerts:
+                    _gear(db, user, entry, settings, sender)
+            except NotifyFailed as error:
+                log.warning("Notification for %s not sent: %s", user.username, error)
+            db.commit()

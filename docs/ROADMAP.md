@@ -118,7 +118,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Goal projections: a measurement goal shows when its smoothed trend would reach the target at the rate of the last four weeks, and whether that's before its deadline.
 - [ ] Martial arts: mat hours and time since the last promotion.
 - [x] Weekly report (More → Weekly report): sessions, time, running distance and load against the four weeks before, the kinds of training, the plan done, new running records, the weight trend, daily averages of sleep, HRV, resting heart rate and steps against the usual, and the week's symptoms; any week back.
-- [ ] Notifications through ntfy or Apprise (e.g. the weekly report).
+- [x] Notifications through ntfy (Settings → Connections): the weekly summary on Monday morning (or Sunday), and gear past its retirement distance; the topic's token is stored encrypted.
+- [ ] Notifications through Apprise; more alerts (e.g. a missing weigh-in).
 
 ## Phase 4: LLM coaching and MCP
 

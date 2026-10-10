@@ -13,6 +13,7 @@ from openvitae.api import (
     health,
     insights,
     measurements,
+    notifications,
     planning,
     profile,
     recordings,
@@ -47,6 +48,7 @@ for module in (
     goals,
     insights,
     connections,
+    notifications,
     data,
 ):
     v1_router.include_router(module.router)

@@ -16,6 +16,7 @@ from openvitae.middleware import install_middleware
 from openvitae.scheduler import start_scheduler
 from openvitae.security import LoginThrottle, TwoFactorChallenges
 from openvitae.services.garmin import GarminLogins, open_session
+from openvitae.services.notify import send as send_notification
 from openvitae.web import mount_web_app
 
 
@@ -65,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.garmin_logins = GarminLogins()
     app.state.garmin_opener = open_session
     app.state.run_background = _in_background
+    app.state.notify_sender = send_notification
 
     install_middleware(app)
     app.include_router(api_router, prefix="/api")

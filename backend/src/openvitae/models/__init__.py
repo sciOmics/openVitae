@@ -7,6 +7,7 @@ from openvitae.models.connection import Connection, ConnectorItem
 from openvitae.models.fuel import FuelProduct
 from openvitae.models.goals import Goal, Milestone
 from openvitae.models.measurement import Measurement
+from openvitae.models.notification import NotificationSettings
 from openvitae.models.planning import PlannedWorkout, Race, ScheduleSlot, TrainingPlan
 from openvitae.models.profile import Profile
 from openvitae.models.recording import ActivityFile, ActivityLap, ActivityStream, BestEffort
@@ -34,6 +35,7 @@ __all__ = [
     "Goal",
     "Measurement",
     "Milestone",
+    "NotificationSettings",
     "PlannedWorkout",
     "Profile",
     "Race",
