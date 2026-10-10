@@ -52,6 +52,7 @@ pnpm dev
 | End-to-end tests (see below) | `cd frontend && pnpm e2e` |
 | Regenerate API types after changing the API | `scripts/gen-api.sh` |
 | Create a migration after changing models | `cd backend && uv run openvitae makemigrations -m "describe the change"` |
+| Made-up data to try it out (a new server only; `--zip` writes an import file instead) | `cd backend && uv run openvitae demo` |
 | Build the Docker image | `docker build -t openvitae:dev .` |
 
 Never commit personal data such as spreadsheets, exports or notes. The `.gitignore` blocks common cases.
