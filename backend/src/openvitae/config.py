@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     backup_hour: int = 3
     backup_keep: int = 14
     scheduler_enabled: bool = True
+    # Minutes between looks in the import folder for new recordings; 0 turns that off.
+    import_interval_minutes: int = 5
     api_docs_enabled: bool = True
 
     @property
@@ -37,6 +39,16 @@ class Settings(BaseSettings):
     @property
     def secrets_dir(self) -> Path:
         return self.data_dir / "secrets"
+
+    @property
+    def files_dir(self) -> Path:
+        """Original recordings (FIT, GPX, TCX), kept byte for byte."""
+        return self.data_dir / "files"
+
+    @property
+    def import_dir(self) -> Path:
+        """Recordings put here are imported in the background."""
+        return self.data_dir / "import"
 
 
 @lru_cache

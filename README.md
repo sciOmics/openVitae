@@ -14,6 +14,8 @@ A self-hosted health and fitness tracker for people who train across disciplines
 
 From the command line, `uv run openvitae convert-workbook Training.xlsx` writes the same import as a .zip you can inspect first.
 
+**Activities → Import** takes recordings from a watch, phone or another app: FIT, GPX and TCX files, or .zip and .gz files of them. Each becomes an activity with its laps and second-by-second samples, or fills in the measurements of a session you already logged by hand (your notes, effort and gear stay). The original files are kept on the server. For a large batch, such as a whole-account export, put it in the `import` folder in the data folder instead; it's imported in the background (see [Deploying](docs/DEPLOYMENT.md#8-recordings-from-a-watch-or-app-optional)).
+
 ## Development
 
 You need [uv](https://docs.astral.sh/uv/), Node.js 22.22+ with pnpm, and optionally Docker.

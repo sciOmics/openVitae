@@ -412,12 +412,111 @@ export interface paths {
         get: operations["read_activity_api_v1_activities__activity_id__get"];
         put?: never;
         post?: never;
-        /** Delete Activity */
+        /**
+         * Delete Activity
+         * @description Deletes its laps, samples and original files too.
+         */
         delete: operations["delete_activity_api_v1_activities__activity_id__delete"];
         options?: never;
         head?: never;
         /** Update Activity */
         patch: operations["update_activity_api_v1_activities__activity_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/activity-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Recordings
+         * @description Import recordings. Each becomes a new activity, or completes the one already logged for
+         *     the same session (one entered by hand keeps your notes, effort and gear).
+         */
+        post: operations["upload_recordings_api_v1_activity_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activity_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Recording Files */
+        get: operations["list_recording_files_api_v1_activities__activity_id__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity-files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Recording File
+         * @description The original file, exactly as it was imported.
+         */
+        get: operations["download_recording_file_api_v1_activity_files__file_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activity_id}/laps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Laps */
+        get: operations["list_laps_api_v1_activities__activity_id__laps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activity_id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Stream
+         * @description Samples as columns: ``t`` (seconds from the start) and the channels recorded, e.g.
+         *     ``lat``, ``lon``, ``alt`` (m), ``dist`` (m), ``speed`` (m/s), ``hr``, ``cad``, ``power``.
+         */
+        get: operations["read_stream_api_v1_activities__activity_id__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/gear": {
@@ -1344,6 +1443,10 @@ export interface components {
             pace_s_per_km: number | null;
             /** Set Count */
             set_count: number;
+            /** Has Stream */
+            has_stream: boolean;
+            /** Has Route */
+            has_route: boolean;
             /**
              * Created At
              * Format: date-time
@@ -1469,6 +1572,14 @@ export interface components {
              * @description An export .zip, one .csv file from it, or a training spreadsheet
              */
             file: string;
+        };
+        /** Body_upload_recordings_api_v1_activity_files_post */
+        Body_upload_recordings_api_v1_activity_files_post: {
+            /**
+             * Files
+             * @description FIT, GPX or TCX files, or .zip or .gz files holding them
+             */
+            files: string[];
         };
         /** CodeIn */
         CodeIn: {
@@ -1611,6 +1722,24 @@ export interface components {
             notes?: string | null;
             /** Archived */
             archived?: boolean | null;
+        };
+        /** FileOutcome */
+        FileOutcome: {
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "added" | "merged" | "duplicate" | "skipped" | "failed";
+            /** Message */
+            message: string | null;
+            /** Activity Id */
+            activity_id: string | null;
+            /** Date */
+            date: string | null;
+            /** Type */
+            type: string | null;
         };
         /**
          * FuelIn
@@ -2042,6 +2171,37 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** LapOut */
+        LapOut: {
+            /** Position */
+            position: number;
+            /** Start At */
+            start_at: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Moving S */
+            moving_s: number | null;
+            /** Distance M */
+            distance_m: number | null;
+            /** Elevation Gain M */
+            elevation_gain_m: number | null;
+            /** Elevation Loss M */
+            elevation_loss_m: number | null;
+            /** Avg Hr */
+            avg_hr: number | null;
+            /** Max Hr */
+            max_hr: number | null;
+            /** Avg Cadence */
+            avg_cadence: number | null;
+            /** Avg Power W */
+            avg_power_w: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Intensity */
+            intensity: string | null;
+            /** Trigger */
+            trigger: string | null;
         };
         /** LinkedActivity */
         LinkedActivity: {
@@ -2766,6 +2926,27 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** RecordingFile */
+        RecordingFile: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Original Name */
+            original_name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Origin */
+            origin: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** RecoveryCodes */
         RecoveryCodes: {
             /** Recovery Codes */
@@ -3018,6 +3199,19 @@ export interface components {
             target_duration_s?: number | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** StreamOut */
+        StreamOut: {
+            /** Point Count */
+            point_count: number;
+            /** Has Route */
+            has_route: boolean;
+            /** Channels */
+            channels: string[];
+            /** Data */
+            data: {
+                [key: string]: (number | null)[];
+            };
         };
         /** SupplementIn */
         SupplementIn: {
@@ -3367,6 +3561,11 @@ export interface components {
             enabled_at: string | null;
             /** Recovery Codes Remaining */
             recovery_codes_remaining: number;
+        };
+        /** UploadResult */
+        UploadResult: {
+            /** Outcomes */
+            outcomes: components["schemas"]["FileOutcome"][];
         };
         /** UserOut */
         UserOut: {
@@ -4328,6 +4527,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_recordings_api_v1_activity_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_recordings_api_v1_activity_files_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recording_files_api_v1_activities__activity_id__files_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingFile"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_recording_file_api_v1_activity_files__file_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_laps_api_v1_activities__activity_id__laps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LapOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_stream_api_v1_activities__activity_id__stream_get: {
+        parameters: {
+            query?: {
+                /** @description Thin the samples out to at most this many */
+                max_points?: number;
+            };
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamOut"];
                 };
             };
             /** @description Validation Error */

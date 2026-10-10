@@ -19,10 +19,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the app. Migrations are applied separately, before serving (see ``cli serve``)."""
     settings = settings or get_settings()
     engine = create_db_engine(settings.db_path)
+    session_factory = sessionmaker(engine, expire_on_commit=False)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        scheduler = start_scheduler(settings) if settings.scheduler_enabled else None
+        scheduler = (
+            start_scheduler(settings, session_factory) if settings.scheduler_enabled else None
+        )
         try:
             yield
         finally:
@@ -39,7 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = settings
-    app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
+    app.state.session_factory = session_factory
     # 10 failed sign-ins per 15 minutes, per client address and per username.
     app.state.login_throttle_by_ip = LoginThrottle(max_failures=10, window_seconds=900)
     app.state.login_throttle_by_user = LoginThrottle(max_failures=10, window_seconds=900)

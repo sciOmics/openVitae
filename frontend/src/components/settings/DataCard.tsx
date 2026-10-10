@@ -68,7 +68,8 @@ export function DataCard() {
           export (or a single CSV from one) to restore a backup or move to another server, or a
           training spreadsheet (.xlsx with sheets like Runs, Body and Plan) to bring in your
           history. Importing never deletes anything, and the same file imported twice changes
-          nothing.
+          nothing. Recordings from a watch or app (FIT, GPX, TCX) are imported on the Activities
+          page, or by putting them in the import folder on your server.
         </Text>
         <Group>
           <Button component="a" href="/api/v1/export" variant="default" leftSection={<IconDownload size={16} />}>

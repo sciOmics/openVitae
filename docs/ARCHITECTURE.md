@@ -165,7 +165,7 @@ One table holds every session of every type.
 
 Activity types are data, not code. Seeded types are run, trail run, walk, hike, bike, swim, strength, BJJ, Muay Thai, yoga, mobility, stair climber and other, and users can add their own. Each type declares a category (endurance, strength, martial arts, mobility, other) and whether distance applies.
 
-Laps and second-by-second streams (time, position, altitude, heart rate, speed, cadence, temperature) come from FIT files in Phase 2. Streams are stored as one compressed columnar record per activity, not one row per sample.
+Laps and second-by-second samples come from recordings (FIT, GPX and TCX files, §8.3). Laps are rows (`activity_laps`). Samples are stored as one compressed record of columns per activity (`activity_streams`), not one row per sample: time from the start, position, altitude, distance, speed, heart rate, cadence (steps per minute), power and the device's temperature, rounded to what the sensors can resolve and zlib-compressed JSON. An hour at one sample per second is about 50 KB.
 
 ### 6.2 Strength training and routines
 
@@ -233,7 +233,7 @@ A structured pain and illness log: kind (pain, illness, fatigue, other), body pa
 
 ### 6.9 Files
 
-Original FIT, GPX and TCX files from uploads and connectors are stored under `/data/files` and de-duplicated by SHA-256. Keeping the originals means activities can be re-parsed when parsing improves.
+Original FIT, GPX and TCX files from uploads, the import folder and connectors are stored byte for byte under `/data/files/<user id>/<year>/<sha256>.<kind>`, with a row in `activity_files` (original name, size, how it arrived). Keeping the originals means activities can be re-read when parsing improves, and the file can be downloaded again. A file is recognised as already imported by its SHA-256, or by its recording id when it's a different copy of the same recording (a FIT file's maker, serial number and creation time). Deleting an activity deletes its files.
 
 ### 6.10 Food (Phase 5)
 
@@ -275,15 +275,31 @@ If the connector breaks, FIT files exported from Garmin Connect can still be imp
 
 ### 8.3 FIT, GPX and TCX import (Phase 2)
 
-Files arrive by upload (single files or a zip) or through a watched folder (`/data/import`). FIT files are decoded with Garmin's official SDK into a session summary, laps, streams and, for strength activities, sets. The same code handles files fetched by the Garmin connector.
+Files arrive by upload (any number of files, or .zip and .gz files of them, including a whole-account export with zips inside the zip) or through the import folder. The same pipeline will handle files fetched by connectors. For each recording:
+
+1. **Recognise it:** by extension, else by content. Already-imported files and other copies of the same recording are reported as duplicates.
+2. **Read it:** FIT with Garmin's official SDK (`garmin-fit-sdk`, pinned), GPX and TCX with defusedxml. A multisport FIT file becomes one activity per sport (transitions are dropped). Totals a file doesn't state are worked out from its samples: distance along the track, moving time (above 0.5 m/s), climbing (lightly smoothed, ignoring changes under 2 m), time-weighted heart rate and cadence. Cadence is stored as steps per minute; devices that count one foot are doubled. A FIT file that isn't an activity (sleep, daily monitoring) is skipped; a damaged one is imported as far as it can be read, with a note.
+3. **Fill in the activity:** the type comes from the sport and sub-sport (trail and treadmill runs, stair climbing, strength, yoga…), unless the device's name for the activity matches one of the user's types (a watch profile called "BJJ"); a type the device can't name becomes "other", and a GPX file without one is guessed from speed. The time zone is the profile's, unless a FIT file records a different UTC offset (travel), which is kept as a fixed-offset zone. Values outside the limits manual entry accepts are left out, so every record can be exported and imported again. Gear marked as the default for the type, and in use on that day, is assigned.
+4. **Match it** to an activity already logged for the same session (§8.4), or add a new one; then store the laps and samples, archive the original (§6.9) and link the activity to the plan.
+
+Each recording is committed on its own, so one bad file doesn't stop the rest, and each gets an outcome: new, matched, already imported, skipped or failed, with the reason.
+
+The **import folder** (`/data/import`) is checked every few minutes (`OPENVITAE_IMPORT_INTERVAL_MINUTES`, 0 turns it off). With one account, files go straight into it; with several, into a folder named after the username. Files changed in the last 30 seconds are left for the next look, in case they're still being copied. Afterwards each file is moved to `imported/`, or to `failed/` with a `.txt` note listing what went wrong.
 
 ### 8.4 Matching and merging
 
-The same session can arrive more than once: logged by hand, imported from a spreadsheet, then synced from the watch. The matcher links records of compatible types whose start times overlap. For records without a time of day, it requires the same date and distance within about 5%. The result is one activity:
+The same session can arrive more than once: logged by hand, imported from a spreadsheet, then recorded by the watch, or the same recording as a FIT file and a GPX export. A recording matches an existing activity (within a day of its date) when:
 
-- Measured fields (time, distance, heart rate, cadence, elevation, calories, route) come from the device.
-- Subjective and manual fields (effort, notes, terrain, gear chosen by hand, strength sets, symptoms) are never overwritten.
-- Merges can be undone and re-linked from the UI.
+- the types are compatible: the same type, any two kinds of run, a walk and a hike, or either side "other" (devices use it for what they can't name), which then needs the times to agree;
+- and the times overlap for at least half of the shorter session; an activity with a start time but no duration matches a recording starting within 10 minutes of it;
+- or, for an activity with only a date: the same day, with distances within 5%, else durations within 20%, else nothing to compare.
+
+The best match wins (the most overlap). The result is one activity:
+
+- An activity entered by hand takes the device's measurements (start time, elapsed and moving time, distance, climbing, heart rate, cadence, calories) and its samples and laps.
+- One that already has a recording keeps it; a second recording only fills empty fields and is kept as an extra file.
+- What only the user knows (type, title, effort, notes, gear, terrain, strength sets, symptoms) is never overwritten; empty title, effort and terrain are filled from the file.
+- Planned: undoing a match and re-linking from the UI.
 
 For example, a strength session logged set-by-set in the app gains heart rate, duration and calories from the watch's recording of the same session.
 
@@ -312,6 +328,7 @@ All data can leave the server in an open format and come back in the same format
 - **Export:** a `.zip` with one CSV file per kind of record (`activities.csv`, `strength_sets.csv`, `exercises.csv`, `templates.csv`, `template_items.csv`, `gear.csv`, `measurements.csv`, `profile.csv`, …) and a `manifest.json` with the format version and export time. Files are UTF-8 with a header row; dates and times are ISO 8601; values are in SI units named in the column (`distance_m`, `duration_s`, `load_kg`); every row keeps its UUID, and references use those ids.
 - **Import:** accepts the whole `.zip` or a single CSV from it. Rows are matched by id: new ids are added, existing ones updated, so importing the same export twice changes nothing. Exercises, templates and supplements are also matched by name, so a fresh server's starter exercises are adopted rather than duplicated; device records are also matched by source and external id. Rows without an id are always added. Tables load in dependency order (exercises and gear before templates and activities; activities before sets, races and planned workouts). Every row is validated like an API request; a preview reports what would be added, updated or rejected, with file and line, and if any row is rejected nothing is saved. Import never deletes.
 - **Spreadsheets:** a training workbook (.xlsx) is converted to the same files on upload and then imported the same way, preview first. Sheets are recognised by name and columns by header; formulas made only of numbers are evaluated exactly (so `=160.5/2.2` is read as pounds), and ids are derived from each row so a second import changes nothing. openpyxl parses the file, with defusedxml guarding against hostile XML.
+- Recordings aren't in the export (they can be gigabytes); they stay in `/data/files`. `activities.csv` keeps each activity's source and external id, so after a restore, putting the original files in the import folder attaches their laps and samples to the restored activities again.
 - Personal access tokens and two-factor secrets are never exported.
 
 ## 9. Security
@@ -337,8 +354,8 @@ openVitae holds health data, and is designed to be safe when reachable from the 
   ```
   /data
   ├── openvitae.db     SQLite database (plus WAL files)
-  ├── files/           original FIT/GPX files and uploads
-  ├── import/          watched folder for FIT files
+  ├── files/           original FIT, GPX and TCX recordings
+  ├── import/          recordings put here are imported, then moved to imported/ or failed/
   ├── backups/         database snapshots
   └── secrets/         connector tokens and server key
   ```
