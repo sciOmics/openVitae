@@ -34,7 +34,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         scheduler = (
-            start_scheduler(settings, session_factory) if settings.scheduler_enabled else None
+            start_scheduler(settings, session_factory, app.state)
+            if settings.scheduler_enabled
+            else None
         )
         try:
             # The assistant tools (MCP) handle their requests through this session manager.

@@ -2230,6 +2230,11 @@ export interface components {
              *     ]
              */
             shared: ("profile" | "training" | "body" | "symptoms" | "plans")[];
+            /**
+             * Weekly Review
+             * @default false
+             */
+            weekly_review: boolean;
         };
         /** CoachSettingsOut */
         CoachSettingsOut: {
@@ -2245,6 +2250,8 @@ export interface components {
             has_key: boolean;
             /** Shared */
             shared: ("profile" | "training" | "body" | "symptoms" | "plans")[];
+            /** Weekly Review */
+            weekly_review: boolean;
             /** Categories */
             categories: components["schemas"]["CategoryOut"][];
         };

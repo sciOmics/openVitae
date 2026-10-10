@@ -10,11 +10,8 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 from sqlalchemy import delete, select
 
 from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
-from openvitae.api.planning import _today
-from openvitae.api.profile import get_profile
-from openvitae.coach import CATEGORIES, CoachFailed, Model, ask, shared_tools
-from openvitae.config import Settings
-from openvitae.crypto import decrypt, encrypt
+from openvitae.coach import CATEGORIES, CoachFailed, ask, instructions, model_of, shared_tools
+from openvitae.crypto import encrypt
 from openvitae.models import CoachMessage, CoachSettings, User
 
 router = APIRouter(prefix="/coach", tags=["coach"])
@@ -23,16 +20,6 @@ Provider = Literal["openai", "anthropic"]
 CategoryKey = Literal["profile", "training", "body", "symptoms", "plans"]
 # Earlier messages sent along with a question, so the coach can follow the conversation.
 HISTORY = 12
-
-SYSTEM = """\
-You are the coach in openVitae, one person's training and health log. Look things up with the
-tools before answering; never guess numbers. Today is {today}. Dates are local days
-(YYYY-MM-DD). Tool values are SI (metres, seconds, kilograms) unless a field says otherwise;
-answer in the person's units: distances in {distance}, body weight in {weight}. Load is effort
-(RPE, 1 to 10) times minutes. You can only read the log, not change it. If the data you need
-isn't shared with you, say so. Keep answers short and practical, in plain text: short
-paragraphs or simple lists starting with "- ", no tables, headings or other formatting. You
-are not a doctor: for pain, injury or anything worrying, suggest seeing a professional."""
 
 
 def _check_url(url: str) -> str:
@@ -58,6 +45,8 @@ class CoachSettingsOut(BaseModel):
     model: str | None
     has_key: bool
     shared: list[CategoryKey]
+    # A review of each week, on the first morning of the next.
+    weekly_review: bool
     # Every kind of data the coach could be given, to choose from.
     categories: list[CategoryOut]
 
@@ -70,6 +59,7 @@ class CoachSettingsIn(BaseModel):
     # Leave out (or null) to keep the saved key; an empty string removes it.
     api_key: Annotated[str, Field(max_length=500)] | None = None
     shared: list[CategoryKey] = ["profile", "training", "body", "plans"]
+    weekly_review: bool = False
 
     @model_validator(mode="after")
     def _openai_needs_an_address(self) -> "CoachSettingsIn":
@@ -118,6 +108,7 @@ def _settings_out(entry: CoachSettings | None) -> CoachSettingsOut:
             model=None,
             has_key=False,
             shared=[],
+            weekly_review=False,
             categories=_categories(),
         )
     return CoachSettingsOut(
@@ -127,6 +118,7 @@ def _settings_out(entry: CoachSettings | None) -> CoachSettingsOut:
         model=entry.model,
         has_key=entry.api_key_encrypted is not None,
         shared=[key for key in entry.shared if key in CATEGORIES],
+        weekly_review=entry.weekly_review,
         categories=_categories(),
     )
 
@@ -139,13 +131,6 @@ def _message_out(message: CoachMessage) -> CoachMessageOut:
         tools=[ToolUseOut(**tool) for tool in message.tools],
         created_at=message.created_at,
     )
-
-
-def _model(entry: CoachSettings, settings: Settings) -> Model:
-    key = (
-        decrypt(settings.secrets_dir, entry.api_key_encrypted) if entry.api_key_encrypted else None
-    )
-    return Model(provider=entry.provider, base_url=entry.base_url, model=entry.model, api_key=key)
 
 
 @router.get("/settings")
@@ -168,6 +153,7 @@ def save_coach_settings(
     entry.base_url = body.base_url
     entry.model = body.model.strip()
     entry.shared = list(dict.fromkeys(body.shared))
+    entry.weekly_review = body.weekly_review
     if body.api_key is not None:
         key = body.api_key.strip()
         entry.api_key_encrypted = encrypt(settings.secrets_dir, key) if key else None
@@ -196,7 +182,7 @@ async def test_coach(request: Request, user: CurrentUser, settings: AppSettings)
     state = request.app.state
     try:
         reply = await ask(
-            _model(entry, settings),
+            model_of(entry, settings),
             state.coach_post,
             state.assistant,
             user.id,
@@ -242,12 +228,7 @@ def _context(request: Request, user_id: uuid.UUID) -> tuple[CoachSettings | None
         entry = db.get(CoachSettings, user_id)
         if entry is not None:
             db.expunge(entry)
-        profile = get_profile(db, user)
-        system = SYSTEM.format(
-            today=_today(db, user).isoformat(),
-            distance="miles" if profile.distance_unit == "mi" else "kilometres",
-            weight="pounds" if profile.weight_unit == "lb" else "kilograms",
-        )
+        system = instructions(db, user)
         latest = db.scalars(
             select(CoachMessage)
             .where(CoachMessage.user_id == user_id)
@@ -291,7 +272,7 @@ async def ask_coach(
     state = request.app.state
     try:
         reply = await ask(
-            _model(entry, settings),
+            model_of(entry, settings),
             state.coach_post,
             state.assistant,
             user.id,

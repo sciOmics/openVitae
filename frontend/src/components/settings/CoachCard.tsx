@@ -9,6 +9,7 @@ import {
   SegmentedControl,
   Skeleton,
   Stack,
+  Switch,
   Text,
   TextInput,
 } from "@mantine/core";
@@ -31,6 +32,7 @@ function CoachForm({ current }: { current: CoachSettings }) {
       model: current.model ?? "",
       api_key: "",
       shared: current.configured ? current.shared : ["profile", "training", "body", "plans"],
+      weekly_review: current.weekly_review,
     },
     validate: {
       base_url: (value, all) =>
@@ -54,6 +56,7 @@ function CoachForm({ current }: { current: CoachSettings }) {
             // Blank keeps the saved key.
             api_key: values.api_key.trim() ? values.api_key.trim() : null,
             shared: values.shared as CoachSettingsInput["shared"],
+            weekly_review: values.weekly_review,
           },
           {
             onSuccess: () => {
@@ -114,6 +117,11 @@ function CoachForm({ current }: { current: CoachSettings }) {
             ))}
           </Stack>
         </Checkbox.Group>
+        <Switch
+          label="Weekly review"
+          description="On Monday morning (or Sunday, if your weeks start then), the coach reviews the week before. It joins the conversation, and your notifications if they're set up."
+          {...form.getInputProps("weekly_review", { type: "checkbox" })}
+        />
         {test.data && (
           <Alert color="teal" title="It answered">
             {test.data.reply}

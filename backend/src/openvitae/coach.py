@@ -17,9 +17,15 @@ from typing import Any
 
 import anyio
 from mcp.server.mcpserver import MCPServer
+from sqlalchemy.orm import Session
 
 from openvitae import __version__
+from openvitae.api.planning import _today
+from openvitae.api.profile import get_profile
 from openvitae.assistant import ACTING_USER
+from openvitae.config import Settings
+from openvitae.crypto import decrypt
+from openvitae.models import CoachSettings, User
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1"
 ANTHROPIC_VERSION = "2023-06-01"
@@ -80,6 +86,27 @@ CATEGORIES: dict[str, Category] = {
 }
 
 
+SYSTEM = """\
+You are the coach in openVitae, one person's training and health log. Look things up with the
+tools before answering; never guess numbers. Today is {today}. Dates are local days
+(YYYY-MM-DD). Tool values are SI (metres, seconds, kilograms) unless a field says otherwise;
+answer in the person's units: distances in {distance}, body weight in {weight}. Load is effort
+(RPE, 1 to 10) times minutes. You can only read the log, not change it. If the data you need
+isn't shared with you, say so. Keep answers short and practical, in plain text: short
+paragraphs or simple lists starting with "- ", no tables, headings or other formatting. You
+are not a doctor: for pain, injury or anything worrying, suggest seeing a professional."""
+
+
+def instructions(db: Session, user: User) -> str:
+    """The coach's instructions, with today's date and the person's units."""
+    profile = get_profile(db, user)
+    return SYSTEM.format(
+        today=_today(db, user).isoformat(),
+        distance="miles" if profile.distance_unit == "mi" else "kilometres",
+        weight="pounds" if profile.weight_unit == "lb" else "kilograms",
+    )
+
+
 def shared_tools(shared: list[str]) -> set[str]:
     return {tool for key in shared if key in CATEGORIES for tool in CATEGORIES[key].tools}
 
@@ -119,6 +146,13 @@ class Model:
     base_url: str | None
     model: str
     api_key: str | None
+
+
+def model_of(entry: CoachSettings, settings: Settings) -> Model:
+    key = (
+        decrypt(settings.secrets_dir, entry.api_key_encrypted) if entry.api_key_encrypted else None
+    )
+    return Model(provider=entry.provider, base_url=entry.base_url, model=entry.model, api_key=key)
 
 
 @dataclass
