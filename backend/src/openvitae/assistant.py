@@ -32,6 +32,7 @@ from openvitae.api import (
     charts,
     exercises,
     food,
+    fuel_taken,
     goals,
     insights,
     measurements,
@@ -190,7 +191,8 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
     @server.tool(annotations=READ_ONLY)
     async def get_activity(ctx: Context, activity_id: uuid.UUID) -> dict[str, Any]:
         """One activity in full: its numbers, the laps the device recorded, its best efforts
-        (fastest 1 km, 5 km… within it, with rank among all runs) and its strength sets."""
+        (fastest 1 km, 5 km… within it, with rank among all runs), its strength sets, and the
+        fuel taken during it (with carbs and sodium an hour)."""
 
         def work(db: Session, user: User) -> dict[str, Any]:
             activity = activities.read_activity(activity_id, user, db)
@@ -200,6 +202,9 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
             result["analysis"] = _dump(insights.activity_analysis(activity_id, user, db))
             if activity.set_count:
                 result["sets"] = _dump(workouts.read_workout(activity_id, user, db).sets)
+            fuel = fuel_taken.list_fuel_taken(activity_id, user, db)
+            if fuel.items:
+                result["fuel"] = _dump(fuel)
             return _compact(result)
 
         return await run(ctx, work)

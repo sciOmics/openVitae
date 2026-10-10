@@ -3493,7 +3493,7 @@
           "food"
         ],
         "summary": "Nutrition",
-        "description": "Totals for each day (by default today), with the targets from the profile. Supplements\nwith nutrition per dose count too, in proportion to the amount taken.",
+        "description": "Totals for each day (by default today), with the targets from the profile. Supplements\nwith nutrition per dose count too, in proportion to the amount taken, and so does fuel\ntaken during the day's activities.",
         "operationId": "nutrition_api_v1_nutrition_get",
         "parameters": [
           {
@@ -3761,6 +3761,154 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activity_id}/fuel": {
+      "get": {
+        "tags": [
+          "fuel"
+        ],
+        "summary": "List Fuel Taken",
+        "description": "What was taken, in the order taken, with the totals and how much an hour.",
+        "operationId": "list_fuel_taken_api_v1_activities__activity_id__fuel_get",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityFuel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "fuel"
+        ],
+        "summary": "Add Fuel Taken",
+        "operationId": "add_fuel_taken_api_v1_activities__activity_id__fuel_post",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityFuel"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activity_id}/fuel/{item_id}": {
+      "delete": {
+        "tags": [
+          "fuel"
+        ],
+        "summary": "Remove Fuel Taken",
+        "operationId": "remove_fuel_taken_api_v1_activities__activity_id__fuel__item_id__delete",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityFuel"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -6304,6 +6452,50 @@
           "decoupling_pct"
         ],
         "title": "ActivityAnalysis"
+      },
+      "ActivityFuel": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TakenOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/FuelAmounts"
+          },
+          "carbs_g_per_hour": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbs G Per Hour"
+          },
+          "sodium_mg_per_hour": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sodium Mg Per Hour"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "totals",
+          "carbs_g_per_hour",
+          "sodium_mg_per_hour"
+        ],
+        "title": "ActivityFuel"
       },
       "ActivityIn": {
         "properties": {
@@ -10137,6 +10329,34 @@
         "type": "object",
         "title": "FoodUpdate"
       },
+      "FuelAmounts": {
+        "properties": {
+          "carbs_g": {
+            "type": "number",
+            "title": "Carbs G"
+          },
+          "sodium_mg": {
+            "type": "number",
+            "title": "Sodium Mg"
+          },
+          "caffeine_mg": {
+            "type": "number",
+            "title": "Caffeine Mg"
+          },
+          "calories": {
+            "type": "number",
+            "title": "Calories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "carbs_g",
+          "sodium_mg",
+          "caffeine_mg",
+          "calories"
+        ],
+        "title": "FuelAmounts"
+      },
       "FuelIn": {
         "properties": {
           "category": {
@@ -10477,6 +10697,35 @@
           "id"
         ],
         "title": "FuelOut"
+      },
+      "FuelPart": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "servings": {
+            "type": "number",
+            "title": "Servings"
+          },
+          "calories": {
+            "type": "number",
+            "title": "Calories"
+          },
+          "carbs_g": {
+            "type": "number",
+            "title": "Carbs G"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "servings",
+          "calories",
+          "carbs_g"
+        ],
+        "title": "FuelPart",
+        "description": "Fuel taken during an activity that day (a gel on a long run, say)."
       },
       "FuelUpdate": {
         "properties": {
@@ -13810,6 +14059,13 @@
             "type": "array",
             "title": "Supplements"
           },
+          "fuel": {
+            "items": {
+              "$ref": "#/components/schemas/FuelPart"
+            },
+            "type": "array",
+            "title": "Fuel"
+          },
           "total": {
             "$ref": "#/components/schemas/Totals"
           }
@@ -13820,6 +14076,7 @@
           "entries",
           "food",
           "supplements",
+          "fuel",
           "total"
         ],
         "title": "NutritionDay"
@@ -18154,6 +18411,220 @@
           "rejected"
         ],
         "title": "TableCounts"
+      },
+      "TakenIn": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Optional client-generated id; repeating a create is harmless."
+          },
+          "fuel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuel Id"
+          },
+          "servings": {
+            "type": "number",
+            "maximum": 50.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Servings",
+            "default": 1
+          },
+          "minute": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4320.0,
+                "minimum": 0.0,
+                "description": "Minutes into the activity"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minute"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "carbs_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 500.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbs G"
+          },
+          "sodium_mg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sodium Mg"
+          },
+          "caffeine_mg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caffeine Mg"
+          },
+          "calories": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 5000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calories"
+          }
+        },
+        "type": "object",
+        "title": "TakenIn"
+      },
+      "TakenOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "fuel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuel Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "servings": {
+            "type": "number",
+            "title": "Servings"
+          },
+          "minute": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minute"
+          },
+          "carbs_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbs G"
+          },
+          "sodium_mg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sodium Mg"
+          },
+          "caffeine_mg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caffeine Mg"
+          },
+          "calories": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "fuel_id",
+          "name",
+          "servings",
+          "minute",
+          "carbs_g",
+          "sodium_mg",
+          "caffeine_mg",
+          "calories"
+        ],
+        "title": "TakenOut"
       },
       "Targets": {
         "properties": {

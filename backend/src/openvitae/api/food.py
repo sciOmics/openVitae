@@ -16,7 +16,7 @@ from openvitae.api.deps import CurrentUser, DbSession
 from openvitae.api.measurements import _day_position
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
-from openvitae.models import Food, FoodEntry, Measurement, SupplementIntake
+from openvitae.models import Activity, Food, FoodEntry, FuelTaken, Measurement, SupplementIntake
 
 router = APIRouter(tags=["food"])
 
@@ -155,12 +155,22 @@ class SupplementPart(BaseModel):
     protein_g: float
 
 
+class FuelPart(BaseModel):
+    """Fuel taken during an activity that day (a gel on a long run, say)."""
+
+    name: str
+    servings: float
+    calories: float
+    carbs_g: float
+
+
 class NutritionDay(BaseModel):
     date: dt.date
     entries: int
-    # From what was eaten, from supplements, and both together.
+    # From what was eaten, from supplements, from fuel during activities, and all together.
     food: Totals
     supplements: list[SupplementPart]
+    fuel: list[FuelPart]
     total: Totals
 
 
@@ -372,7 +382,8 @@ def nutrition(
     end: Annotated[dt.date | None, Query()] = None,
 ) -> Nutrition:
     """Totals for each day (by default today), with the targets from the profile. Supplements
-    with nutrition per dose count too, in proportion to the amount taken."""
+    with nutrition per dose count too, in proportion to the amount taken, and so does fuel
+    taken during the day's activities."""
     today = _today(db, user)
     start, end = start or end or today, end or start or today
     if (end - start).days > 400:
@@ -403,18 +414,36 @@ def nutrition(
                 protein_g=round((supplement.protein_g or 0) * doses, 1),
             )
         )
+    fueled: dict[dt.date, list[FuelPart]] = defaultdict(list)
+    for item, day in db.execute(
+        select(FuelTaken, Activity.local_date)
+        .join(Activity, Activity.id == FuelTaken.activity_id)
+        .where(Activity.user_id == user.id, Activity.local_date.between(start, end))
+        .order_by(Activity.start_at, FuelTaken.minute)
+    ).all():
+        if item.calories or item.carbs_g:
+            fueled[day].append(
+                FuelPart(
+                    name=item.name,
+                    servings=item.servings,
+                    calories=item.calories or 0,
+                    carbs_g=item.carbs_g or 0,
+                )
+            )
     days = []
     day = start
     while day <= end:
         food_rows = [{n: getattr(e, n) for n in NUTRIENTS} for e in eaten[day]]
         supplement_rows = [{"calories": s.calories, "protein_g": s.protein_g} for s in taken[day]]
+        fuel_rows = [{"calories": f.calories, "carbs_g": f.carbs_g} for f in fueled[day]]
         days.append(
             NutritionDay(
                 date=day,
                 entries=len(food_rows),
                 food=_totals(food_rows),
                 supplements=taken[day],
-                total=_totals(food_rows + supplement_rows),
+                fuel=fueled[day],
+                total=_totals(food_rows + supplement_rows + fuel_rows),
             )
         )
         day += dt.timedelta(days=1)

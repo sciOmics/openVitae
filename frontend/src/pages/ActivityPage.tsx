@@ -23,6 +23,7 @@ import { useActivityLaps, useActivityStream } from "../api/recordings";
 import { ActivityIcon } from "../components/activities/ActivityIcon";
 import { ActivityStats } from "../components/activities/ActivityStats";
 import { BestEffortsCard } from "../components/activities/BestEffortsCard";
+import { FuelTakenCard } from "../components/activities/FuelTakenCard";
 import { HeartRateZones } from "../components/activities/HeartRateZones";
 import { LapsAndSplits } from "../components/activities/LapsAndSplits";
 import { RecordingFilesCard } from "../components/activities/RecordingFilesCard";
@@ -196,6 +197,7 @@ function ActivityView({
           </Card>
         )}
 
+        {type?.category === "endurance" && <FuelTakenCard activity={activity} />}
         {strength && <WorkoutSetsCard activity={activity} profileUnit={units.lifting} />}
         {activity.notes && (
           <Card withBorder padding="sm">

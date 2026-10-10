@@ -73,7 +73,7 @@ function Amount({
 }
 
 function Totals({ day, targets }: { day: NutritionDay; targets: NutritionTargets }) {
-  const { total, supplements } = day;
+  const { total, supplements, fuel } = day;
   return (
     <Card withBorder padding="sm">
       <Stack gap="sm">
@@ -83,6 +83,15 @@ function Totals({ day, targets }: { day: NutritionDay; targets: NutritionTargets
           <Amount stacked label="Carbs" value={total.carbs_g} target={targets.carbs_g} unit="g" />
           <Amount stacked label="Fat" value={total.fat_g} target={targets.fat_g} unit="g" />
         </SimpleGrid>
+        {fuel.length > 0 && (
+          <Text size="xs" c="dimmed">
+            Includes{" "}
+            {fuel
+              .map((f) => `${f.servings === 1 ? "" : `${amount(f.servings, "g")} × `}${f.name} (${amount(f.calories, "kcal")} kcal)`)
+              .join(", ")}
+            , taken during activities.
+          </Text>
+        )}
         {supplements.length > 0 && (
           <Text size="xs" c="dimmed">
             Includes{" "}

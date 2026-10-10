@@ -67,10 +67,11 @@ def seed_everything(client: TestClient) -> None:
         "/api/v1/symptoms",
         json={"kind": "pain", "body_area": "Left knee", "severity": 3, "started_on": "2026-09-14"},
     )
-    client.post(
+    gel = client.post(
         "/api/v1/fuel",
         json={"category": "gel", "brand": "Trailfuel", "name": "Energy gel", "carbs_g": 25},
-    )
+    ).json()
+    client.post(f"/api/v1/activities/{run['id']}/fuel", json={"fuel_id": gel["id"], "minute": 45})
     client.post(
         "/api/v1/milestones",
         json={"date": "2026-03-01", "kind": "rank", "title": "Blue belt", "activity_type": "bjj"},
@@ -218,6 +219,8 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     assert fresh_client.get("/api/v1/symptoms").json()[0]["body_area"] == "Left knee"
     (chart,) = fresh_client.get("/api/v1/charts").json()
     assert chart["spec"]["series"][1] == "training:distance:type:run"
+    fuel = fresh_client.get(f"/api/v1/activities/{run['id']}/fuel").json()
+    assert (fuel["items"][0]["minute"], fuel["totals"]["carbs_g"]) == (45, 25)
     (food,) = fresh_client.get("/api/v1/foods").json()
     (eaten,) = fresh_client.get("/api/v1/food-entries", params={"start": "2026-10-09"}).json()
     assert (eaten["food_id"], eaten["calories"]) == (food["id"], 304)

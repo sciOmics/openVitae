@@ -29,3 +29,17 @@ export function fuelFacts(
     .filter(Boolean)
     .join(" · ");
 }
+
+/** Minutes into an activity from "45" or "1:05" (hours and minutes); null when unreadable. */
+export function parseMinute(text: string): number | null {
+  const value = text.trim();
+  if (!value) return null;
+  const clock = /^(\d{1,2}):([0-5]\d)$/.exec(value);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  return /^\d{1,4}$/.test(value) ? Number(value) : null;
+}
+
+/** "0:45", "1:05": minutes into an activity, as hours and minutes. */
+export function formatMinute(minute: number): string {
+  return `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}`;
+}

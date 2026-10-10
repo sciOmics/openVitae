@@ -1,3 +1,5 @@
+import { createActivity } from "./support/api";
+import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { chooseSegment, expectNoModal, openMore, selectOption } from "./support/ui";
 
@@ -39,4 +41,44 @@ test("keeping a fuel library", async ({ page }) => {
   await page.getByText("Drink mixes", { exact: true }).click();
   await expect(gel).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Electrolyte mix/ })).toContainText("Not again");
+});
+
+test("fuel taken on a long run: from the library and something else, with carbs an hour", async ({ page }) => {
+  const run = await createActivity(page.request, {
+    type: "run",
+    date: localDate(-1),
+    distance_m: 24_000,
+    duration_s: 7200,
+    extra: {},
+  });
+  const response = await page.request.post("/api/v1/fuel", {
+    headers: { "X-Requested-With": "openvitae-e2e" },
+    data: { category: "gel", brand: "Trailfuel", name: "Gel", flavor: "Lemon", carbs_g: 25, sodium_mg: 50 },
+  });
+  expect(response.ok()).toBe(true);
+
+  await page.goto(`/activities/${run.id}`);
+  const card = page.getByRole("region", { name: "Fuel" });
+  await expect(card).toContainText("Nothing logged.");
+  await card.getByRole("button", { name: "Add fuel" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add fuel" });
+  await selectOption(page, dialog.getByRole("combobox", { name: "What" }), "Trailfuel Gel · Lemon");
+  await dialog.getByLabel("Servings").fill("2");
+  await dialog.getByLabel("When").fill("0:40");
+  await dialog.getByRole("button", { name: "Add" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("0:40 · 2 × Trailfuel Gel · Lemon · 50 g carbs");
+
+  await card.getByRole("button", { name: "Add fuel" }).click();
+  await selectOption(page, dialog.getByRole("combobox", { name: "What" }), "Something else");
+  await dialog.getByLabel("Name").fill("Banana");
+  await dialog.getByLabel("Carbs").fill("28");
+  await dialog.getByLabel("When").fill("75");
+  await dialog.getByRole("button", { name: "Add" }).click();
+  await expect(card).toContainText("1:15 · Banana · 28 g carbs");
+  // 78 g over two hours.
+  await expect(card).toContainText("78 g carbs (39 g an hour) · 100 mg sodium (50 mg an hour)");
+
+  await card.getByRole("button", { name: "Remove Banana" }).click();
+  await expect(card).not.toContainText("Banana");
 });

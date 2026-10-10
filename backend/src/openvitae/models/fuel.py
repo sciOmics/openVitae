@@ -31,3 +31,25 @@ class FuelProduct(UUIDPrimaryKey, Timestamps, Base):
     buy_again: Mapped[bool | None]
     notes: Mapped[str | None] = mapped_column(Text)
     archived: Mapped[bool] = mapped_column(default=False)
+
+
+class FuelTaken(UUIDPrimaryKey, Timestamps, Base):
+    """Fuel taken during an activity: servings of a product (or something without one), when
+    in the activity, and what it contained, kept as logged."""
+
+    __tablename__ = "fuel_taken"
+
+    activity_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("activities.id", ondelete="CASCADE"), index=True
+    )
+    fuel_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("fuel_products.id", ondelete="SET NULL")
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    servings: Mapped[float] = mapped_column(default=1)
+    # Minutes into the activity, when known.
+    minute: Mapped[int | None]
+    carbs_g: Mapped[float | None]
+    sodium_mg: Mapped[float | None]
+    caffeine_mg: Mapped[float | None]
+    calories: Mapped[float | None]
