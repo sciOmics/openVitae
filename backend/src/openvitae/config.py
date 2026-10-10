@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     garmin_request_delay_s: float = 1.0
     # Minutes between weather lookups (for people who switched them on); 0 turns them off.
     weather_interval_minutes: int = 15
+    # Where barcodes are looked up (Open Food Facts, or a mirror of it).
+    food_lookup_url: str = "https://world.openfoodfacts.org"
     api_docs_enabled: bool = True
 
     @property

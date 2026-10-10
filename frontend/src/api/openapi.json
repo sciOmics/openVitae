@@ -3200,6 +3200,50 @@
         }
       }
     },
+    "/api/v1/foods/barcode/{barcode}": {
+      "get": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Food By Barcode",
+        "description": "One of your foods with this barcode, or else the product as Open Food Facts knows it, to\nconfirm and save as a new food. Only the barcode is sent there.",
+        "operationId": "food_by_barcode_api_v1_foods_barcode__barcode__get",
+        "parameters": [
+          {
+            "name": "barcode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{6,14}$",
+              "title": "Barcode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarcodeResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/foods/{food_id}": {
       "patch": {
         "tags": [
@@ -7687,6 +7731,36 @@
         ],
         "title": "AuthStatus"
       },
+      "BarcodeResult": {
+        "properties": {
+          "food": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FoodIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "food",
+          "found"
+        ],
+        "title": "BarcodeResult"
+      },
       "Body_import_data_api_v1_import_post": {
         "properties": {
           "file": {
@@ -10003,6 +10077,15 @@
             "type": "boolean",
             "title": "Archived",
             "default": false
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "openfoodfacts"
+            ],
+            "title": "Source",
+            "default": "manual"
           }
         },
         "type": "object",
@@ -10141,14 +10224,19 @@
             "title": "Archived",
             "default": false
           },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "openfoodfacts"
+            ],
+            "title": "Source",
+            "default": "manual"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
             "title": "Id"
-          },
-          "source": {
-            "type": "string",
-            "title": "Source"
           }
         },
         "type": "object",
@@ -10165,8 +10253,8 @@
           "barcode",
           "notes",
           "archived",
-          "id",
-          "source"
+          "source",
+          "id"
         ],
         "title": "FoodOut"
       },

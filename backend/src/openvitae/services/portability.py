@@ -929,18 +929,13 @@ def _food_rows(db: Session, user: User):
         yield {
             "id": food.id,
             **{f: getattr(food, f) for f in FOOD_FIELDS},
-            "source": food.source,
             "external_id": food.external_id,
         }
 
 
 def _food_load(ctx: Context, row: dict[str, Any]) -> str:
     row_id = _uuid(row.get("id"), "id")
-    values = {
-        **_validated(FoodIn, row).model_dump(),
-        "source": row.get("source") or "manual",
-        "external_id": row.get("external_id"),
-    }
+    values = {**_validated(FoodIn, row).model_dump(), "external_id": row.get("external_id")}
     return _upsert(ctx, Food, row_id, values)
 
 
@@ -1078,7 +1073,7 @@ TABLES = [
     Table("fuel_taken.csv", TAKEN_COLUMNS, _taken_rows, _taken_load),
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
     Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
-    Table("foods.csv", ["id", *FOOD_FIELDS, "source", "external_id"], _food_rows, _food_load),
+    Table("foods.csv", ["id", *FOOD_FIELDS, "external_id"], _food_rows, _food_load),
     Table("food_entries.csv", ENTRY_COLUMNS, _food_entry_rows, _food_entry_load),
 ]
 TABLE_FILES = {table.file: table for table in TABLES}

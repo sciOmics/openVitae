@@ -1,0 +1,79 @@
+"""Looking up a packaged food by its barcode in Open Food Facts (https://openfoodfacts.org), a
+free, open database. Only the barcode is sent; what comes back is a food to confirm, not saved."""
+
+import json
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from typing import Any
+
+from openvitae import __version__
+
+FIELDS = "code,product_name,brands,serving_size,serving_quantity,nutriments"
+# What each nutrient is called there.
+NUTRIENTS = {
+    "calories": "energy-kcal",
+    "protein_g": "proteins",
+    "carbs_g": "carbohydrates",
+    "fat_g": "fat",
+    "fiber_g": "fiber",
+}
+
+GetJson = Callable[[str], dict[str, Any] | None]
+
+
+class LookupFailed(Exception):
+    """Open Food Facts couldn't be reached or answered something unreadable."""
+
+
+def get_json(url: str) -> dict[str, Any] | None:
+    """The JSON at ``url``, or None when it isn't there (404)."""
+    request = urllib.request.Request(
+        url, headers={"User-Agent": f"openVitae/{__version__} (self-hosted fitness log)"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise LookupFailed(f"Open Food Facts answered {error.code}") from error
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        raise LookupFailed(f"Open Food Facts couldn't be reached ({error})") from error
+
+
+def _number(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(number, 1) if number >= 0 else None
+
+
+def look_up(base_url: str, barcode: str, get: GetJson = get_json) -> dict[str, Any] | None:
+    """The food for a barcode, as the fields of a new food (per serving when the product says
+    what a serving is, else per 100 g), or None when it isn't known."""
+    data = get(f"{base_url.rstrip('/')}/api/v2/product/{barcode}.json?fields={FIELDS}")
+    if not data or data.get("status") != 1 or not isinstance(data.get("product"), dict):
+        return None
+    product = data["product"]
+    nutriments = product.get("nutriments") or {}
+    serving_g = _number(product.get("serving_quantity"))
+    per_serving = serving_g and _number(nutriments.get("energy-kcal_serving")) is not None
+    suffix = "_serving" if per_serving else "_100g"
+    values = {key: _number(nutriments.get(f"{name}{suffix}")) for key, name in NUTRIENTS.items()}
+    if values["calories"] is None:
+        return None  # nothing to log with
+    name = (product.get("product_name") or "").strip()
+    brand = (product.get("brands") or "").split(",")[0].strip()
+    return {
+        "name": (name or f"Product {barcode}")[:200],
+        "brand": brand[:100] or None,
+        "serving": ((product.get("serving_size") or "").strip() or "1 serving")[:50]
+        if per_serving
+        else "100 g",
+        "serving_g": serving_g if per_serving else 100,
+        **values,
+        "barcode": barcode,
+        "source": "openfoodfacts",
+    }

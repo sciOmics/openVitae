@@ -177,6 +177,7 @@ sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 | `OPENVITAE_GARMIN_SYNC_MINUTES` | `60` | How often linked Garmin Connect accounts are synced; `0` turns it off |
 | `OPENVITAE_GARMIN_REQUEST_DELAY_S` | `1.0` | Seconds between requests to Garmin Connect |
 | `OPENVITAE_WEATHER_INTERVAL_MINUTES` | `15` | How often weather is looked up (for people who switched it on); `0` turns it off |
+| `OPENVITAE_FOOD_LOOKUP_URL` | `https://world.openfoodfacts.org` | Where barcodes are looked up when they aren't among your foods (only the barcode is sent) |
 
 ## Troubleshooting
 

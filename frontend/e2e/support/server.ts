@@ -49,6 +49,8 @@ export async function startServer(): Promise<Server> {
       OPENVITAE_PORT: "0",
       OPENVITAE_LOG_LEVEL: "info",
       OPENVITAE_SCHEDULER_ENABLED: "false",
+      // Barcode lookups go to a closed port here: tests never reach Open Food Facts.
+      OPENVITAE_FOOD_LOOKUP_URL: "http://127.0.0.1:9",
       // The tests use plain HTTP, where browsers (WebKit in particular) drop Secure cookies.
       OPENVITAE_COOKIE_SECURE: "false",
       PYTHONUNBUFFERED: "1",

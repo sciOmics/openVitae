@@ -75,6 +75,7 @@ export type EnergyBalance = components["schemas"]["EnergyBalance"];
 export type EnergyDay = components["schemas"]["EnergyDay"];
 export type ActivityFuel = components["schemas"]["ActivityFuel"];
 export type FuelTakenInput = components["schemas"]["TakenIn"];
+export type BarcodeResult = components["schemas"]["BarcodeResult"];
 export type NotificationSettings = components["schemas"]["NotificationsOut"];
 export type NotificationsInput = components["schemas"]["NotificationsIn"];
 export type ActivityInput = components["schemas"]["ActivityIn"];

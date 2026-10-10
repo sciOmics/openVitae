@@ -80,3 +80,26 @@ test("food: energy balance works out what's burned from what was eaten and the w
   await expect(page.getByRole("img", { name: /Calories eaten and burned/ })).toBeVisible();
   await expect(page.getByRole("img", { name: /Body weight trend/ })).toBeVisible();
 });
+
+test("food: a barcode finds your own food, and a lookup that can't be made says so", async ({ page }) => {
+  const bar = { name: "Granola bar", serving: "1 bar", calories: 180, barcode: "4006381333931" };
+  const made = await page.request.post("/api/v1/foods", { data: bar, headers: { "X-Requested-With": "openvitae-e2e" } });
+  expect(made.ok()).toBe(true);
+
+  await page.goto("/food");
+  await page.getByRole("button", { name: "Add to breakfast" }).click();
+  const add = page.getByRole("dialog", { name: "Add food" });
+  await add.getByText("New food", { exact: true }).click();
+  await add.getByLabel("Barcode").fill("4006381333931");
+  await add.getByRole("button", { name: "Look up" }).click();
+  await expect(add.getByText("1 bar: 180 kcal")).toBeVisible();
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Breakfast" })).toContainText("Granola bar");
+
+  // A barcode that isn't yours goes to Open Food Facts, which can't be reached in tests.
+  await page.getByRole("button", { name: "Add to snacks" }).click();
+  await add.getByText("New food", { exact: true }).click();
+  await add.getByLabel("Barcode").fill("0012345678905");
+  await add.getByRole("button", { name: "Look up" }).click();
+  await expect(add.getByText(/Open Food Facts couldn't be reached/)).toBeVisible();
+});

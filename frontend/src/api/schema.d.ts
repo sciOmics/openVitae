@@ -1047,6 +1047,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/barcode/{barcode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Food By Barcode
+         * @description One of your foods with this barcode, or else the product as Open Food Facts knows it, to
+         *     confirm and save as a new food. Only the barcode is sent there.
+         */
+        get: operations["food_by_barcode_api_v1_foods_barcode__barcode__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/foods/{food_id}": {
         parameters: {
             query?: never;
@@ -2304,6 +2325,11 @@ export interface components {
             setup_required: boolean;
             user: components["schemas"]["UserOut"] | null;
         };
+        /** BarcodeResult */
+        BarcodeResult: {
+            food: components["schemas"]["FoodOut"] | null;
+            found: components["schemas"]["FoodIn"] | null;
+        };
         /** Body_import_data_api_v1_import_post */
         Body_import_data_api_v1_import_post: {
             /**
@@ -2962,6 +2988,12 @@ export interface components {
              * @default false
              */
             archived: boolean;
+            /**
+             * Source
+             * @default manual
+             * @enum {string}
+             */
+            source: "manual" | "openfoodfacts";
         };
         /** FoodOut */
         FoodOut: {
@@ -2999,12 +3031,16 @@ export interface components {
              */
             archived: boolean;
             /**
+             * Source
+             * @default manual
+             * @enum {string}
+             */
+            source: "manual" | "openfoodfacts";
+            /**
              * Id
              * Format: uuid
              */
             id: string;
-            /** Source */
-            source: string;
         };
         /** FoodUpdate */
         FoodUpdate: {
@@ -8084,6 +8120,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecentFood"][];
+                };
+            };
+        };
+    };
+    food_by_barcode_api_v1_foods_barcode__barcode__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
