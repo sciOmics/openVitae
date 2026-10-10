@@ -9,6 +9,7 @@ import {
   IconFirstAidKit,
   IconFlag,
   IconKarate,
+  IconMessageChatbot,
   IconPill,
   IconRun,
   IconSettings,
@@ -24,6 +25,12 @@ const LINKS = [
     label: "Weekly report",
     description: "Your week against the four before",
     icon: IconCalendarStats,
+  },
+  {
+    to: "/coach",
+    label: "Coach",
+    description: "Ask about your training, recovery and plans",
+    icon: IconMessageChatbot,
   },
   {
     to: "/insights",

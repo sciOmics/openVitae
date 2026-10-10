@@ -1,6 +1,7 @@
 import { Container, Stack, Title } from "@mantine/core";
 import { AccessTokensCard } from "../components/settings/AccessTokensCard";
 import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
+import { CoachCard } from "../components/settings/CoachCard";
 import { DataCard } from "../components/settings/DataCard";
 import { GarminCard } from "../components/settings/GarminCard";
 import { NotificationsCard } from "../components/settings/NotificationsCard";
@@ -20,6 +21,7 @@ export function SettingsPage() {
         </Title>
         <GarminCard />
         <NotificationsCard />
+        <CoachCard />
         <Title order={4} mt="sm">
           Security
         </Title>

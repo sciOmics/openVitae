@@ -118,6 +118,15 @@ In Settings → Connections, sign in with your Garmin Connect email and password
 
 Garmin offers no official access for individuals, so this uses an unofficial library that signs in like Garmin's app. If Garmin changes something and syncing stops, the card says so; files exported from Garmin Connect can still be imported (section 8).
 
+## 10. Coach (optional)
+
+The coach (More → Coach) answers questions by looking things up in your log with a language model you choose in Settings → Connections → Coach:
+
+- **On your network:** a NAS can't run a useful model, but another computer can, with Ollama, LM Studio, llama.cpp or vLLM. Pick "OpenAI-compatible" and give its address, e.g. `http://192.168.1.20:11434/v1` for Ollama, and the model's name. Nothing leaves your network.
+- **A hosted service:** any OpenAI-compatible service, or Anthropic. What the coach looks up for your questions is sent to that service, so choose what it may look at in the same card.
+
+"Test" checks the connection without sending anything from your log. A local model can take a while to answer; if answers fail after about a minute, raise the reverse-proxy rule's timeouts (section 4: the rule's Advanced settings, read timeout).
+
 ## Updating
 
 Over SSH:
