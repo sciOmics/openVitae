@@ -3,20 +3,24 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
-from openvitae.services.notify import NotifyFailed, run_notifications
+from openvitae.services.notify import Destination, NotifyFailed, run_notifications, send
 
 TOPIC = "https://ntfy.example.com/training-topic"
 
 
 class Outbox:
+    """Keeps what would be sent: (address, title, message, token), and where it went."""
+
     def __init__(self) -> None:
         self.sent: list[tuple[str, str, str, str | None]] = []
+        self.channels: list[str] = []
         self.fail = False
 
-    def __call__(self, url: str, title: str, message: str, token: str | None) -> None:
+    def __call__(self, to: Destination, title: str, message: str) -> None:
         if self.fail:
             raise NotifyFailed("connection refused")
-        self.sent.append((url, title, message, token))
+        self.sent.append((to.address, title, message, to.token))
+        self.channels.append(to.channel)
 
 
 @pytest.fixture
@@ -40,8 +44,10 @@ def test_settings_keep_the_token_secret(owner_client: TestClient, outbox: Outbox
     saved = c.put("/api/v1/notifications", json={"url": TOPIC, "token": "tk_secret"}).json()
     assert saved == {
         "enabled": True,
+        "channel": "ntfy",
         "url": TOPIC,
         "has_token": True,
+        "apprise_services": [],
         "weekly_summary": True,
         "gear_alerts": True,
         "weigh_in_days": None,
@@ -186,3 +192,39 @@ def test_a_word_when_the_load_jumps_then_again_after_it_settles(
     train(c, D(2026, 10, 27), D(2026, 10, 31), every=1, minutes=100, rpe=8)
     run(c, outbox, dt.datetime(2026, 10, 31, 9, tzinfo=dt.UTC))
     assert len(outbox.sent) == 2
+
+
+TELEGRAM = "tgram://123456789:made-up-bot-token/987654321"
+
+
+def test_apprise_keeps_its_address_secret(owner_client: TestClient, outbox: Outbox):
+    c = owner_client
+    missing = c.put("/api/v1/notifications", json={"channel": "apprise"})
+    assert missing.status_code == 422 and "Apprise address" in missing.text
+    unknown = c.put("/api/v1/notifications", json={"channel": "apprise", "apprise_url": "nope://x"})
+    assert unknown.status_code == 422
+    saved = c.put("/api/v1/notifications", json={"channel": "apprise", "apprise_url": TELEGRAM})
+    assert saved.status_code == 200
+    out = saved.json()
+    assert (out["channel"], out["apprise_services"], out["url"]) == ("apprise", ["Telegram"], None)
+    assert "made-up-bot-token" not in c.get("/api/v1/notifications").text
+
+    assert c.post("/api/v1/notifications/test").status_code == 204
+    assert outbox.channels == ["apprise"] and outbox.sent[-1][0] == TELEGRAM
+    # Saving again without the address keeps it.
+    kept = c.put("/api/v1/notifications", json={"channel": "apprise", "gear_alerts": False})
+    assert kept.json()["apprise_services"] == ["Telegram"]
+    # Switching to ntfy forgets it.
+    c.put("/api/v1/notifications", json={"channel": "ntfy", "url": TOPIC})
+    back = c.put("/api/v1/notifications", json={"channel": "apprise"})
+    assert back.status_code == 422
+
+
+def test_apprise_failures_leave_the_address_out():
+    with pytest.raises(NotifyFailed, match="doesn't recognise"):
+        send(Destination("apprise", "nope://x"), "Title", "Message")
+    # Nothing listens on port 9: the service can't be reached.
+    address = "json://127.0.0.1:9/secret-hook-path"
+    with pytest.raises(NotifyFailed) as failed:
+        send(Destination("apprise", address), "Title", "Message")
+    assert "secret-hook-path" not in str(failed.value)

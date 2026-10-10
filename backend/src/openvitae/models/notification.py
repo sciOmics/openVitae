@@ -1,4 +1,5 @@
-"""Where to send notifications (an ntfy topic), which ones, and what has been sent."""
+"""Where to send notifications (an ntfy topic, or a service through Apprise), which ones, and
+what has been sent."""
 
 import uuid
 from datetime import date
@@ -16,11 +17,16 @@ class NotificationSettings(Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    # ntfy or apprise.
+    channel: Mapped[str] = mapped_column(String(10), default="ntfy", server_default="ntfy")
     # An ntfy topic URL, e.g. https://ntfy.example.com/my-training (a server you run, or a
-    # hard-to-guess topic on a public one).
+    # hard-to-guess topic on a public one); empty with Apprise.
     url: Mapped[str] = mapped_column(String(500))
     # For a protected topic; encrypted with the server key (see openvitae.crypto).
     token_encrypted: Mapped[str | None] = mapped_column(Text)
+    # Apprise's address for the service (e.g. tgram://…), which carries its credentials, so
+    # it's encrypted the same way.
+    apprise_encrypted: Mapped[str | None] = mapped_column(Text)
     weekly_summary: Mapped[bool] = mapped_column(default=True)
     gear_alerts: Mapped[bool] = mapped_column(default=True)
     # A reminder after this many days without a weigh-in (none when empty).
