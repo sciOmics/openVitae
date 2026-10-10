@@ -1,9 +1,10 @@
 """The coach: which model it talks to, what it may look at, and the conversation."""
 
 import uuid
+from datetime import date
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, String, Text
+from sqlalchemy import JSON, ForeignKey, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey
@@ -25,6 +26,10 @@ class CoachSettings(Timestamps, Base):
     api_key_encrypted: Mapped[str | None] = mapped_column(Text)
     # The kinds of data the coach may look at (keys of openvitae.coach.CATEGORIES).
     shared: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # A review of each week, written on the first morning of the next, and the week (its first
+    # day) last reviewed.
+    weekly_review: Mapped[bool] = mapped_column(default=False, server_default=false())
+    last_review_week: Mapped[date | None]
 
 
 class CoachMessage(UUIDPrimaryKey, Timestamps, Base):

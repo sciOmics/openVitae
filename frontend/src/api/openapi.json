@@ -7262,6 +7262,11 @@
               "body",
               "plans"
             ]
+          },
+          "weekly_review": {
+            "type": "boolean",
+            "title": "Weekly Review",
+            "default": false
           }
         },
         "type": "object",
@@ -7332,6 +7337,10 @@
             "type": "array",
             "title": "Shared"
           },
+          "weekly_review": {
+            "type": "boolean",
+            "title": "Weekly Review"
+          },
           "categories": {
             "items": {
               "$ref": "#/components/schemas/CategoryOut"
@@ -7348,6 +7357,7 @@
           "model",
           "has_key",
           "shared",
+          "weekly_review",
           "categories"
         ],
         "title": "CoachSettingsOut"

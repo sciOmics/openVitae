@@ -60,6 +60,13 @@ test("coach: set up with a model on the network, then asked about the week", asy
     await expectToast(page, "Coach saved");
     await card.getByRole("button", { name: "Test" }).click();
     await expect(card.getByText("Ready.")).toBeVisible();
+    // From the keyboard: at phone size the fixed header and tab bar can cover a switch.
+    await card.getByRole("switch", { name: "Weekly review" }).focus();
+    await page.keyboard.press("Space");
+    await card.getByRole("button", { name: "Save coach" }).click();
+    await expectToast(page, "Coach saved");
+    await page.reload();
+    await expect(page.getByRole("switch", { name: "Weekly review" })).toBeChecked();
 
     await openMore(page, "Coach");
     await page.getByLabel("Your question").fill("How was my week?");

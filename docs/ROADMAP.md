@@ -132,7 +132,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
   - per-category sharing (profile, training, body and recovery, symptoms, plans and goals; symptoms off by default), and with each answer, what the coach looked up and exactly what that sent the model.
 - [ ] Optional: approve each lookup before it's sent to the model.
 - [x] Coach chat with tool calling (More → Coach): the MCP tools, limited to what's shared, up to six rounds of lookups per answer; the conversation is kept until cleared, and the last twelve messages go along with each question.
-- [ ] A weekly review generated on a schedule.
+- [x] A weekly review generated on a schedule (opt-in on the coach card): from 7:00 on the first day of the week, the coach reviews the week before; it joins the conversation and, if they're set up, the notifications, and is tried again hourly through the week if the model can't be reached.
 - [ ] Plan drafting as proposals the user approves.
 - [ ] Natural-language logging ("bench 3×8 @ 135 lb") with confirmation.
 - [ ] Optional: push planned workouts to the watch.
