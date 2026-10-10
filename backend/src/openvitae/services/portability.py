@@ -29,6 +29,8 @@ from openvitae.api.common import local_to_utc, utc_to_local_time
 from openvitae.api.exercises import ExerciseIn
 from openvitae.api.food import NUTRIENTS, EntryIn, FoodIn
 from openvitae.api.fuel import FuelIn
+from openvitae.api.fuel_taken import AMOUNTS as FUEL_AMOUNTS
+from openvitae.api.fuel_taken import TakenIn
 from openvitae.api.gear import GearIn
 from openvitae.api.goals import ALL_KIND_FIELDS, KIND_FIELDS, GoalIn, MilestoneIn
 from openvitae.api.measurements import MeasurementIn
@@ -48,6 +50,7 @@ from openvitae.models import (
     Food,
     FoodEntry,
     FuelProduct,
+    FuelTaken,
     Gear,
     Goal,
     Measurement,
@@ -880,6 +883,43 @@ def _symptom_load(ctx: Context, row: dict[str, Any]) -> str:
     return _upsert(ctx, Symptom, row_id, values)
 
 
+TAKEN_COLUMNS = ["id", "activity_id", "fuel_id", "name", "servings", "minute", *FUEL_AMOUNTS]
+
+
+def _taken_rows(db: Session, user: User):
+    items = db.scalars(
+        select(FuelTaken)
+        .join(Activity, FuelTaken.activity_id == Activity.id)
+        .where(Activity.user_id == user.id)
+        .order_by(Activity.local_date, FuelTaken.activity_id, FuelTaken.minute)
+    )
+    for item in items:
+        yield {column: getattr(item, column) for column in TAKEN_COLUMNS}
+
+
+def _taken_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(TakenIn, {**row, "id": None})
+    activity_id = _owned(ctx, Activity, _uuid(row.get("activity_id"), "activity_id"), "activity")
+    if activity_id is None or body.name is None:
+        raise RowError("activity_id and name are required")
+    values = {
+        "activity_id": activity_id,
+        "fuel_id": _owned(ctx, FuelProduct, body.fuel_id, "fuel product"),
+        "name": body.name,
+        "servings": body.servings,
+        "minute": body.minute,
+        **{n: getattr(body, n) for n in FUEL_AMOUNTS},
+    }
+    return _upsert(
+        ctx,
+        FuelTaken,
+        row_id,
+        values,
+        owner=lambda done: ctx.db.get(Activity, done.activity_id).user_id,
+    )
+
+
 FOOD_FIELDS = list(FoodIn.model_fields)
 
 
@@ -1034,6 +1074,7 @@ TABLES = [
     Table("goals.csv", ["id", *GOAL_FIELDS, "exercise_id", "race_id"], _goal_rows, _goal_load),
     Table("milestones.csv", ["id", *MILESTONE_FIELDS], _milestone_rows, _milestone_load),
     Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
+    Table("fuel_taken.csv", TAKEN_COLUMNS, _taken_rows, _taken_load),
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
     Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
     Table("foods.csv", ["id", *FOOD_FIELDS, "source", "external_id"], _food_rows, _food_load),

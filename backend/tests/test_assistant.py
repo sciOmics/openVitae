@@ -74,6 +74,11 @@ def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
         "/api/v1/food-entries",
         json={"date": "2026-05-01", "meal": "lunch", "name": "Soup", "calories": 310},
     )
+    trail_runs = c.get("/api/v1/activities", params={"type": "trail_run"}).json()
+    c.post(
+        f"/api/v1/activities/{trail_runs[0]['id']}/fuel",
+        json={"name": "Gel", "carbs_g": 22, "minute": 30},
+    )
     c = without_session(c)
 
     runs = call(c, token, "list_activities", type="trail_run")
@@ -83,6 +88,7 @@ def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
     run = call(c, token, "get_activity", activity_id=runs[0]["id"])
     assert [lap["position"] for lap in run["laps"]] == [0, 1]
     assert run["best_efforts"][0]["label"] == "400 m"
+    assert run["fuel"]["items"][0]["name"] == "Gel" and run["fuel"]["totals"]["carbs_g"] == 22
 
     week = call(c, token, "weekly_report", week_of="2026-05-02")
     assert week["sessions"] == 2 and week["run_distance_m"] == 5400

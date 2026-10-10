@@ -7,7 +7,7 @@ from openvitae.models.chart import SavedChart
 from openvitae.models.coach import CoachMessage, CoachSettings
 from openvitae.models.connection import Connection, ConnectorItem
 from openvitae.models.food import Food, FoodEntry
-from openvitae.models.fuel import FuelProduct
+from openvitae.models.fuel import FuelProduct, FuelTaken
 from openvitae.models.goals import Goal, Milestone
 from openvitae.models.measurement import Measurement
 from openvitae.models.notification import NotificationSettings
@@ -38,6 +38,7 @@ __all__ = [
     "Food",
     "FoodEntry",
     "FuelProduct",
+    "FuelTaken",
     "Gear",
     "Goal",
     "Measurement",

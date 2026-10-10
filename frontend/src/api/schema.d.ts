@@ -1120,7 +1120,8 @@ export interface paths {
         /**
          * Nutrition
          * @description Totals for each day (by default today), with the targets from the profile. Supplements
-         *     with nutrition per dose count too, in proportion to the amount taken.
+         *     with nutrition per dose count too, in proportion to the amount taken, and so does fuel
+         *     taken during the day's activities.
          */
         get: operations["nutrition_api_v1_nutrition_get"];
         put?: never;
@@ -1190,6 +1191,44 @@ export interface paths {
         head?: never;
         /** Update Fuel */
         patch: operations["update_fuel_api_v1_fuel__product_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/activities/{activity_id}/fuel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Fuel Taken
+         * @description What was taken, in the order taken, with the totals and how much an hour.
+         */
+        get: operations["list_fuel_taken_api_v1_activities__activity_id__fuel_get"];
+        put?: never;
+        /** Add Fuel Taken */
+        post: operations["add_fuel_taken_api_v1_activities__activity_id__fuel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activity_id}/fuel/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Fuel Taken */
+        delete: operations["remove_fuel_taken_api_v1_activities__activity_id__fuel__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/symptoms": {
@@ -1986,6 +2025,16 @@ export interface components {
             efficiency: number | null;
             /** Decoupling Pct */
             decoupling_pct: number | null;
+        };
+        /** ActivityFuel */
+        ActivityFuel: {
+            /** Items */
+            items: components["schemas"]["TakenOut"][];
+            totals: components["schemas"]["FuelAmounts"];
+            /** Carbs G Per Hour */
+            carbs_g_per_hour: number | null;
+            /** Sodium Mg Per Hour */
+            sodium_mg_per_hour: number | null;
         };
         /**
          * ActivityIn
@@ -2984,6 +3033,17 @@ export interface components {
             /** Archived */
             archived?: boolean | null;
         };
+        /** FuelAmounts */
+        FuelAmounts: {
+            /** Carbs G */
+            carbs_g: number;
+            /** Sodium Mg */
+            sodium_mg: number;
+            /** Caffeine Mg */
+            caffeine_mg: number;
+            /** Calories */
+            calories: number;
+        };
         /**
          * FuelIn
          * @description A product, with what one serving contains.
@@ -3069,6 +3129,20 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * FuelPart
+         * @description Fuel taken during an activity that day (a gel on a long run, say).
+         */
+        FuelPart: {
+            /** Name */
+            name: string;
+            /** Servings */
+            servings: number;
+            /** Calories */
+            calories: number;
+            /** Carbs G */
+            carbs_g: number;
         };
         /** FuelUpdate */
         FuelUpdate: {
@@ -4028,6 +4102,8 @@ export interface components {
             food: components["schemas"]["Totals"];
             /** Supplements */
             supplements: components["schemas"]["SupplementPart"][];
+            /** Fuel */
+            fuel: components["schemas"]["FuelPart"][];
             total: components["schemas"]["Totals"];
         };
         /** PasswordAndCodeIn */
@@ -5231,6 +5307,57 @@ export interface components {
             unchanged: number;
             /** Rejected */
             rejected: number;
+        };
+        /** TakenIn */
+        TakenIn: {
+            /**
+             * Id
+             * @description Optional client-generated id; repeating a create is harmless.
+             */
+            id?: string | null;
+            /** Fuel Id */
+            fuel_id?: string | null;
+            /**
+             * Servings
+             * @default 1
+             */
+            servings: number;
+            /** Minute */
+            minute?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Carbs G */
+            carbs_g?: number | null;
+            /** Sodium Mg */
+            sodium_mg?: number | null;
+            /** Caffeine Mg */
+            caffeine_mg?: number | null;
+            /** Calories */
+            calories?: number | null;
+        };
+        /** TakenOut */
+        TakenOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Fuel Id */
+            fuel_id: string | null;
+            /** Name */
+            name: string;
+            /** Servings */
+            servings: number;
+            /** Minute */
+            minute: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Sodium Mg */
+            sodium_mg: number | null;
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
         };
         /** Targets */
         Targets: {
@@ -8295,6 +8422,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FuelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_fuel_taken_api_v1_activities__activity_id__fuel_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityFuel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_fuel_taken_api_v1_activities__activity_id__fuel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityFuel"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_fuel_taken_api_v1_activities__activity_id__fuel__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityFuel"];
                 };
             };
             /** @description Validation Error */
