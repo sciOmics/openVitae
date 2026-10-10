@@ -14,6 +14,8 @@ A self-hosted health and fitness tracker for people who train across disciplines
 
 From the command line, `uv run openvitae convert-workbook Training.xlsx` writes the same import as a .zip you can inspect first.
 
+**Settings → Your data → Measurements from another app…** takes weigh-ins and other readings from any app's CSV file or spreadsheet: pick which column is the date and which hold what (body weight in kg or lb, body fat, waist, resting heart rate, HRV, steps, sleep), starting from a guess made from the column names, check, then import.
+
 **Activities → Import** takes recordings from a watch, phone or another app: FIT, GPX and TCX files, or .zip and .gz files of them. Each becomes an activity with its laps and second-by-second samples, or fills in the measurements of a session you already logged by hand (your notes, effort and gear stay). The original files are kept on the server. For a large batch, such as a whole-account export, put it in the `import` folder in the data folder instead; it's imported in the background (see [Deploying](docs/DEPLOYMENT.md#8-recordings-from-a-watch-or-app-optional)).
 
 Assistants that speak MCP, such as Claude, can read your data at `/mcp` with a personal access token (Settings → Security); see [Deploying](docs/DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional).
