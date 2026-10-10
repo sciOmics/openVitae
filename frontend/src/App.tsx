@@ -4,30 +4,45 @@ import { useAuthStatus } from "./api/auth";
 import { AppLayout } from "./components/AppLayout";
 import { FullPageError, FullPageLoader } from "./components/FullPageStatus";
 import { ActivitiesPage } from "./pages/ActivitiesPage";
-import { ActivityFormPage } from "./pages/ActivityFormPage";
-import { ExerciseProgressPage } from "./pages/ExerciseProgressPage";
-import { ExercisesPage } from "./pages/ExercisesPage";
-import { FuelPage } from "./pages/FuelPage";
-import { GearPage } from "./pages/GearPage";
-import { GoalsPage } from "./pages/GoalsPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MorePage } from "./pages/MorePage";
-import { PlanPage } from "./pages/PlanPage";
-import { RacesPage } from "./pages/RacesPage";
-import { RecordsPage } from "./pages/RecordsPage";
-import { WeeklyReportPage } from "./pages/WeeklyReportPage";
-import { SchedulePage } from "./pages/SchedulePage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
-import { SupplementsPage } from "./pages/SupplementsPage";
-import { SymptomPage } from "./pages/SymptomPage";
-import { SymptomsPage } from "./pages/SymptomsPage";
-import { TemplateEditorPage } from "./pages/TemplateEditorPage";
-import { WorkoutSessionPage } from "./pages/WorkoutSessionPage";
 import { WorkoutsPage } from "./pages/WorkoutsPage";
 
-// Loaded on first visit: it carries the charting library, which most screens don't need.
+// Loaded on first visit, so the app has less to read when it starts (the offline cache keeps them
+// all). The tabs' own screens, sign-in and setup come with the start.
+const ActivityFormPage = lazy(() =>
+  import("./pages/ActivityFormPage").then((m) => ({ default: m.ActivityFormPage })),
+);
+const ExerciseProgressPage = lazy(() =>
+  import("./pages/ExerciseProgressPage").then((m) => ({ default: m.ExerciseProgressPage })),
+);
+const ExercisesPage = lazy(() =>
+  import("./pages/ExercisesPage").then((m) => ({ default: m.ExercisesPage })),
+);
+const FuelPage = lazy(() => import("./pages/FuelPage").then((m) => ({ default: m.FuelPage })));
+const GearPage = lazy(() => import("./pages/GearPage").then((m) => ({ default: m.GearPage })));
+const GoalsPage = lazy(() => import("./pages/GoalsPage").then((m) => ({ default: m.GoalsPage })));
+const PlanPage = lazy(() => import("./pages/PlanPage").then((m) => ({ default: m.PlanPage })));
+const RacesPage = lazy(() => import("./pages/RacesPage").then((m) => ({ default: m.RacesPage })));
+const RecordsPage = lazy(() => import("./pages/RecordsPage").then((m) => ({ default: m.RecordsPage })));
+const WeeklyReportPage = lazy(() =>
+  import("./pages/WeeklyReportPage").then((m) => ({ default: m.WeeklyReportPage })),
+);
+const SchedulePage = lazy(() => import("./pages/SchedulePage").then((m) => ({ default: m.SchedulePage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const SupplementsPage = lazy(() =>
+  import("./pages/SupplementsPage").then((m) => ({ default: m.SupplementsPage })),
+);
+const SymptomPage = lazy(() => import("./pages/SymptomPage").then((m) => ({ default: m.SymptomPage })));
+const SymptomsPage = lazy(() => import("./pages/SymptomsPage").then((m) => ({ default: m.SymptomsPage })));
+const TemplateEditorPage = lazy(() =>
+  import("./pages/TemplateEditorPage").then((m) => ({ default: m.TemplateEditorPage })),
+);
+const WorkoutSessionPage = lazy(() =>
+  import("./pages/WorkoutSessionPage").then((m) => ({ default: m.WorkoutSessionPage })),
+);
 const BodyPage = lazy(() => import("./pages/BodyPage").then((m) => ({ default: m.BodyPage })));
 const EnergyPage = lazy(() => import("./pages/EnergyPage").then((m) => ({ default: m.EnergyPage })));
 const FoodPage = lazy(() => import("./pages/FoodPage").then((m) => ({ default: m.FoodPage })));
