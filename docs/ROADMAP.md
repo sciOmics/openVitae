@@ -107,7 +107,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
   - session load (RPE × minutes) across every sport, per week, with sessions that have no effort counted and pointed out;
   - the acute:chronic load ratio (7- and 28-day weighted averages), with the usual range and a sharp rise marked;
   - HRV and resting heart rate: daily readings, 7-day average and a normal range from the 60 days before, with a plain-words status.
-- [ ] Device training load (from Garmin).
+- [x] Device training load: Garmin's aerobic and anaerobic training effect (from FIT files) and training load (from Garmin Connect) are kept with the activity and shown on its page.
 - [ ] Chart builder: any metric over time, overlays, smoothing, date ranges.
 - [x] Running records: the fastest 400 m, 1 km, mile, 5 km, 10 km, half and full marathon within each recorded run (interpolated between samples), ranked on the run's page and listed under More → Running records.
 - [x] Running (More → Running): race predictions for 5 km to the marathon from the fastest efforts of the last 12 weeks (Riegel's formula, only from efforts a quarter to twice the distance), distance per week, and aerobic efficiency (speed ÷ heart rate) per run with its trend; each run's page shows its efficiency and pace:heart-rate decoupling.

@@ -55,6 +55,8 @@ class FakeGarmin:
                 "startTimeLocal": gmt(start),
                 "activityType": {"typeKey": "running"},
                 "manualActivity": False,
+                "activityTrainingLoad": 112.4,
+                "aerobicTrainingEffect": 2.9,
             }
         )
         self.files[activity_id] = zipped_fit(start, serial=activity_id)
@@ -227,6 +229,7 @@ def test_linking_fetches_recent_activities_and_daily_numbers(client: TestClient,
     activities = {a["title"]: a for a in client.get("/api/v1/activities").json()}
     run = activities["Lakeside Running"]
     assert run["source"] == "file" and run["has_stream"] and run["type"] == "run"
+    assert run["extra"]["training_load"] == 112.4 and run["extra"]["aerobic_effect"] == 2.9
     [file] = client.get(f"/api/v1/activities/{run['id']}/files").json()
     assert file["origin"] == "garmin"
     gym = activities["Gym"]

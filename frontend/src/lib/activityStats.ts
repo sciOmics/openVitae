@@ -56,6 +56,15 @@ export function activityStats(
       `${activity.avg_cadence} ${FOOT_TYPES.has(activity.type) ? "spm" : "rpm"}`,
   );
   add("Calories", activity.calories != null && `${activity.calories} kcal`);
+  // What the watch worked out about the effort (Garmin's training effect is 0 to 5).
+  const extra = activity.extra as Record<string, unknown>;
+  const number = (key: string) => (typeof extra[key] === "number" ? (extra[key] as number) : null);
+  const aerobic = number("aerobic_effect");
+  const anaerobic = number("anaerobic_effect");
+  const load = number("training_load");
+  add("Aerobic effect", aerobic != null && aerobic.toFixed(1));
+  add("Anaerobic effect", anaerobic != null && anaerobic.toFixed(1));
+  add("Training load", load != null && String(Math.round(load)));
   add("Effort", activity.rpe != null && `RPE ${activity.rpe}`);
   add(
     "Temperature",
