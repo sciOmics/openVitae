@@ -55,3 +55,7 @@ The token is shown once: copy it then. Revoke it here when you no longer need it
 ### Signing out
 
 The account menu (your initials, top right) has **Sign out**. You're also signed out after 30 days without using openVitae, and after 90 days in any case.
+
+## About
+
+**About**, at the bottom of Settings, shows which version of openVitae the server runs, its licence (the GNU Affero General Public License: openVitae is free software) and a link to its source code.

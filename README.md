@@ -75,6 +75,11 @@ pnpm exec playwright show-report                # the last run's report, with tr
 
 On Linux the browsers need some system libraries: `sudo pnpm exec playwright install-deps chromium webkit`. Without them, run Chromium only with `pnpm e2e --project=chromium`; CI runs both.
 
-## License
+## Licence
 
-To be decided before the first public release.
+openVitae is free software under the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version: you may use, study, share and change it. If you share a changed version, or run one for other people over a network, you must offer them its source code under the same terms. The app links to its source under Settings → About; a changed version run for others should link to its own (the address is in `frontend/src/components/settings/AboutCard.tsx`).
+
+Two additions, in [NOTICE](NOTICE):
+
+- openVitae may be combined with Garmin's FIT SDK, which reads FIT files and has a licence of its own.
+- The licence doesn't cover the openVitae name or logo: give a changed version a name of its own, so nobody mistakes it for this project.

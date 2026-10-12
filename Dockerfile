@@ -26,13 +26,15 @@ RUN uv sync --locked --no-dev --no-editable
 FROM python:3.13-slim
 LABEL org.opencontainers.image.title="openVitae" \
       org.opencontainers.image.description="Self-hosted health and fitness tracker" \
-      org.opencontainers.image.source="https://github.com/sciOmics/openVitae"
+      org.opencontainers.image.source="https://github.com/sciOmics/openVitae" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     OPENVITAE_DATA_DIR=/data \
     OPENVITAE_STATIC_DIR=/app/web
 COPY --from=python /opt/venv /opt/venv
 COPY --from=web /src/frontend/dist /app/web
+COPY LICENSE NOTICE /app/
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 VOLUME /data
 EXPOSE 8000
