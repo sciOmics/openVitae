@@ -366,3 +366,28 @@ def test_a_damaged_zip_gets_a_reason_not_an_error(owner_client: TestClient):
     refused = upload(owner_client, "export.zip", bytes(damaged))
     assert refused.status_code == 422
     assert refused.json()["detail"] == "That .zip file is damaged: download or export it again"
+
+
+def test_text_a_spreadsheet_would_run_is_exported_as_text(owner_client: TestClient):
+    c = owner_client
+    titles = ["=HYPERLINK(1)", "+1 rep", "-easy jog", "@home", "'=quoted", "''=twice", "plain"]
+    for title in titles:
+        body = {"type": "run", "date": "2026-10-05", "title": title, "extra": {}}
+        assert c.post("/api/v1/activities", json=body).status_code == 201
+
+    archive = export(c)
+    cells = {row["title"] for row in read_csv(archive, "activities.csv")}
+    assert cells == {
+        "'=HYPERLINK(1)",
+        "'+1 rep",
+        "'-easy jog",
+        "'@home",
+        "''=quoted",
+        "'''=twice",
+        "plain",
+    }
+    # Imported back, nothing changes.
+    report = upload(c, "export.zip", archive).json()
+    assert report["applied"] and report["tables"]["activities.csv"]["updated"] == 0
+    stored = {a["title"] for a in c.get("/api/v1/activities").json()}
+    assert stored == set(titles)
