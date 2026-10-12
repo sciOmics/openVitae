@@ -160,6 +160,40 @@ def test_anthropic_and_data_that_isnt_shared(client: TestClient):
     assert follow_up[-1]["content"][0]["type"] == "tool_result"
 
 
+def ask_with(client: TestClient, shared: list[str], tool: str, **arguments) -> dict:
+    """What one tool told the model when the coach may look at ``shared``."""
+    client.put("/api/v1/coach/settings", json={**OPENAI, "shared": shared})
+    model(client, says(None, call("c1", tool, **arguments)), says("Noted."))
+    reply = client.post("/api/v1/coach/messages", json={"text": "How am I doing?"}).json()
+    return json.loads(reply["answer"]["tools"][0]["result"])
+
+
+def test_mixed_tools_leave_out_what_isnt_shared(client: TestClient):
+    c = client
+    run = {"type": "run", "date": "2026-10-06", "distance_m": 6400, "duration_s": 2280}
+    c.post("/api/v1/activities", json={**run, "rpe": 4, "extra": {}})
+    c.post("/api/v1/symptoms", json={"kind": "illness", "started_on": "2026-10-05"})
+    c.post("/api/v1/measurements", json=[{"metric": "steps", "value": 8123, "date": "2026-10-07"}])
+
+    # The weekly report is training, but it also holds body numbers and symptoms.
+    week = ask_with(c, ["training"], "weekly_report", week_of="2026-10-06")
+    assert week["run_distance_m"] == 6400
+    assert {"symptoms", "numbers", "body_weight_change_kg"}.isdisjoint(week)
+    week = ask_with(c, ["training", "body", "symptoms"], "weekly_report", week_of="2026-10-06")
+    assert [s["kind"] for s in week["symptoms"]] == ["illness"]
+    assert {n["metric"]: n.get("this_week") for n in week["numbers"]}["steps"] == 8123
+
+    # Measurement goals are body data.
+    common = {"start_date": "2026-09-01"}
+    c.post("/api/v1/goals", json={"title": "Learn to swim", "kind": "completion", **common})
+    body_goal = {"kind": "metric", "metric": "body_fat", "direction": "at_most"}
+    c.post("/api/v1/goals", json={"title": "Body fat", "target_value": 26.3, **body_goal, **common})
+    goals = ask_with(c, ["plans"], "goals_and_milestones")["goals"]
+    assert [g["title"] for g in goals] == ["Learn to swim"]
+    goals = ask_with(c, ["plans", "body"], "goals_and_milestones")["goals"]
+    assert sorted(g["title"] for g in goals) == ["Body fat", "Learn to swim"]
+
+
 def test_a_model_that_keeps_looking_has_to_answer(client: TestClient):
     c = client
     c.put("/api/v1/coach/settings", json={**OPENAI, "shared": ["profile"]})

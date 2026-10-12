@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from openvitae.api.profile import get_profile
-from openvitae.coach import CoachFailed, Post, ask, instructions, model_of, shared_tools
+from openvitae.coach import CoachFailed, Post, ask, instructions, model_of
 from openvitae.config import Settings
 from openvitae.models import CoachMessage, CoachSettings, NotificationSettings, User
 from openvitae.services.notify import SUMMARY_HOUR, NotifyFailed, Sender, destination_of, send
@@ -80,10 +80,10 @@ def _review(
         entry = db.get(CoachSettings, user_id)
         model = model_of(entry, settings)
         system = instructions(db, user)
-        allowed = shared_tools(entry.shared)
+        shared = list(entry.shared)
     history = [{"role": "user", "content": question}]
     try:
-        reply = anyio.run(partial(ask, model, post, server, user_id, system, history, allowed))
+        reply = anyio.run(partial(ask, model, post, server, user_id, system, history, shared))
     except CoachFailed as error:
         log.warning("Weekly review for %s not written yet: %s", user_id, error)
         return

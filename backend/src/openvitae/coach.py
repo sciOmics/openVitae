@@ -12,7 +12,7 @@ import json
 import urllib.error
 import urllib.request
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from openvitae import __version__
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
-from openvitae.assistant import ACTING_USER
+from openvitae.assistant import ACTING_SHARED, ACTING_USER
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
 from openvitae.models import CoachSettings, User
@@ -56,8 +56,8 @@ CATEGORIES: dict[str, Category] = {
     ),
     "training": Category(
         "Training",
-        "Activities and workouts, load, running, strength and martial arts; the weekly "
-        "report also mentions recovery numbers",
+        "Activities and workouts, load, running, strength and martial arts, and the weekly "
+        "report (with body numbers and symptoms only when those are shared too)",
         (
             "list_activities",
             "get_activity",
@@ -115,7 +115,7 @@ def instructions(db: Session, user: User) -> str:
     )
 
 
-def shared_tools(shared: list[str]) -> set[str]:
+def shared_tools(shared: Collection[str]) -> set[str]:
     return {tool for key in shared if key in CATEGORIES for tool in CATEGORIES[key].tools}
 
 
@@ -320,12 +320,15 @@ async def ask(
     user_id: uuid.UUID,
     system: str,
     history: list[dict[str, str]],
-    allowed: set[str],
+    shared: Collection[str],
 ) -> Reply:
     """The model's answer to the last message of ``history`` (alternating user and assistant
-    messages, starting and ending with the person's), looking things up as it goes."""
+    messages, starting and ending with the person's), looking things up as it goes with the
+    tools for the ``shared`` kinds of data."""
+    allowed = shared_tools(shared)
     tools = [t for t in await server.list_tools() if t.name in allowed]
-    token = ACTING_USER.set(user_id)
+    user_token = ACTING_USER.set(user_id)
+    shared_token = ACTING_SHARED.set(frozenset(shared))
     try:
         talk = _anthropic if model.provider == "anthropic" else _openai
         with anyio.fail_after(DEADLINE_S):
@@ -333,7 +336,8 @@ async def ask(
     except TimeoutError as error:
         raise CoachFailed(f"no answer within {DEADLINE_S // 60} minutes") from error
     finally:
-        ACTING_USER.reset(token)
+        ACTING_SHARED.reset(shared_token)
+        ACTING_USER.reset(user_token)
 
 
 # A photo sent with a request: its media type (image/jpeg…) and its bytes.

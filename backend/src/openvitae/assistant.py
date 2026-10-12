@@ -58,9 +58,13 @@ answers are not medical advice: suggest seeing a professional for anything worry
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
 USER_KEY = "openvitae_user_id"
+SHARED_KEY = "openvitae_shared"
 # Whom the tools answer for when the app calls them itself (the coach) rather than over /mcp,
 # where the access token says.
 ACTING_USER: ContextVar[uuid.UUID | None] = ContextVar("acting_user", default=None)
+# The kinds of data (see openvitae.coach.CATEGORIES) the caller may see; None for all. Tools
+# that mix kinds leave out the parts that aren't shared.
+ACTING_SHARED: ContextVar[frozenset[str] | None] = ContextVar("acting_shared", default=None)
 
 
 def _compact(value: Any) -> Any:
@@ -76,6 +80,25 @@ def _dump(model: Any) -> Any:
     if isinstance(model, list):
         return [_dump(m) for m in model]
     return _compact(model.model_dump(mode="json"))
+
+
+def _shared(ctx: Context) -> frozenset[str] | None:
+    """The kinds of data this caller may see: the coach's choice, or the access token's."""
+    try:
+        return ctx.request_context.request.scope["state"].get(SHARED_KEY)
+    except ValueError:  # called from inside the app (the coach), not over /mcp
+        return ACTING_SHARED.get()
+
+
+def _week_shown(report: dict[str, Any], shared: frozenset[str] | None) -> dict[str, Any]:
+    """The weekly report without what isn't shared: symptoms, and the body numbers (the
+    weight trend, sleep, HRV, resting heart rate and steps)."""
+    if shared is not None and "symptoms" not in shared:
+        report.pop("symptoms", None)
+    if shared is not None and "body" not in shared:
+        report.pop("numbers", None)
+        report.pop("body_weight_change_kg", None)
+    return report
 
 
 class TokenGate:
@@ -212,9 +235,14 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
     @server.tool(annotations=READ_ONLY)
     async def weekly_report(ctx: Context, week_of: dt.date | None = None) -> dict[str, Any]:
         """One week (the one containing ``week_of``; this week by default) against the four
-        before: sessions, time, running distance, load, the plan, new running records, the
-        weight trend, sleep, HRV, resting heart rate and steps, and symptoms."""
-        return await run(ctx, lambda db, user: _dump(insights.week_report(user, db, week_of)))
+        before: sessions, time, running distance, load, the plan and new running records; the
+        weight trend, sleep, HRV, resting heart rate and steps when body and recovery data is
+        shared; and symptoms when they are."""
+        shared = _shared(ctx)
+        return await run(
+            ctx,
+            lambda db, user: _week_shown(_dump(insights.week_report(user, db, week_of)), shared),
+        )
 
     @server.tool(annotations=READ_ONLY)
     async def training_load(
@@ -268,13 +296,15 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
     @server.tool(annotations=READ_ONLY)
     async def goals_and_milestones(ctx: Context) -> dict[str, Any]:
         """Goals with their progress, deadlines and projections, and milestones (ranks,
-        memberships) with the training since each."""
+        memberships) with the training since each. Measurement goals only when body and
+        recovery data is shared."""
+        shared = _shared(ctx)
 
         def work(db: Session, user: User) -> dict[str, Any]:
-            return {
-                "goals": _dump(goals.list_goals(user, db)),
-                "milestones": _dump(goals.list_milestones(user, db)),
-            }
+            found = _dump(goals.list_goals(user, db))
+            if shared is not None and "body" not in shared:
+                found = [goal for goal in found if goal.get("kind") != "metric"]
+            return {"goals": found, "milestones": _dump(goals.list_milestones(user, db))}
 
         return await run(ctx, work)
 

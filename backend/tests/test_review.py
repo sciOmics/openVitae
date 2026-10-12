@@ -27,6 +27,7 @@ def test_a_review_each_week_in_the_conversation_and_the_notifications(client: Te
     c = client
     run = {"type": "run", "date": "2026-10-07", "distance_m": 8000, "duration_s": 2700}
     c.post("/api/v1/activities", json={**run, "rpe": 4, "extra": {}})
+    c.post("/api/v1/symptoms", json={"kind": "illness", "started_on": "2026-10-06"})
     c.put("/api/v1/coach/settings", json={**OPENAI, "weekly_review": True, "shared": ["training"]})
     c.put(
         "/api/v1/notifications",
@@ -49,6 +50,7 @@ def test_a_review_each_week_in_the_conversation_and_the_notifications(client: Te
     messages = c.get("/api/v1/coach/messages").json()
     assert [m["role"] for m in messages] == ["user", "assistant"]
     assert messages[1]["tools"][0]["name"] == "weekly_report"
+    assert '"symptoms"' not in messages[1]["tools"][0]["result"]  # not shared
 
     review(c, model, outbox, dt.datetime(2026, 10, 13, 9, tzinfo=dt.UTC))  # once a week
     assert len(outbox.sent) == 1 and len(model.requests) == 2
