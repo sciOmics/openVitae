@@ -267,7 +267,10 @@ test("the user guide's screenshots", async ({ page }) => {
   await (await chooser).setFiles({ name: "scale-export.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await sheet.getByRole("button", { name: "Check" }).click();
   await expect(sheet.getByText(/Adds 3 readings/)).toBeVisible();
+  // Tall enough for the whole dialog, rather than wherever checking left it scrolled.
+  await page.setViewportSize({ width: 390, height: 960 });
   await shot("measurements-import");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press("Escape");
   await page.request.patch("/api/v1/profile", { headers: HEADERS, data: { onboarded: false } });
   await page.goto("/");
