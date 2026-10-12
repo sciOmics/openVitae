@@ -25,14 +25,20 @@ class Point:
     cadence: int  # one foot, as devices store it
 
 
-def track(seconds: int, *, speed: float = 3.0, start: dt.datetime = START) -> Iterator[Point]:
+def track(
+    seconds: int,
+    *,
+    speed: float = 3.0,
+    start: dt.datetime = START,
+    origin: tuple[float, float] = ORIGIN,
+) -> Iterator[Point]:
     """One point a second, heading north at a steady speed over a gentle hill."""
     for i in range(seconds + 1):
         distance = i * speed
         yield Point(
             time=start + dt.timedelta(seconds=i),
-            lat=ORIGIN[0] + distance / METRES_PER_DEGREE,
-            lon=ORIGIN[1],
+            lat=origin[0] + distance / METRES_PER_DEGREE,
+            lon=origin[1],
             alt=400 + 15 * math.sin(i / 120),
             distance=distance,
             hr=130 + (i * 20) // max(seconds, 1),
@@ -60,8 +66,10 @@ def fit_activity(
     max_hr: int | None = None,
     summary: bool = True,
     training_effect: tuple[float, float] | None = None,
+    outdoors: bool = True,
 ) -> bytes:
-    """A FIT activity file like a watch writes: records, laps, a session and the activity."""
+    """A FIT activity file like a watch writes: records, laps, a session and the activity.
+    Indoors, the records have no positions."""
     points = list(track(seconds, speed=speed, start=start))
     end = points[-1].time
     encoder = Encoder()
@@ -81,8 +89,11 @@ def fit_activity(
             {
                 "mesg_num": MESG["RECORD"],
                 "timestamp": p.time,
-                "position_lat": semicircles(p.lat),
-                "position_long": semicircles(p.lon),
+                **(
+                    {"position_lat": semicircles(p.lat), "position_long": semicircles(p.lon)}
+                    if outdoors
+                    else {}
+                ),
                 "enhanced_altitude": p.alt,
                 "distance": p.distance,
                 "enhanced_speed": speed,
@@ -167,10 +178,11 @@ def gpx_activity(
     name: str | None = "Lunch loop",
     kind: str | None = None,
     times: bool = True,
+    origin: tuple[float, float] = ORIGIN,
 ) -> bytes:
     """A GPX track with Garmin's heart-rate and cadence extension."""
     rows = []
-    for p in track(seconds, speed=speed, start=start):
+    for p in track(seconds, speed=speed, start=start, origin=origin):
         time = f"<time>{p.time:%Y-%m-%dT%H:%M:%SZ}</time>" if times else ""
         rows.append(
             f'<trkpt lat="{p.lat:.7f}" lon="{p.lon:.7f}"><ele>{p.alt:.1f}</ele>{time}'

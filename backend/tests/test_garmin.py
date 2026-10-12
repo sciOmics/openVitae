@@ -271,7 +271,8 @@ def test_deleted_activities_stay_deleted(client: TestClient, fake):
 
 
 def test_a_synced_run_completes_the_one_logged_by_hand(client: TestClient, fake):
-    start = NOW - dt.timedelta(days=1)
+    # Mid-morning: the recordings are in the Alps, a day ahead of UTC in the last hours of it.
+    start = (NOW - dt.timedelta(days=1)).replace(hour=10)
     logged = client.post(
         "/api/v1/activities",
         json={
