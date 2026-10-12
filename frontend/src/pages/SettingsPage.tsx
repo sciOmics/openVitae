@@ -1,4 +1,5 @@
 import { Container, Stack, Title } from "@mantine/core";
+import { AboutCard } from "../components/settings/AboutCard";
 import { AccessTokensCard } from "../components/settings/AccessTokensCard";
 import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
 import { CoachCard } from "../components/settings/CoachCard";
@@ -32,6 +33,10 @@ export function SettingsPage() {
           Data
         </Title>
         <DataCard />
+        <Title order={4} mt="sm">
+          About
+        </Title>
+        <AboutCard />
       </Stack>
     </Container>
   );

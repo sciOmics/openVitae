@@ -406,4 +406,3 @@ A first security review (October 2026) ran bandit on the server code and pip-aud
 
 - **Strength sessions:** is a template usually done as one pass (each line is one set) or as several rounds? The model supports both; the answer decides the logging UI's default.
 - **Stream storage format:** compressed blob in SQLite or Parquet files. To be decided in Phase 2 with real FIT data.
-- **Licence:** AGPL-3.0, GPL-3.0 or MIT. To be decided before the public release.

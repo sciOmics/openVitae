@@ -162,7 +162,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [ ] A bundled exercise database from a source whose licence allows it.
 - [x] Demo data: `openvitae demo` makes a new server's first account and fills it with a few months of made-up runs, rides, workouts with sets, martial arts, body numbers, supplements, meals and goals (`--zip` writes the same as an import file); it goes in through the usual checked import.
 - [ ] A public demo mode (read-only, reset each night).
-- [ ] Licence, CONTRIBUTING guide, issue templates, versioning and migration policy.
+- [x] Licence: the GNU AGPL, version 3 or later, with permission to combine openVitae with Garmin's FIT SDK and terms keeping the name for this project (LICENSE, NOTICE); Settings → About links to the source, as the AGPL suggests for web apps.
+- [ ] CONTRIBUTING guide, issue templates, versioning and migration policy.
 - [ ] Security review: a first pass is done (automated scans, request and .zip size limits; see Architecture §9); a review by a person is still to come.
 
 ## Later and ideas
@@ -185,4 +186,4 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 | Python-only UI frameworks (Streamlit, Dash, NiceGUI) | Rejected: no offline use, poor for mobile logging |
 | Single-user UI until Phase 6, multi-user schema from the start | Decided |
 | Data portability: everything exports to CSV and imports back from the same files | Decided |
-| Licence | Open; decide before the public release |
+| Licence: GNU AGPL 3.0 or later, so changed versions stay open, including ones run as a service | Decided |
