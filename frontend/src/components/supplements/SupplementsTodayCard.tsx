@@ -12,12 +12,13 @@ import {
 import type { SupplementDay, SupplementInput } from "../../api/client";
 import { canScan } from "../../lib/barcode";
 import { formatDose, scheduleLabel } from "../../lib/supplements";
+import { useToday } from "../../lib/useToday";
 import { BarcodeScanner } from "../food/BarcodeScanner";
 import { SupplementFormModal } from "./SupplementFormModal";
 
 type Item = SupplementDay["items"][number];
 
-function SupplementRow({ item }: { item: Item }) {
+function SupplementRow({ item, date }: { item: Item; date: string }) {
   const take = useTakeSupplement();
   const undo = useUndoIntake();
   const { supplement, intakes } = item;
@@ -26,9 +27,9 @@ function SupplementRow({ item }: { item: Item }) {
 
   function toggle() {
     if (busy) return;
-    // Tapping a taken supplement undoes the most recent intake today.
+    // Tapping a taken supplement undoes the most recent intake that day.
     if (taken) undo.mutate(intakes[intakes.length - 1].id);
-    else take.mutate(supplement.id);
+    else take.mutate({ supplementId: supplement.id, date });
   }
 
   const details = [
@@ -75,7 +76,8 @@ function SupplementRow({ item }: { item: Item }) {
 /** Today's supplements as a checklist: one tap logs the usual dose, and so does scanning one's
  * barcode. A barcode that isn't yours yet starts a new supplement. */
 export function SupplementsTodayCard() {
-  const day = useSupplementDay();
+  const today = useToday();
+  const day = useSupplementDay(today);
   const lookup = useSupplementBarcode();
   const take = useTakeSupplement();
   const [scanning, setScanning] = useState(false);
@@ -87,7 +89,7 @@ export function SupplementsTodayCard() {
       onSuccess: ({ supplement, found }) => {
         if (supplement) {
           const dose = formatDose(supplement.dose, supplement.unit);
-          take.mutate(supplement.id, {
+          take.mutate({ supplementId: supplement.id, date: today }, {
             onSuccess: () => notifications.show({ message: `${supplement.name}: ${dose} logged` }),
           });
         } else if (found) {
@@ -130,7 +132,7 @@ export function SupplementsTodayCard() {
         </Text>
       )}
       {day.data?.items.map((item) => (
-        <SupplementRow key={item.supplement.id} item={item} />
+        <SupplementRow key={item.supplement.id} item={item} date={today} />
       ))}
       <BarcodeScanner opened={scanning} onCode={scanned} onClose={() => setScanning(false)} />
       <SupplementFormModal

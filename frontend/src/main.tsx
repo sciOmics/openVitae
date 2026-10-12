@@ -12,9 +12,9 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { reloadForUpdate } from "./lib/reload";
 import { theme } from "./theme";
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-});
+// Queries refresh when the app comes back to the screen, so what it shows after a while in the
+// background (a phone's usual state) is current.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
 // A screen's file is gone because openVitae was updated: reload for the new version. If that was
 // just tried, the error goes on to the error screen.
