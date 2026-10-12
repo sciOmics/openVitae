@@ -7,7 +7,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from openvitae.coach import CATEGORIES, MAX_ROUNDS, CoachFailed
+from openvitae.assistant import CATEGORIES
+from openvitae.coach import MAX_ROUNDS, CoachFailed
 
 OPENAI = {
     "provider": "openai",

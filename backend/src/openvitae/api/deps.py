@@ -88,6 +88,10 @@ def _token_user(request: Request, db: Session, token: str) -> User:
             detail="Unknown or expired access token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if found.scope == "assistant":
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, detail="This is an assistant token: it only works at /mcp"
+        )
     if found.scope == "read" and request.method not in READ_METHODS:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="This token can only read")
     if found.last_used_at is None or now - found.last_used_at > LAST_SEEN_RESOLUTION:

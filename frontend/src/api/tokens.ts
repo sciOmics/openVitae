@@ -10,6 +10,15 @@ export function useAccessTokens() {
   });
 }
 
+/** The kinds of data an assistant token can be given to look at. */
+export function useDataKinds() {
+  return useQuery({
+    queryKey: [...tokensKey, "kinds"],
+    queryFn: () => unwrap(api.GET("/api/v1/tokens/kinds")),
+    staleTime: Infinity,
+  });
+}
+
 export function useCreateAccessToken() {
   const queryClient = useQueryClient();
   return useMutation({

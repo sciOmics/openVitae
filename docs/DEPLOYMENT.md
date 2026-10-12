@@ -94,7 +94,7 @@ curl -X POST -H "Authorization: Bearer ovt_…" -H "Content-Type: application/js
 
 In the Shortcuts app, use "Get contents of URL" with the same header. The API is described at `/api/openapi.json` on your server; with `OPENVITAE_API_DOCS_ENABLED=true` you can also browse it at `/api/docs`.
 
-Assistants that speak MCP (the Model Context Protocol), such as Claude, can read your data through `https://fitness.example.com/mcp` with a read-only token. In Claude Code, for example:
+Assistants that speak MCP (the Model Context Protocol), such as Claude, can read your data through `https://fitness.example.com/mcp` with an assistant token (Settings → Security → Access tokens, **It can: Assistant**), which only reaches the kinds of data you tick for it. In Claude Code, for example:
 
 ```sh
 claude mcp add --transport http openvitae https://fitness.example.com/mcp \

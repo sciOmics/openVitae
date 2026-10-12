@@ -13,9 +13,9 @@ from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
 from openvitae.api.food import Calories, FoodIn, Grams, Name
 from openvitae.api.planning import _today
 from openvitae.api.supplements import SupplementIn
+from openvitae.assistant import CATEGORIES, SHARED_AT_FIRST, DataKind
 from openvitae.catalog import bind_user_catalog
 from openvitae.coach import (
-    CATEGORIES,
     CoachFailed,
     Image,
     ask,
@@ -49,7 +49,7 @@ from openvitae.services.plan_draft import PlanDraft, drafter_instructions, to_dr
 router = APIRouter(prefix="/coach", tags=["coach"])
 
 Provider = Literal["openai", "anthropic"]
-CategoryKey = Literal["profile", "training", "body", "symptoms", "plans", "food"]
+CategoryKey = DataKind
 # Earlier messages sent along with a question, so the coach can follow the conversation.
 HISTORY = 12
 
@@ -90,7 +90,7 @@ class CoachSettingsIn(BaseModel):
     model: Annotated[str, Field(min_length=1, max_length=100)]
     # Leave out (or null) to keep the saved key; an empty string removes it.
     api_key: Annotated[str, Field(max_length=500)] | None = None
-    shared: list[CategoryKey] = ["profile", "training", "body", "plans"]
+    shared: list[CategoryKey] = list(SHARED_AT_FIRST)
     weekly_review: bool = False
 
     @model_validator(mode="after")

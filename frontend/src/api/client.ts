@@ -13,6 +13,7 @@ export type TwoFactorSetup = components["schemas"]["TwoFactorSetup"];
 export type AccessToken = components["schemas"]["TokenOut"];
 export type AccessTokenInput = components["schemas"]["TokenIn"];
 export type NewAccessToken = components["schemas"]["NewToken"];
+export type DataKind = components["schemas"]["DataKindOut"];
 export type Profile = components["schemas"]["ProfileOut"];
 export type ProfileUpdate = components["schemas"]["ProfileUpdate"];
 export type ActivityType = components["schemas"]["ActivityTypeOut"];

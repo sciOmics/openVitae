@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import JSON, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey, utcnow
@@ -63,7 +63,8 @@ class AccessToken(UUIDPrimaryKey, Base):
     """A personal access token for scripts and phone shortcuts, sent as a Bearer header.
 
     Only its SHA-256 is stored; the token itself is shown once, when it's made. Read-only tokens
-    can only fetch. No token reaches sign-in, two-factor or token settings.
+    can only fetch; assistant tokens only reach the MCP tools, for the kinds of data chosen. No
+    token reaches sign-in, two-factor or token settings.
     """
 
     __tablename__ = "access_tokens"
@@ -75,7 +76,9 @@ class AccessToken(UUIDPrimaryKey, Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     # The start of the token, to recognise it by.
     prefix: Mapped[str] = mapped_column(String(16))
-    scope: Mapped[str] = mapped_column(String(10))  # read | write
+    scope: Mapped[str] = mapped_column(String(10))  # read | write | assistant
+    # An assistant token (MCP only): the kinds of data it may see (see openvitae.assistant).
+    shared: Mapped[list[str] | None] = mapped_column(JSON)
     created_at: Mapped[datetime]
     expires_at: Mapped[datetime | None]
     last_used_at: Mapped[datetime | None]

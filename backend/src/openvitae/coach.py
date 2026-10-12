@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from openvitae import __version__
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
-from openvitae.assistant import ACTING_SHARED, ACTING_USER
+from openvitae.assistant import ACTING_SHARED, ACTING_USER, shared_tools
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
 from openvitae.models import CoachSettings, User
@@ -37,61 +37,6 @@ MAX_RESULT_CHARS = 20_000
 # One request to the model, and a whole answer with its lookups.
 TIMEOUT_S = 180
 DEADLINE_S = 300
-
-
-@dataclass(frozen=True)
-class Category:
-    label: str
-    description: str
-    tools: tuple[str, ...]
-
-
-# What the coach may look at, by kind of data; each tool belongs to exactly one.
-CATEGORIES: dict[str, Category] = {
-    "profile": Category(
-        "Profile",
-        "Units, time zone, height, birth date and maximum heart rate, and your kinds of "
-        "training and metrics",
-        ("get_profile", "list_types_and_metrics"),
-    ),
-    "training": Category(
-        "Training",
-        "Activities and workouts, load, running, strength and martial arts, and the weekly "
-        "report (with body numbers and symptoms only when those are shared too)",
-        (
-            "list_activities",
-            "get_activity",
-            "weekly_report",
-            "training_load",
-            "running",
-            "running_records",
-            "strength_trends",
-            "strength_progress",
-            "martial_arts",
-        ),
-    ),
-    "body": Category(
-        "Body and recovery",
-        "Weight, body fat, HRV, resting heart rate, sleep and other measurements, and charts "
-        "of them or of training",
-        ("measurement_series", "latest_measurements", "recovery", "series"),
-    ),
-    "symptoms": Category(
-        "Symptoms",
-        "Pain, injuries and illness, and what came before them",
-        ("list_symptoms", "symptom_context"),
-    ),
-    "plans": Category(
-        "Plans and goals",
-        "Planned workouts, races, goals and milestones",
-        ("plan", "goals_and_milestones"),
-    ),
-    "food": Category(
-        "Food",
-        "What you ate, its calories and macros, and your daily targets",
-        ("nutrition",),
-    ),
-}
 
 
 SYSTEM = """\
@@ -113,10 +58,6 @@ def instructions(db: Session, user: User) -> str:
         distance="miles" if profile.distance_unit == "mi" else "kilometres",
         weight="pounds" if profile.weight_unit == "lb" else "kilograms",
     )
-
-
-def shared_tools(shared: Collection[str]) -> set[str]:
-    return {tool for key in shared if key in CATEGORIES for tool in CATEGORIES[key].tools}
 
 
 class CoachFailed(Exception):

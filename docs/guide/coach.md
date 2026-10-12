@@ -43,7 +43,9 @@ The conversation is kept until you **Clear** it. The coach can be wrong, and it 
 
 Assistants that speak the Model Context Protocol (MCP), such as Claude Code, can read your log too, with the same tools the coach uses:
 
-1. In **Settings → Security → Access tokens**, make a token. A read-only one is enough. It's shown once: copy it then.
-2. In the assistant, add an MCP server at your openVitae address followed by `/mcp` (for example `https://fitness.example.com/mcp`), sending the token as a bearer token. [Deploying](../DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional) has the command for Claude Code.
+1. In **Settings → Security → Access tokens**, make a token with **It can: Assistant**, and tick what it may look at, as for the coach: symptoms and food are off at first. It's shown once, with the command to add it to Claude Code: copy it then.
+2. In the assistant, add an MCP server at your openVitae address followed by `/mcp` (for example `https://fitness.example.com/mcp`), sending the token as a bearer token. [Deploying](../DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional) has the command for Claude Code too.
+
+An assistant token only reaches these tools, and asking for a kind of data it wasn't given gets a refusal. A read-only token works too, but sees everything.
 
 Revoke the token in the same place whenever you like.
