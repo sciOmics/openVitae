@@ -37,7 +37,9 @@ class Settings(BaseSettings):
     # Food search in USDA FoodData Central; DEMO_KEY works without signing up, with low limits.
     usda_url: str = "https://api.nal.usda.gov/fdc/v1"
     usda_api_key: str = "DEMO_KEY"
-    api_docs_enabled: bool = True
+    # The interactive API docs at /api/docs load Swagger UI from a CDN, on the app's own origin
+    # (where a signed-in browser's requests reach your data), so they're off unless wanted.
+    api_docs_enabled: bool = False
 
     @property
     def db_path(self) -> Path:

@@ -124,3 +124,13 @@ def test_a_proxy_that_isnt_trusted_is_reported_once(client: TestClient, caplog):
     caplog.clear()
     client.get("/api/health")  # no proxy, nothing to say
     assert caplog.records == []
+
+
+def test_the_interactive_api_docs_are_off_unless_wanted(client: TestClient, settings):
+    """They load their scripts from a CDN, on the app's own origin."""
+    assert client.get("/api/docs").status_code == 404
+    assert client.get("/api/openapi.json").status_code == 200
+    settings.api_docs_enabled = True
+    with TestClient(create_app(settings)) as wanted:
+        docs = wanted.get("/api/docs")
+        assert docs.status_code == 200 and "swagger" in docs.text.lower()
