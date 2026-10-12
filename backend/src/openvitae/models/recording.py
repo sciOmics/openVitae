@@ -104,3 +104,6 @@ class ActivityStream(Timestamps, Base):
     channels: Mapped[list[str]] = mapped_column(JSON, default=list)
     # zlib-compressed JSON: {"t": [0, 1, …], "hr": [121, 122, …], …}; see services/streams.py.
     data: Mapped[bytes] = mapped_column(LargeBinary)
+    # Seconds at each heart rate, e.g. {"142": 4.0} (see streams.hr_seconds), so heart-rate
+    # zones and load don't need the samples; None without heart rate.
+    hr_seconds: Mapped[dict[str, float] | None] = mapped_column(JSON)

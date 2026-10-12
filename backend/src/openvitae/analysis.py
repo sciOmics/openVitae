@@ -171,6 +171,56 @@ def zone_seconds(
     return totals
 
 
+def hr_histogram(
+    times: Sequence[float | None], heart_rates: Sequence[float | None]
+) -> dict[int, float]:
+    """Seconds spent at each heart rate (bpm), counted as ``zone_seconds`` counts them: zones
+    and load for any maximum heart rate come from it without the samples."""
+    seconds: dict[int, float] = {}
+    for i in range(len(times) - 1):
+        t, hr, following = times[i], heart_rates[i], times[i + 1]
+        if t is None or hr is None or following is None:
+            continue
+        span = min(following - t, MAX_SAMPLE_SPAN_S)
+        if span > 0:
+            seconds[round(hr)] = seconds.get(round(hr), 0.0) + span
+    return {bpm: round(total, 1) for bpm, total in sorted(seconds.items())}
+
+
+def _zone(bpm: float, floors: Sequence[int]) -> int:
+    """0 below zone 1, else the zone (1 to 5)."""
+    return sum(1 for floor in floors if bpm >= floor)
+
+
+def histogram_zone_seconds(histogram: dict[int, float], max_hr: float) -> list[float]:
+    """Seconds in each of the five zones, from ``hr_histogram`` (below zone 1 isn't counted)."""
+    floors = [round(f * max_hr) for f in ZONE_FLOORS]
+    totals = [0.0] * len(floors)
+    for bpm, seconds in histogram.items():
+        zone = _zone(bpm, floors)
+        if zone:
+            totals[zone - 1] += seconds
+    return totals
+
+
+# The effort, on the 1 to 10 scale, that time in each zone stands for (below zone 1, then zones
+# 1 to 5): an hour easy in zone 2 counts like an hour at effort 3, as most people rate one.
+ZONE_EFFORT = (1, 2, 3, 5, 7, 9)
+
+
+def heart_rate_load(histogram: dict[int, float], max_hr: float) -> float:
+    """Load (effort times minutes) estimated from the time at each heart rate, for a session
+    without an effort of its own."""
+    floors = [round(f * max_hr) for f in ZONE_FLOORS]
+    return sum(ZONE_EFFORT[_zone(bpm, floors)] * s / 60 for bpm, s in histogram.items())
+
+
+def average_hr_load(avg_hr: float, minutes: float, max_hr: float) -> float:
+    """Load estimated from a session's average heart rate, when its samples aren't known."""
+    floors = [round(f * max_hr) for f in ZONE_FLOORS]
+    return ZONE_EFFORT[_zone(avg_hr, floors)] * minutes
+
+
 def estimated_max_hr(age: int) -> int:
     """Tanaka's estimate of maximum heart rate from age: 208 - 0.7 x age."""
     return round(208 - 0.7 * age)

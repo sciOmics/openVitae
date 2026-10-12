@@ -55,9 +55,10 @@ from openvitae.services.catalog import load_user_catalog
 INSTRUCTIONS = """\
 openVitae is one person's training and health log. Dates are local calendar days (YYYY-MM-DD).
 Values are SI: metres, seconds, kilograms, °C, unless a field says otherwise; get_profile says
-which units the person prefers to see. Load is effort (RPE, 1 to 10) times minutes. Pace is
-seconds per kilometre. Start with weekly_report or list_activities for recent training. Your
-answers are not medical advice: suggest seeing a professional for anything worrying."""
+which units the person prefers to see. Load is effort (RPE, 1 to 10) times minutes, estimated
+from heart rate for sessions without an effort. Pace is seconds per kilometre. Start with
+weekly_report or list_activities for recent training. Your answers are not medical advice:
+suggest seeing a professional for anything worrying."""
 
 
 @dataclass(frozen=True)

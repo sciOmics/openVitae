@@ -15,6 +15,7 @@ from openvitae.api.insights import DateQuery, _range, _week_start
 from openvitae.api.profile import get_profile
 from openvitae.catalog import activity_types, metrics
 from openvitae.models import Activity, Measurement, SavedChart, User
+from openvitae.services.load import Loads
 
 router = APIRouter(prefix="/charts", tags=["charts"], dependencies=[UserCatalog])
 
@@ -86,15 +87,14 @@ def _measurement(db: Session, user: User, series: str, key: str, start, end) -> 
     )
 
 
-def _value(measure: str, activity: Activity) -> float:
-    seconds = activity.moving_s or activity.duration_s or 0
+def _value(measure: str, activity: Activity, loads: Loads) -> float:
     match measure:
         case "distance":
             return activity.distance_m or 0
         case "duration":
             return activity.duration_s or activity.moving_s or 0
         case "load":
-            return activity.rpe * seconds / 60 if activity.rpe else 0
+            return loads.of(activity)[0]
         case "elevation":
             return activity.elevation_gain_m or 0
         case _:
@@ -143,10 +143,13 @@ def _training(
     while key <= end:
         totals[key] = 0
         key = _next(key, bucket)
-    for activity in db.scalars(
-        select(Activity).where(*mine, Activity.local_date.between(start, end))
-    ):
-        totals[_bucket_of(activity.local_date, bucket, week_start)] += _value(measure, activity)
+    activities = list(
+        db.scalars(select(Activity).where(*mine, Activity.local_date.between(start, end)))
+    )
+    loads = Loads(db, user, activities if measure == "load" else [])
+    for activity in activities:
+        day = _bucket_of(activity.local_date, bucket, week_start)
+        totals[day] += _value(measure, activity, loads)
     label, unit = MEASURES[measure]
     return ChartSeries(
         series=series,

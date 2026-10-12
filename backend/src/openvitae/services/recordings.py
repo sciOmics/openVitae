@@ -415,6 +415,7 @@ def _store_details(db: Session, activity: Activity, parsed: ParsedActivity, file
                 has_route=streams.has_route(samples),
                 channels=list(samples),
                 data=streams.encode(samples),
+                hr_seconds=streams.hr_seconds(samples),
             )
         )
         record_best_efforts(db, activity, samples)
@@ -594,6 +595,7 @@ def separate_recording(
                 has_route=stream.has_route,
                 channels=stream.channels,
                 data=stream.data,
+                hr_seconds=stream.hr_seconds,
             )
         )
         db.delete(stream)
