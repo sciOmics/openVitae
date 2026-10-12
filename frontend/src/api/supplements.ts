@@ -10,11 +10,12 @@ export function useSupplements() {
   });
 }
 
-/** Active supplements with what was taken today: the home-screen checklist. */
-export function useSupplementDay() {
+/** Active supplements with what was taken on ``date`` (today on this device): the home-screen
+ * checklist. Kept per day, so a new day never shows the last one's ticks. */
+export function useSupplementDay(date: string) {
   return useQuery({
-    queryKey: [...supplementsKey, "day"],
-    queryFn: () => unwrap(api.GET("/api/v1/supplements/day")),
+    queryKey: [...supplementsKey, "day", date],
+    queryFn: () => unwrap(api.GET("/api/v1/supplements/day", { params: { query: { date } } })),
   });
 }
 
@@ -66,16 +67,17 @@ export function useDeleteSupplement() {
   });
 }
 
-/** Log taking a supplement now, with its usual dose. */
+/** Log taking a supplement now, with its usual dose, on ``date`` (the checklist's day). */
 export function useTakeSupplement() {
   const onSuccess = useRefresh();
   return useMutation({
-    mutationFn: (supplementId: string) =>
+    mutationFn: ({ supplementId, date }: { supplementId: string; date: string }) =>
       unwrap(
         api.POST("/api/v1/supplements/intakes", {
           body: {
             id: crypto.randomUUID(),
             supplement_id: supplementId,
+            date,
             time: new Date().toTimeString().slice(0, 8),
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           },
