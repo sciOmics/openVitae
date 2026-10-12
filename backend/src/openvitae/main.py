@@ -1,10 +1,12 @@
 """Application factory."""
 
+import logging
 import threading
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 from openvitae import __version__
@@ -14,12 +16,22 @@ from openvitae.coach import post_json as coach_post
 from openvitae.config import Settings, get_settings
 from openvitae.db import create_db_engine
 from openvitae.middleware import install_middleware
+from openvitae.models import User
 from openvitae.scheduler import start_scheduler
-from openvitae.security import LoginThrottle, TwoFactorChallenges
+from openvitae.security import LoginThrottle, TwoFactorChallenges, new_setup_code
 from openvitae.services.food_lookup import get_json as food_lookup_get
 from openvitae.services.garmin import GarminLogins, open_session
 from openvitae.services.notify import send as send_notification
 from openvitae.web import mount_web_app
+
+log = logging.getLogger(__name__)
+
+
+def _announce_setup_code(session_factory: sessionmaker, code: str) -> None:
+    """While no account exists, the log says the code that first-run setup asks for."""
+    with session_factory() as db:
+        if db.scalar(select(User.id).limit(1)) is None:
+            log.warning("First-run setup: in a browser, enter this setup code: %s", code)
 
 
 def _in_background(task: Callable[[], None]) -> None:
@@ -34,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        _announce_setup_code(session_factory, app.state.setup_code)
         scheduler = (
             start_scheduler(settings, session_factory, app.state)
             if settings.scheduler_enabled
@@ -58,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
+    app.state.setup_code = settings.setup_code or new_setup_code()
     # 10 failed sign-ins per 15 minutes, per client address and per username.
     app.state.login_throttle_by_ip = LoginThrottle(max_failures=10, window_seconds=900)
     app.state.login_throttle_by_user = LoginThrottle(max_failures=10, window_seconds=900)

@@ -54,7 +54,7 @@
           "auth"
         ],
         "summary": "Setup",
-        "description": "Create the owner account. Only allowed while no account exists.",
+        "description": "Create the owner account. Only allowed while no account exists, with the setup code.",
         "operationId": "setup_api_v1_auth_setup_post",
         "requestBody": {
           "content": {
@@ -18410,6 +18410,11 @@
       },
       "SetupIn": {
         "properties": {
+          "setup_code": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Setup Code"
+          },
           "username": {
             "type": "string",
             "maxLength": 64,
@@ -18443,6 +18448,7 @@
         },
         "type": "object",
         "required": [
+          "setup_code",
           "username",
           "display_name",
           "password"

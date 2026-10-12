@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from .conftest import OWNER
 from .test_activities import create
 
 
@@ -110,12 +111,7 @@ def test_profile_rejects_bad_values(owner_client: TestClient, fields):
 def test_setup_creates_the_profile_in_the_browsers_time_zone(client: TestClient):
     response = client.post(
         "/api/v1/auth/setup",
-        json={
-            "username": "owner",
-            "display_name": "Owner",
-            "password": "correct horse battery",
-            "timezone": "America/Halifax",
-        },
+        json={**OWNER, "timezone": "America/Halifax"},
     )
     assert response.status_code == 201
     assert client.get("/api/v1/profile").json()["timezone"] == "America/Halifax"

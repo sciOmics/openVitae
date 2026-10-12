@@ -9,11 +9,18 @@ from openvitae.db import create_db_engine
 from openvitae.main import create_app
 from openvitae.migrate import upgrade_database
 
-OWNER = {"username": "owner", "display_name": "Owner", "password": "correct horse battery"}
+SETUP_CODE = "test5-setup"
+OWNER = {
+    "setup_code": SETUP_CODE,
+    "username": "owner",
+    "display_name": "Owner",
+    "password": "correct horse battery",
+}
 CSRF_HEADER = {"X-Requested-With": "openvitae"}
 
 
 def make_settings(data_dir: Path, **overrides) -> Settings:
+    overrides = {"setup_code": SETUP_CODE, **overrides}
     return Settings(data_dir=data_dir, scheduler_enabled=False, _env_file=None, **overrides)
 
 

@@ -101,6 +101,25 @@ class LoginThrottle:
             self._failures.pop(key, None)
 
 
+# No 0/o or 1/l/i, so a code copied from a log by hand survives.
+_CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+def new_setup_code() -> str:
+    """A one-time code for first-run setup, e.g. "k7m2p-x9qrt" (about 50 bits)."""
+    raw = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(10))
+    return f"{raw[:5]}-{raw[5:]}"
+
+
+def same_code(given: str, expected: str) -> bool:
+    """Whether a code typed by hand matches, ignoring case, spaces and dashes."""
+
+    def plain(code: str) -> bytes:
+        return "".join(ch for ch in code.lower() if ch.isalnum()).encode()
+
+    return hmac.compare_digest(plain(given), plain(expected))
+
+
 DEVICE_COOKIE = "openvitae_device"
 
 

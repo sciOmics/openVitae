@@ -52,7 +52,7 @@ export interface paths {
         put?: never;
         /**
          * Setup
-         * @description Create the owner account. Only allowed while no account exists.
+         * @description Create the owner account. Only allowed while no account exists, with the setup code.
          */
         post: operations["setup_api_v1_auth_setup_post"];
         delete?: never;
@@ -5361,6 +5361,8 @@ export interface components {
         };
         /** SetupIn */
         SetupIn: {
+            /** Setup Code */
+            setup_code: string;
             /** Username */
             username: string;
             /** Display Name */

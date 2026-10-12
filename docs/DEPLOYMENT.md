@@ -72,7 +72,7 @@ The container port is published on `127.0.0.1` only, so the app can be reached o
 
 ## 5. First run
 
-1. Open `https://fitness.example.com` and create the owner account. After that, registration is closed. A few welcome steps follow (units, a few facts about you, a goal, where your data comes from); each can be skipped and changed later.
+1. Open `https://fitness.example.com` and create the owner account. The first field asks for a setup code, so nobody who finds the server before you can claim it: the container writes it to its log when it starts (Container Manager → Container → openvitae → Log, or `docker logs openvitae`), as "First-run setup: in a browser, enter this setup code: …". A restart makes a new one. After that, registration is closed. A few welcome steps follow (units, a few facts about you, a goal, where your data comes from); each can be skipped and changed later.
 2. Go to Settings → Security and turn on two-factor sign-in, especially if the address is reachable from the internet. Save the recovery codes it shows you.
 3. The [user guide](guide/README.md) walks through the rest.
 
@@ -211,6 +211,7 @@ sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 | `OPENVITAE_SESSION_MAX_DAYS` | `90` | Sign out after this many days regardless |
 | `OPENVITAE_BACKUP_HOUR` | `3` | Hour of the nightly backup |
 | `OPENVITAE_BACKUP_KEEP` | `14` | Number of nightly backups to keep |
+| `OPENVITAE_SETUP_CODE` | (made at each start) | The code first-run setup asks for, if you'd rather choose it; otherwise it's in the log |
 | `OPENVITAE_API_DOCS_ENABLED` | `false` | Serve interactive API docs at `/api/docs`. The page loads Swagger UI from a CDN, so turn it on only while you need it |
 | `OPENVITAE_IMPORT_INTERVAL_MINUTES` | `5` | How often the import folder is checked; `0` turns it off |
 | `OPENVITAE_GARMIN_SYNC_MINUTES` | `60` | How often linked Garmin Connect accounts are synced; `0` turns it off |

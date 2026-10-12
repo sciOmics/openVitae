@@ -2,7 +2,7 @@
 
 ## Your account
 
-The first time you open openVitae, it asks you to create the account that owns the server: your name, a username and a password of at least 12 characters (a few words strung together work well). After that, nobody else can sign up.
+The first time you open openVitae, it asks you to create the account that owns the server: the setup code from the server's log (so nobody who finds the server before you can claim it; see [Deploying](../DEPLOYMENT.md#5-first-run)), your name, a username and a password of at least 12 characters (a few words strung together work well). After that, nobody else can sign up.
 
 ## The welcome steps
 

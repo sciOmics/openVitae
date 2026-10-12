@@ -31,6 +31,7 @@ from openvitae.security import (
     known_device,
     new_device_token,
     password_needs_rehash,
+    same_code,
     verify_password,
 )
 from openvitae.services.accounts import create_session, revoke_other_sessions, verify_second_factor
@@ -67,6 +68,8 @@ class AuthStatus(BaseModel):
 
 
 class SetupIn(BaseModel):
+    # From the server's log (see openvitae.main), so only whoever runs the server can set it up.
+    setup_code: Annotated[str, Field(max_length=64)]
     username: Username
     display_name: Annotated[str, Field(min_length=1, max_length=128)]
     password: NewPassword
@@ -144,9 +147,19 @@ def auth_status(db: DbSession, auth: OptionalAuthSession) -> AuthStatus:
 def setup(
     body: SetupIn, request: Request, response: Response, db: DbSession, settings: AppSettings
 ) -> UserOut:
-    """Create the owner account. Only allowed while no account exists."""
+    """Create the owner account. Only allowed while no account exists, with the setup code."""
     if _has_users(db):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Setup has already been completed")
+    by_ip = request.app.state.login_throttle_by_ip
+    ip = _client_ip(request)
+    if wait := by_ip.retry_after(ip):
+        raise too_many_attempts(wait)
+    if not same_code(body.setup_code, request.app.state.setup_code):
+        by_ip.record_failure(ip)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="Wrong setup code. It's in the server's log, written when it starts.",
+        )
     user = User(
         username=body.username.lower(),
         display_name=body.display_name.strip(),
