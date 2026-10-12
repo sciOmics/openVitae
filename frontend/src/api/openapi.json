@@ -7021,6 +7021,62 @@
           }
         }
       }
+    },
+    "/api/v1/import/sheet/activities": {
+      "post": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Import Sheet Activities",
+        "description": "Activities from the chosen columns. Nothing is saved unless every row is valid; each is\nknown by its row, so importing the same file again changes nothing, and one that's here\nalready from elsewhere is left out.",
+        "operationId": "import_sheet_activities_api_v1_import_sheet_activities_post",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only report what would change",
+              "default": true,
+              "title": "Dry Run"
+            },
+            "description": "Only report what would change"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_sheet_activities_api_v1_import_sheet_activities_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8364,6 +8420,27 @@
         ],
         "title": "Body_import_data_api_v1_import_post"
       },
+      "Body_import_sheet_activities_api_v1_import_sheet_activities_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "A CSV file or a spreadsheet (.xlsx)"
+          },
+          "mapping": {
+            "type": "string",
+            "title": "Mapping",
+            "description": "Which columns hold what: a SheetActivityMapping"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "mapping"
+        ],
+        "title": "Body_import_sheet_activities_api_v1_import_sheet_activities_post"
+      },
       "Body_import_sheet_measurements_api_v1_import_sheet_measurements_post": {
         "properties": {
           "file": {
@@ -8965,6 +9042,51 @@
         ],
         "title": "CodeIn"
       },
+      "ColumnField": {
+        "properties": {
+          "column": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Column"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "type",
+              "title",
+              "duration_s",
+              "moving_s",
+              "distance_m",
+              "elevation_gain_m",
+              "avg_hr",
+              "max_hr",
+              "calories",
+              "avg_cadence",
+              "rpe",
+              "notes"
+            ],
+            "title": "Field"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "field"
+        ],
+        "title": "ColumnField"
+      },
       "ColumnMetric": {
         "properties": {
           "column": {
@@ -8997,6 +9119,51 @@
           "metric"
         ],
         "title": "ColumnMetric"
+      },
+      "ColumnValue": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "count",
+          "type"
+        ],
+        "title": "ColumnValue"
+      },
+      "ColumnValues": {
+        "properties": {
+          "column": {
+            "type": "integer",
+            "title": "Column"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnValue"
+            },
+            "type": "array",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "values"
+        ],
+        "title": "ColumnValues",
+        "description": "A column's different values, for one that has only a few (a column of kinds)."
       },
       "DataKindOut": {
         "properties": {
@@ -18606,6 +18773,31 @@
             },
             "type": "array",
             "title": "Metrics"
+          },
+          "activity_time_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Time Column"
+          },
+          "activity_fields": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnField"
+            },
+            "type": "array",
+            "title": "Activity Fields"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnValues"
+            },
+            "type": "array",
+            "title": "Values"
           }
         },
         "type": "object",
@@ -18616,7 +18808,10 @@
           "date_column",
           "time_column",
           "date_order",
-          "metrics"
+          "metrics",
+          "activity_time_column",
+          "activity_fields",
+          "values"
         ],
         "title": "SheetPreview"
       },
@@ -18648,6 +18843,10 @@
           "error_count": {
             "type": "integer",
             "title": "Error Count"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
           }
         },
         "type": "object",
@@ -18657,7 +18856,8 @@
           "updated",
           "unchanged",
           "errors",
-          "error_count"
+          "error_count",
+          "skipped"
         ],
         "title": "SheetResult"
       },

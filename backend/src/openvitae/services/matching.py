@@ -2,8 +2,8 @@
 or the same recording arriving from two places (a FIT file and a GPX export of it).
 
 Two records are the same session when their types agree and either their times overlap for at
-least half of the shorter one, or (when the earlier record has only a date) they are on the
-same day with distances within 5% (or durations within 20%, or nothing to compare).
+least half of the shorter one, or (when either has only a date) they are on the same day with
+distances within 5% (or durations within 20%, or nothing to compare).
 """
 
 import datetime as dt
@@ -56,13 +56,15 @@ class Recorded:
 
     type: str
     local_date: dt.date
-    start_at: dt.datetime
+    # None when only the day is known (a row from another app's file, say).
+    start_at: dt.datetime | None
     duration_s: float | None
     moving_s: float | None
     distance_m: float | None
 
 
 def _overlap_score(candidate: Activity, recorded: Recorded) -> float | None:
+    assert recorded.start_at is not None and candidate.start_at is not None
     start = recorded.start_at
     end = start + dt.timedelta(seconds=recorded.duration_s or 0)
     if not candidate.duration_s:
@@ -113,7 +115,7 @@ def find_same_session(
         loose = "other" in (candidate.type, recorded.type)
         if not loose and _family(candidate.type) != _family(recorded.type):
             continue
-        if candidate.start_at is not None:
+        if candidate.start_at is not None and recorded.start_at is not None:
             score = _overlap_score(candidate, recorded)
         elif loose:
             score = None  # a date alone isn't enough when the types don't agree
