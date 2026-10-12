@@ -47,7 +47,7 @@ If you lose your phone, sign in with a recovery code, then turn two-factor sign-
 Access tokens let scripts, phone shortcuts and assistants use openVitae without your password:
 
 - **What it's for:** a name, such as "Weigh-in shortcut".
-- **It can:** **Read only** fetches your data but can't change it; **Read and write** can also log things.
+- **It can:** **Read only** fetches your data but can't change it; **Read and write** can also log things; **Assistant** is for an assistant over MCP (see [Assistants over MCP](coach.md#assistants-over-mcp)): it only reaches the assistant tools, and only for the kinds of data you tick under **What it may look at**.
 - **Expires:** after a time you choose, or never.
 
 The token is shown once: copy it then. Revoke it here when you no longer need it. Tokens can't change your password, two-factor sign-in or other tokens; those always need you, signed in. For examples, such as logging a weigh-in from an iPhone shortcut, see [Deploying](../DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional), and for assistants, see [MCP](coach.md#assistants-over-mcp).

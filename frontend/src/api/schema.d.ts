@@ -264,6 +264,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tokens/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data Kinds
+         * @description The kinds of data an assistant token can be given (as the coach can).
+         */
+        get: operations["data_kinds_api_v1_tokens_kinds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tokens/{token_id}": {
         parameters: {
             query?: never;
@@ -2790,6 +2810,20 @@ export interface components {
             /** Unit */
             unit?: string | null;
         };
+        /** DataKindOut */
+        DataKindOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "profile" | "training" | "body" | "symptoms" | "plans" | "food";
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Shared At First */
+            shared_at_first: boolean;
+        };
         /** Day */
         Day: {
             /**
@@ -4399,7 +4433,9 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "read" | "write";
+            scope: "read" | "write" | "assistant";
+            /** Shared */
+            shared: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[] | null;
             /** Prefix */
             prefix: string;
             /**
@@ -5990,7 +6026,9 @@ export interface components {
              * @default read
              * @enum {string}
              */
-            scope: "read" | "write";
+            scope: "read" | "write" | "assistant";
+            /** Shared */
+            shared?: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[] | null;
             /**
              * Expires In Days
              * @description Empty for a token that doesn't expire
@@ -6012,7 +6050,9 @@ export interface components {
              * Scope
              * @enum {string}
              */
-            scope: "read" | "write";
+            scope: "read" | "write" | "assistant";
+            /** Shared */
+            shared: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[] | null;
             /** Prefix */
             prefix: string;
             /**
@@ -6713,6 +6753,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    data_kinds_api_v1_tokens_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataKindOut"][];
                 };
             };
         };
