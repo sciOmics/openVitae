@@ -222,3 +222,17 @@ def test_streams_already_kept_get_their_heart_rate_summary(tmp_path: Path):
     )
     assert rows[walk] is None
     engine.dispose()
+
+
+def test_background_work_waits_longer_for_a_write_to_finish(client):
+    """A request gives up after a few seconds; a sync or an import from the folder waits out a
+    long write, such as an import's preview."""
+    from sqlalchemy import text
+
+    from openvitae.db import BACKGROUND_WAIT_MS, REQUEST_WAIT_MS
+
+    state = client.app.state
+    with state.session_factory() as db:
+        assert db.execute(text("PRAGMA busy_timeout")).scalar() == REQUEST_WAIT_MS
+    with state.background_sessions() as db:
+        assert db.execute(text("PRAGMA busy_timeout")).scalar() == BACKGROUND_WAIT_MS

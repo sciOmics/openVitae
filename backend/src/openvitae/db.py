@@ -4,8 +4,14 @@ from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, event
 
+# How long a connection waits for another's write to finish before giving up (ms). A request
+# shouldn't keep someone waiting long; background work can wait for a long write, such as an
+# import's preview, to finish.
+REQUEST_WAIT_MS = 5000
+BACKGROUND_WAIT_MS = 60_000
 
-def create_db_engine(db_path: Path) -> Engine:
+
+def create_db_engine(db_path: Path, wait_ms: int = REQUEST_WAIT_MS) -> Engine:
     """Create the SQLite engine. Nothing touches the disk until the first connection."""
     engine = create_engine(f"sqlite:///{db_path}")
 
@@ -15,7 +21,7 @@ def create_db_engine(db_path: Path) -> Engine:
         cursor.execute("PRAGMA journal_mode=WAL")
         cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.execute(f"PRAGMA busy_timeout={int(wait_ms)}")
         cursor.close()
 
     return engine

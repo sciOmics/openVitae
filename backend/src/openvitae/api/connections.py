@@ -119,7 +119,7 @@ def _start_sync(request: Request, user: User) -> None:
     state.run_background(
         lambda: run_sync(
             state.settings,
-            state.session_factory,
+            state.background_sessions,
             user.id,
             opener=state.garmin_opener,
             claimed=True,
