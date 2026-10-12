@@ -1,5 +1,7 @@
 """HTTP middleware: request size limits, CSRF guard and security headers."""
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -68,9 +70,40 @@ class BodySizeLimit:
         await self.app(scope, counted, send)
 
 
+log = logging.getLogger(__name__)
+
+
+class UntrustedProxyCheck:
+    """Says once, in the log, when requests come through a proxy whose forwarded client
+    addresses aren't trusted: sign-in limits per address then count everyone behind it as one."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self.warned = False
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and not self.warned:
+            forwarded = dict(scope["headers"]).get(b"x-forwarded-for")
+            client = scope.get("client")
+            # A trusted proxy's forwarded address replaces the client (uvicorn does that), so a
+            # client that isn't among them is the proxy itself.
+            if forwarded and client:
+                addresses = {part.strip() for part in forwarded.decode("latin-1").split(",")}
+                if client[0] not in addresses:
+                    self.warned = True
+                    log.warning(
+                        "Requests come through a proxy at %s whose forwarded client addresses "
+                        "aren't trusted, so sign-in limits count everyone behind it as one. Set "
+                        "OPENVITAE_FORWARDED_ALLOW_IPS to its address (see docs/DEPLOYMENT.md).",
+                        client[0],
+                    )
+        await self.app(scope, receive, send)
+
+
 def install_middleware(app: FastAPI) -> None:
     # Innermost, so refusals still get the security headers below.
     app.add_middleware(BodySizeLimit)
+    app.add_middleware(UntrustedProxyCheck)
 
     # Registered first, so it runs inside the security-headers middleware below.
     @app.middleware("http")

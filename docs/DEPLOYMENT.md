@@ -162,7 +162,7 @@ On any Linux machine with Docker and the Compose plugin, in place of sections 1 
    }
    ```
 
-   The compose file trusts the forwarded client address from anything that can reach the port, which is only this machine; if the proxy runs elsewhere, publish the port on the network and set `OPENVITAE_FORWARDED_ALLOW_IPS` to the proxy's address instead.
+   The compose file trusts the client address forwarded from Docker's own networks (`172.16.0.0/12`), which is where a proxy on the same machine connects from. If the proxy runs elsewhere, publish the port on the network and set `OPENVITAE_FORWARDED_ALLOW_IPS` to the proxy's address instead. Never set it to `*` behind a proxy that adds to `X-Forwarded-For`, as nginx does: the first address in it is the client's own claim, so sign-in limits per address could be dodged. If the proxy connects from somewhere not trusted, the log says so once, with its address.
 
 Then carry on from section 5. Updating, backups and the maintenance commands below work the same, from the app's folder and without `sudo` if your user may use Docker; the import folder of section 8 is `./data/import`.
 
@@ -205,7 +205,7 @@ sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 |---|---|---|
 | `TZ` | `Etc/UTC` | Time zone (nightly backup time, log timestamps) |
 | `PUID` / `PGID` | `1000` / `1000` | Owner of the files in `/data` |
-| `OPENVITAE_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxy addresses whose `X-Forwarded-*` headers are trusted |
+| `OPENVITAE_FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxy addresses or networks whose `X-Forwarded-*` headers are trusted, comma-separated (the compose file sets `172.16.0.0/12`) |
 | `OPENVITAE_COOKIE_SECURE` | `true` | Set to `false` only for plain-HTTP local testing |
 | `OPENVITAE_SESSION_IDLE_DAYS` | `30` | Sign out after this many days without use |
 | `OPENVITAE_SESSION_MAX_DAYS` | `90` | Sign out after this many days regardless |

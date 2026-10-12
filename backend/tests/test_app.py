@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from pathlib import Path
 
 import pytest
@@ -86,3 +88,39 @@ def test_request_bodies_over_the_limit_are_refused(client: TestClient, monkeypat
     monkeypatch.setattr(middleware, "MAX_RECORDINGS_BYTES", 1000)
     files = {"files": ("ride.fit", b"x" * 500, "application/octet-stream")}
     assert client.post("/api/v1/activity-files", files=files).status_code != 413
+
+
+# Behind nginx, X-Forwarded-For holds what the client claimed, then the address nginx saw.
+CLAIMED, SEEN = "2001:db8::bad", "2001:db8::5"
+
+
+@pytest.mark.parametrize(("trusted", "client"), [("172.16.0.0/12", SEEN), ("*", CLAIMED)])
+def test_whose_address_counts_behind_a_proxy(trusted: str, client: str):
+    """Trusting Docker's networks, as the compose file does, takes the address nginx saw;
+    trusting anything would take the client's own claim."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    found = {}
+
+    async def app(scope, receive, send):
+        found["client"] = scope["client"][0]
+
+    scope = {
+        "type": "http",
+        "scheme": "http",
+        "client": ("172.20.0.1", 40000),  # the proxy, connecting from a Docker network
+        "headers": [(b"x-forwarded-for", f"{CLAIMED}, {SEEN}".encode())],
+    }
+    asyncio.run(ProxyHeadersMiddleware(app, trusted_hosts=trusted)(scope, None, None))
+    assert found["client"] == client
+
+
+def test_a_proxy_that_isnt_trusted_is_reported_once(client: TestClient, caplog):
+    with caplog.at_level(logging.WARNING, logger="openvitae.middleware"):
+        for _ in range(2):
+            client.get("/api/health", headers={"X-Forwarded-For": SEEN})
+    [warning] = [r.getMessage() for r in caplog.records]
+    assert "proxy at testclient" in warning and "OPENVITAE_FORWARDED_ALLOW_IPS" in warning
+    caplog.clear()
+    client.get("/api/health")  # no proxy, nothing to say
+    assert caplog.records == []
