@@ -12,7 +12,8 @@ services:
       TZ: Etc/UTC # your timezone, e.g. America/New_York (used for the nightly backup time)
       PUID: "1026" # user that owns the data folder; find it with `id <username>` on the NAS
       PGID: "100"
-      # Only the reverse proxy on this host can reach the port, so trust its X-Forwarded-For.
-      OPENVITAE_FORWARDED_ALLOW_IPS: "*"
+      # The reverse proxy on this host reaches the app from Docker's own networks: trust the
+      # client address it forwards, and only it (never "*": the client could write its own).
+      OPENVITAE_FORWARDED_ALLOW_IPS: "172.16.0.0/12"
     volumes:
       - ./data:/data
