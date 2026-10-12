@@ -1,14 +1,17 @@
+import logging
+import re
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
 from openvitae import security
+from openvitae.main import create_app
 from openvitae.models import AuthSession
 from openvitae.models.base import utcnow
 from openvitae.security import DEVICE_COOKIE, LoginThrottle
 
-from .conftest import CSRF_HEADER, OWNER
+from .conftest import CSRF_HEADER, OWNER, SETUP_CODE, make_settings, migrated
 
 
 def login(client: TestClient, username: str = OWNER["username"], password: str = OWNER["password"]):
@@ -71,6 +74,27 @@ def test_repeated_failures_are_throttled(owner_client: TestClient):
     blocked = login(owner_client)  # even the right password is refused while throttled
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_setup_needs_the_code_from_the_servers_log(client: TestClient):
+    wrong = client.post("/api/v1/auth/setup", json={**OWNER, "setup_code": "guess-guess"})
+    assert wrong.status_code == 403 and "server's log" in wrong.json()["detail"]
+    assert client.get("/api/v1/auth/status").json()["setup_required"] is True
+    for _ in range(9):
+        client.post("/api/v1/auth/setup", json={**OWNER, "setup_code": "guess-guess"})
+    assert client.post("/api/v1/auth/setup", json=OWNER).status_code == 429  # no more guessing
+    client.app.state.login_throttle_by_ip.reset("testclient")
+    typed = {**OWNER, "setup_code": SETUP_CODE.upper().replace("-", " ")}  # as copied by hand
+    assert client.post("/api/v1/auth/setup", json=typed).status_code == 201
+
+
+def test_without_a_setup_code_one_is_made_and_logged(tmp_path, caplog):
+    settings = migrated(make_settings(tmp_path / "data", setup_code=None))
+    app = create_app(settings)
+    with caplog.at_level(logging.WARNING, logger="openvitae.main"), TestClient(app) as client:
+        code = client.app.state.setup_code
+    assert re.fullmatch(r"[a-z2-9]{5}-[a-z2-9]{5}", code)
+    assert any(code in record.getMessage() for record in caplog.records)
 
 
 def elsewhere(client: TestClient, address: str) -> TestClient:

@@ -1,4 +1,4 @@
-import { listMeasurements, OWNER } from "./support/api";
+import { listMeasurements, OWNER, SETUP_CODE } from "./support/api";
 import { expect, test } from "./support/fixtures";
 import { chooseSegment, signOut } from "./support/ui";
 
@@ -8,6 +8,7 @@ test.use({ signedIn: false });
 test("first-run setup, the welcome steps, signing out, and signing back in", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/setup$/);
+  await page.getByLabel("Setup code").fill(SETUP_CODE);
   await page.getByLabel("Your name").fill(OWNER.displayName);
   await page.getByLabel("Username").fill(OWNER.username);
   await page.getByLabel("Password", { exact: true }).fill(OWNER.password);

@@ -9,6 +9,9 @@ import { TIME_ZONE } from "./dates";
 
 type Schemas = components["schemas"];
 
+/** First-run setup's code: each test's server is started with it (see server.ts). */
+export const SETUP_CODE = "e2e55-setup";
+
 /** The account each test signs in as. */
 export const OWNER = {
   displayName: "Sam Tester",
@@ -35,6 +38,7 @@ async function call<T>(
 /** First-run setup through the API. The context that sends it is signed in afterwards. */
 export async function createOwner(request: APIRequestContext): Promise<void> {
   const body: Schemas["SetupIn"] = {
+    setup_code: SETUP_CODE,
     username: OWNER.username,
     display_name: OWNER.displayName,
     password: OWNER.password,

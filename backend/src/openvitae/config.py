@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # The interactive API docs at /api/docs load Swagger UI from a CDN, on the app's own origin
     # (where a signed-in browser's requests reach your data), so they're off unless wanted.
     api_docs_enabled: bool = False
+    # First-run setup asks for this code, so whoever reaches a new server first can't claim it.
+    # Without one here, each start makes one and logs it while no account exists.
+    setup_code: str | None = None
 
     @property
     def db_path(self) -> Path:

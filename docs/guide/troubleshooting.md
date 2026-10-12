@@ -2,6 +2,8 @@
 
 ## Signing in
 
+**"Wrong setup code" when creating the account:** the code is in the server's log, written when it starts; a restart makes a new one, so use the latest. Spaces, dashes and capitals don't matter.
+
 **"Incorrect username or password"**, then **"Too many failed attempts. Try again later."**: after a few wrong passwords, sign-in pauses for a while to stop guessing. Wait a few minutes and try again. If someone else is guessing, devices you've signed in on before keep working: only new ones wait. If you've forgotten your password, whoever runs the server can set a new one with a command; see [Deploying](../DEPLOYMENT.md#maintenance-commands).
 
 **Lost the phone with your authenticator app:** choose **Use a recovery code instead** when asked for a code. Then, in Settings, turn two-factor sign-in off and on again with your new phone. If you've lost the recovery codes too, the server's owner can turn it off with a command.
