@@ -22,6 +22,7 @@ dependencies = [
     "segno>=1.6.6",
     "sqlalchemy>=2.1.4",
     "tzdata>=2026.5",
+    "tzfpy==2.1.0",
     "tzlocal>=5.4.4",
     "uvicorn[standard]>=0.54.0",
 ]

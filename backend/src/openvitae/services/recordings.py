@@ -20,11 +20,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import IO, Any, Literal
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
+from tzfpy import get_tz
 
 from openvitae.api.profile import get_profile
 from openvitae.catalog import activity_types
@@ -223,23 +224,63 @@ def resolve_type(parsed: ParsedActivity) -> str:
     return mapped
 
 
-def _zone_for_offset(offset: dt.timedelta) -> str | None:
-    """A fixed-offset zone for whole-hour offsets, e.g. +02:00 -> Etc/GMT-2 (sign inverted)."""
+# Zones whose offset isn't a whole number of hours (no Etc/GMT zone has one), for a recording
+# whose device kept only its UTC offset: one that has that offset at that moment stands in.
+PART_HOUR_ZONES = (
+    "Asia/Kolkata",
+    "Asia/Kathmandu",
+    "Asia/Tehran",
+    "Asia/Kabul",
+    "Asia/Yangon",
+    "Australia/Adelaide",
+    "Australia/Darwin",
+    "Australia/Eucla",
+    "Australia/Lord_Howe",
+    "America/St_Johns",
+    "Pacific/Chatham",
+    "Pacific/Marquesas",
+)
+
+
+def _zone_for_offset(offset: dt.timedelta, at: dt.datetime) -> str | None:
+    """A zone with that UTC offset at that moment: e.g. +02:00 -> Etc/GMT-2 (sign inverted),
+    +05:30 -> Asia/Kolkata."""
     hours, remainder = divmod(int(offset.total_seconds()), 3600)
-    if remainder or not -12 <= hours <= 14:
-        return None
-    return "UTC" if hours == 0 else f"Etc/GMT{-hours:+d}"
+    if not remainder:
+        if not -12 <= hours <= 14:
+            return None
+        return "UTC" if hours == 0 else f"Etc/GMT{-hours:+d}"
+    return next((z for z in PART_HOUR_ZONES if ZoneInfo(z).utcoffset(at) == offset), None)
+
+
+def _zone_where_it_started(parsed: ParsedActivity) -> str | None:
+    """The time zone at the recording's first position, if it has one (worked out offline)."""
+    samples = parsed.samples
+    for lat, lon in zip(samples.get("lat", []), samples.get("lon", []), strict=False):
+        if lat is not None and lon is not None:
+            name = get_tz(lon, lat)
+            try:
+                ZoneInfo(name)
+            except (ValueError, ZoneInfoNotFoundError):
+                return None
+            return name
+    return None
 
 
 def local_timing(parsed: ParsedActivity, profile_zone: str) -> tuple[dt.date, str]:
-    """The local date and the time zone to keep: the profile's, unless the device recorded a
-    different UTC offset (you were travelling)."""
-    zone = ZoneInfo(profile_zone)
-    in_profile_zone = parsed.start_at.astimezone(zone)
-    if parsed.utc_offset is None or in_profile_zone.utcoffset() == parsed.utc_offset:
-        return in_profile_zone.date(), profile_zone
+    """The local date and the time zone to keep: the profile's, unless the recording happened
+    where the clock says otherwise (you were travelling): by where it started, else by the UTC
+    offset the device recorded (GPX and TCX files keep neither offset nor zone)."""
+    at_home = parsed.start_at.astimezone(ZoneInfo(profile_zone))
+    if (where := _zone_where_it_started(parsed)) is not None:
+        there = parsed.start_at.astimezone(ZoneInfo(where))
+        if there.utcoffset() == at_home.utcoffset():
+            return at_home.date(), profile_zone
+        return there.date(), where
+    if parsed.utc_offset is None or at_home.utcoffset() == parsed.utc_offset:
+        return at_home.date(), profile_zone
     local_date = (parsed.start_at + parsed.utc_offset).date()
-    return local_date, _zone_for_offset(parsed.utc_offset) or profile_zone
+    return local_date, _zone_for_offset(parsed.utc_offset, parsed.start_at) or profile_zone
 
 
 def _default_gear(db: Session, user_id: uuid.UUID, type_: str, day: dt.date) -> uuid.UUID | None:

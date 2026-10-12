@@ -16,7 +16,7 @@ If none of the activity types fits (say, climbing or paddle boarding), add your 
 
 ## Recordings from a watch or another app
 
-**Activities → Import** takes FIT, GPX and TCX files, or `.zip` and `.gz` files of them, including whole-account exports. Each recording becomes an activity with its laps and second-by-second samples, and openVitae keeps the original file. The activity's type comes from the sport in the file, or from a watch profile named like one of your activity types. The device's time zone is kept, so a run abroad shows its local time. Your default shoes are added for the type.
+**Activities → Import** takes FIT, GPX and TCX files, or `.zip` and `.gz` files of them, including whole-account exports. Each recording becomes an activity with its laps and second-by-second samples, and openVitae keeps the original file. The activity's type comes from the sport in the file, or from a watch profile named like one of your activity types. A recording made abroad keeps the time zone where it started (from its position, or the watch's clock indoors), so a run abroad shows its local time and day. Your default shoes are added for the type.
 
 For a large batch, such as years of recordings, ask whoever runs the server to put them in its import folder; see [Deploying](../DEPLOYMENT.md#8-recordings-from-a-watch-or-app-optional).
 

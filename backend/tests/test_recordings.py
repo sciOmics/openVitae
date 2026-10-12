@@ -308,15 +308,35 @@ def test_a_second_recording_can_be_separated_with_its_samples(client: TestClient
 
 
 def test_device_time_zone_is_kept_when_travelling(client: TestClient):
-    [outcome] = upload(client, ("trip.fit", fit_activity(utc_offset_hours=-4)))
+    # Indoors, there's only the offset the watch recorded to go by.
+    trip = fit_activity(utc_offset_hours=-4, outdoors=False)
+    [outcome] = upload(client, ("trip.fit", trip))
     run = activity(client, outcome["activity_id"])
     assert run["timezone"] == "Etc/GMT+4" and run["start_time"] == "03:00:00"
-    [late] = upload(
-        client,
-        ("late.fit", fit_activity(start=START + dt.timedelta(hours=16), utc_offset_hours=-4)),
-    )
+    late = fit_activity(start=START + dt.timedelta(hours=16), utc_offset_hours=-4, outdoors=False)
+    [late] = upload(client, ("late.fit", late))
     # 23:00 UTC is still the 2nd where the watch was, though the 3rd in Zurich.
     assert late["date"] == "2026-05-02"
+    # An offset of no whole hours gets a zone that has it.
+    india = fit_activity(start=START + dt.timedelta(days=1), utc_offset_hours=5.5, outdoors=False)
+    [indoors] = upload(client, ("india.fit", india))
+    assert activity(client, indoors["activity_id"])["timezone"] == "Asia/Kolkata"
+
+
+def test_where_a_recording_started_gives_its_time_zone(client: TestClient):
+    # GPX files keep no offset: the place decides. 19:00 UTC is already the next day in Delhi.
+    evening = START.replace(hour=19)
+    delhi = gpx_activity(start=evening, origin=(28.61, 77.21))
+    [outcome] = upload(client, ("delhi.gpx", delhi))
+    run = activity(client, outcome["activity_id"])
+    assert (run["timezone"], run["date"], run["start_time"]) == (
+        "Asia/Kolkata",
+        "2026-05-03",
+        "00:30:00",
+    )
+    # At home (the profile's zone has the same offset there), the profile's zone is kept.
+    [home] = upload(client, ("home.gpx", gpx_activity(start=START + dt.timedelta(days=2))))
+    assert activity(client, home["activity_id"])["timezone"] == "Europe/Zurich"
 
 
 def test_new_activities_get_default_gear_and_complete_the_plan(client: TestClient):

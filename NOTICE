@@ -30,3 +30,11 @@ Under section 7(e), no rights are granted to use the openVitae name or
 logo as a trademark. Under section 7(c), modified versions must be marked
 in reasonable ways as different from the original, for example by a name
 of their own.
+
+
+Third-party data
+
+The time zone where a recording started is looked up offline with tzfpy (MIT licence). Its time
+zone boundaries (tzf-dist) come from timezone-boundary-builder, which is built from OpenStreetMap
+data, (c) OpenStreetMap contributors, and are available under the Open Database Licence (ODbL)
+1.0: https://opendatacommons.org/licenses/odbl/1-0/
