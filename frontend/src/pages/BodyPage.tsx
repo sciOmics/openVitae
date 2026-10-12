@@ -24,7 +24,7 @@ import { useState } from "react";
 import type { Metric, SeriesPoint } from "../api/client";
 import { useGoals } from "../api/goals";
 import {
-  useCreateMeasurements,
+  useLogMeasurements,
   useMeasurementSeries,
   useMeasurementSummary,
   useMetrics,
@@ -48,7 +48,7 @@ const RANGES = [
 
 /** Weight and body fat from one step on the scale, saved together. */
 function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
-  const create = useCreateMeasurements();
+  const create = useLogMeasurements();
   const weight = metricDisplay("body_weight", weightUnit);
   const form = useForm({
     mode: "controlled",
@@ -69,11 +69,22 @@ function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
       },
       values.bodyFat !== "" && { metric: "body_fat", value: Number(values.bodyFat) },
     ].filter((r): r is { metric: string; value: number } => Boolean(r));
+    const label = [
+      values.weight !== "" && `${values.weight} ${weight.unit}`,
+      values.bodyFat !== "" && `${values.bodyFat}% body fat`,
+    ]
+      .filter(Boolean)
+      .join(", ");
     create.mutate(
-      readings.map((r) => ({ ...r, date: values.date, time, timezone })),
       {
-        onSuccess: () => {
-          notifications.show({ message: "Weigh-in saved" });
+        readings: readings.map((r) => ({ ...r, date: values.date, time, timezone })),
+        label: `Weigh-in: ${label}`,
+      },
+      {
+        onSuccess: ({ kept }) => {
+          notifications.show({
+            message: kept ? "Weigh-in saved on this phone: it's sent once you're back online" : "Weigh-in saved",
+          });
           form.setValues({ weight: "", bodyFat: "" });
         },
       },

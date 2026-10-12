@@ -14,6 +14,10 @@
 
 **"openVitae was updated" or "Something went wrong" on a screen:** tap **Reload**. A workout in progress is kept on your phone, so nothing is lost.
 
+**"Changes waiting to be sent" at the top:** they were made without a connection and are sent by themselves once the server can be reached; you don't have to do anything. See [Without a connection](getting-started.md#without-a-connection).
+
+**"Not saved: the server refused these":** a change made without a connection that the server didn't accept, for example a value it considers implausible. Its reason is shown next to it; **Discard** it and enter it again.
+
 **Times or "today" look wrong:** check the time zone in [Settings](settings-and-security.md#profile-and-units). It decides when your day starts.
 
 ## Workouts and activities

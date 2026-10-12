@@ -7,6 +7,8 @@ import {
   type FoodInput,
   type RecipeInput,
 } from "./client";
+import { sendOrKeep } from "../lib/outbox";
+import { useAuthStatus } from "./auth";
 
 // Everything about food sits under one key: any change refreshes the day, the totals and the
 // lists of foods together.
@@ -55,11 +57,30 @@ export function useNutrition(start: string, end: string = start) {
   });
 }
 
+/**
+ * Log a food entry: sent now, or kept on this device without a connection and sent once there
+ * is one. ``label`` names it in the list of changes waiting to be sent.
+ */
 export function useCreateEntry() {
   const onSuccess = useRefresh();
+  const userId = useAuthStatus().data?.user?.id ?? "";
   return useMutation({
-    mutationFn: (body: FoodEntryInput) => unwrap(api.POST("/api/v1/food-entries", { body })),
-    onSuccess,
+    networkMode: "always", // the outbox takes care of being offline
+    mutationFn: ({ entry, label }: { entry: FoodEntryInput; label: string }) => {
+      const id = entry.id ?? crypto.randomUUID();
+      return sendOrKeep({
+        id,
+        userId,
+        method: "POST",
+        path: "/api/v1/food-entries",
+        body: { ...entry, id },
+        kind: "food-entry",
+        label,
+        date: entry.date,
+        refresh: [[...foodKey]],
+      });
+    },
+    onSuccess: ({ kept }) => (kept ? undefined : onSuccess()),
   });
 }
 

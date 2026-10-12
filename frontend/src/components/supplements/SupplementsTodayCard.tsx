@@ -1,7 +1,7 @@
 import { ActionIcon, Alert, Anchor, Card, Group, Loader, Stack, Text, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconBarcode, IconCheck } from "@tabler/icons-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
   useSupplementBarcode,
@@ -9,34 +9,35 @@ import {
   useTakeSupplement,
   useUndoIntake,
 } from "../../api/supplements";
-import type { SupplementDay, SupplementInput } from "../../api/client";
+import { useAuthStatus } from "../../api/auth";
+import type { SupplementInput } from "../../api/client";
+import { useOutbox } from "../../hooks/useOutbox";
 import { canScan } from "../../lib/barcode";
-import { formatDose, scheduleLabel } from "../../lib/supplements";
+import { checklist, formatDose, scheduleLabel, type ChecklistRow } from "../../lib/supplements";
 import { useToday } from "../../lib/useToday";
 import { BarcodeScanner } from "../food/BarcodeScanner";
 import { SupplementFormModal } from "./SupplementFormModal";
 
-type Item = SupplementDay["items"][number];
-
-function SupplementRow({ item, date }: { item: Item; date: string }) {
+function SupplementRow({ row, date }: { row: ChecklistRow; date: string }) {
   const take = useTakeSupplement();
   const undo = useUndoIntake();
-  const { supplement, intakes } = item;
-  const taken = intakes.length > 0;
+  const { supplement, intakeIds } = row;
+  const taken = intakeIds.length > 0;
   const busy = take.isPending || undo.isPending;
+  const label = `${supplement.name}: ${formatDose(supplement.dose, supplement.unit)}`;
 
   function toggle() {
     if (busy) return;
     // Tapping a taken supplement undoes the most recent intake that day.
-    if (taken) undo.mutate(intakes[intakes.length - 1].id);
-    else take.mutate({ supplementId: supplement.id, date });
+    if (taken) undo.mutate({ intakeId: intakeIds[intakeIds.length - 1], date, label });
+    else take.mutate({ supplementId: supplement.id, date, label });
   }
 
   const details = [
     formatDose(supplement.dose, supplement.unit),
     supplement.schedule !== "daily" && scheduleLabel(supplement.schedule),
     supplement.streak_days ? `${supplement.streak_days}-day streak` : null,
-    intakes.length > 1 && `taken ${intakes.length}× today`,
+    intakeIds.length > 1 && `taken ${intakeIds.length}× today`,
   ].filter(Boolean);
 
   return (
@@ -78,6 +79,8 @@ function SupplementRow({ item, date }: { item: Item; date: string }) {
 export function SupplementsTodayCard() {
   const today = useToday();
   const day = useSupplementDay(today);
+  const outbox = useOutbox(useAuthStatus().data?.user?.id);
+  const rows = useMemo(() => (day.data ? checklist(day.data, outbox) : []), [day.data, outbox]);
   const lookup = useSupplementBarcode();
   const take = useTakeSupplement();
   const [scanning, setScanning] = useState(false);
@@ -89,8 +92,9 @@ export function SupplementsTodayCard() {
       onSuccess: ({ supplement, found }) => {
         if (supplement) {
           const dose = formatDose(supplement.dose, supplement.unit);
-          take.mutate({ supplementId: supplement.id, date: today }, {
-            onSuccess: () => notifications.show({ message: `${supplement.name}: ${dose} logged` }),
+          const label = `${supplement.name}: ${dose}`;
+          take.mutate({ supplementId: supplement.id, date: today, label }, {
+            onSuccess: () => notifications.show({ message: `${label} logged` }),
           });
         } else if (found) {
           setAdding({ draft: found, note: "From Open Food Facts: check it against the label before saving." });
@@ -131,8 +135,8 @@ export function SupplementsTodayCard() {
           </Anchor>
         </Text>
       )}
-      {day.data?.items.map((item) => (
-        <SupplementRow key={item.supplement.id} item={item} date={today} />
+      {rows.map((row) => (
+        <SupplementRow key={row.supplement.id} row={row} date={today} />
       ))}
       <BarcodeScanner opened={scanning} onCode={scanned} onClose={() => setScanning(false)} />
       <SupplementFormModal

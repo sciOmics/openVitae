@@ -24,6 +24,21 @@ openVitae is a web app that installs like any other app:
 
 Once installed, it opens full screen from its icon. It starts quickly even on a poor connection, and a workout you're logging is kept on the phone until it reaches the server.
 
+### Without a connection
+
+The app keeps a copy of what it needs on your phone: your profile, templates and exercises, supplements, recent foods and what Home shows. When it can't reach the server, because you have no signal or the server is down, it opens from that copy and says so at the top. As soon as the server can be reached again, it fetches everything afresh.
+
+Meanwhile you can still:
+
+- log a workout, from a template or from scratch;
+- weigh in and add readings on the Body tab;
+- tick off supplements on Home;
+- log food you've had before, or a quick entry.
+
+These changes wait on the phone, listed at the top of the screen, and are sent in order once there's a connection, even if the app was closed in between. Nothing is sent twice. Anything else, such as charts, editing or new foods, needs a connection.
+
+Signing out clears the copy. Changes that are still waiting stay on the phone and are sent when you next sign in, and openVitae asks first.
+
 ## Finding your way around
 
 <img src="images/home.png" width="300" alt="The Home screen">

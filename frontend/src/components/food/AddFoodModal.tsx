@@ -12,6 +12,7 @@ import {
   UnstyledButton,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
 import { IconBarcode } from "@tabler/icons-react";
 import { useCallback, useState } from "react";
 import type { Food, FoodInput } from "../../api/client";
@@ -207,8 +208,20 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
     );
   }
 
-  function log(foodId: string, servings: number) {
-    create.mutate({ date, meal, food_id: foodId, servings, id: crypto.randomUUID() }, { onSuccess: onDone });
+  /** Without a connection, the entry waits on this device and is sent later. */
+  function logged({ kept }: { kept: boolean }) {
+    if (kept) notifications.show({ message: "Saved on this phone: it's sent once you're back online" });
+    onDone();
+  }
+
+  function log(food: Food, servings: number) {
+    create.mutate(
+      {
+        entry: { date, meal, food_id: food.id, servings },
+        label: `${food.name}: ${amount(food.calories * servings, "kcal")} kcal`,
+      },
+      { onSuccess: logged },
+    );
   }
 
   function addNew(keep: boolean) {
@@ -221,8 +234,11 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
     };
     if (!keep) {
       create.mutate(
-        { date, meal, name: draft.name.trim(), servings: 1, ...numbers, id: crypto.randomUUID() },
-        { onSuccess: onDone },
+        {
+          entry: { date, meal, name: draft.name.trim(), servings: 1, ...numbers },
+          label: `${draft.name.trim()}: ${amount(numbers.calories, "kcal")} kcal`,
+        },
+        { onSuccess: logged },
       );
       return;
     }
@@ -237,7 +253,7 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
         source: draft.source,
         archived: false,
       },
-      { onSuccess: (food) => log(food.id, 1) },
+      { onSuccess: (food) => log(food, 1) },
     );
   }
 
@@ -247,7 +263,7 @@ function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Mea
         food={picked.food}
         initial={picked.servings}
         saving={create.isPending}
-        onAdd={(servings) => log(picked.food.id, servings)}
+        onAdd={(servings) => log(picked.food, servings)}
         onBack={() => setPicked(null)}
       />
     );
