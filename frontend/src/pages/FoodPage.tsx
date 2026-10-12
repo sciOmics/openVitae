@@ -19,10 +19,12 @@ import { IconChevronLeft, IconChevronRight, IconPlus, IconTarget } from "@tabler
 import { useState } from "react";
 import { Link } from "react-router";
 import type { FoodEntry, NutritionDay, NutritionTargets } from "../api/client";
+import { useAuthStatus } from "../api/auth";
 import { useFoodEntries, useNutrition } from "../api/food";
 import { AddFoodModal } from "../components/food/AddFoodModal";
 import { EntryModal } from "../components/food/EntryModal";
 import { TargetsModal } from "../components/food/TargetsModal";
+import { useOutbox } from "../hooks/useOutbox";
 import { addDays, formatDayLabel, todayIso } from "../lib/dates";
 import { amount, MEALS, mealCalories, mealNow, servingsLabel, share, type Meal } from "../lib/food";
 
@@ -177,6 +179,10 @@ export function FoodPage() {
   const today = todayIso();
   const day = nutrition.data?.days[0];
   const error = entries.error ?? nutrition.error;
+  // Added without a connection, on this device until they're sent.
+  const unsent = useOutbox(useAuthStatus().data?.user?.id).filter(
+    (entry) => entry.kind === "food-entry" && entry.date === date && !entry.refused,
+  );
 
   return (
     <Container size="sm" p={0}>
@@ -234,6 +240,21 @@ export function FoodPage() {
               />
             ))}
           </>
+        )}
+        {unsent.length > 0 && (
+          <Card withBorder padding="sm">
+            <Text fw={600} size="sm">
+              Waiting to be sent
+            </Text>
+            {unsent.map((entry) => (
+              <Text key={entry.id} size="sm">
+                {entry.label}
+              </Text>
+            ))}
+            <Text size="xs" c="dimmed" mt={4}>
+              Added without a connection: they count in the totals once they're sent.
+            </Text>
+          </Card>
         )}
       </Stack>
       <AddFoodModal opened={adding !== null} date={date} meal={adding ?? "snack"} onClose={() => setAdding(null)} />

@@ -19,6 +19,8 @@ The arrows at the top move between days. Each meal (breakfast, lunch, dinner and
 
 Pick a food, say how many servings you had, and it's logged. The numbers are copied into the entry, so editing or deleting a food later never changes what you already logged.
 
+Without a connection, foods from **Recent** and **Search** (the ones kept on your phone) and **Quick** entries are kept on the phone and sent later; they're listed under the day until then. New foods need a connection.
+
 ### Barcodes
 
 On the **New food** tab, type a packet's barcode and tap **Look up**, or tap **Scan** to use the camera. A barcode you've saved before finds your own food. Otherwise only the barcode is sent to Open Food Facts, and what it knows fills in the new food: per serving when the packet says what a serving is, per 100 g otherwise. Always check it against the packet before saving.

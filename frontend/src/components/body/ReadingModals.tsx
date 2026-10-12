@@ -15,8 +15,8 @@ import { notifications } from "@mantine/notifications";
 import { useState } from "react";
 import type { Metric, SeriesPoint } from "../../api/client";
 import {
-  useCreateMeasurements,
   useDeleteMeasurement,
+  useLogMeasurements,
   useUpdateMeasurement,
 } from "../../api/measurements";
 import { nowTime, todayIso } from "../../lib/dates";
@@ -37,7 +37,7 @@ export function AddReadingModal({
   initialMetric: string;
   weightUnit: MassUnit;
 }) {
-  const create = useCreateMeasurements();
+  const create = useLogMeasurements();
   const form = useForm({
     mode: "controlled",
     initialValues: {
@@ -63,19 +63,24 @@ export function AddReadingModal({
       <form
         onSubmit={form.onSubmit((values) =>
           create.mutate(
-            [
-              {
-                metric: values.metric,
-                value: display.fromDisplay(Number(values.value)),
-                date: values.date,
-                time: values.date === todayIso() ? nowTime() : null,
-                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-                note: values.note.trim() || null,
-              },
-            ],
             {
-              onSuccess: () => {
-                notifications.show({ message: "Reading saved" });
+              readings: [
+                {
+                  metric: values.metric,
+                  value: display.fromDisplay(Number(values.value)),
+                  date: values.date,
+                  time: values.date === todayIso() ? nowTime() : null,
+                  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  note: values.note.trim() || null,
+                },
+              ],
+              label: `${metrics.find((m) => m.key === values.metric)?.name ?? values.metric}: ${values.value} ${display.unit}`,
+            },
+            {
+              onSuccess: ({ kept }) => {
+                notifications.show({
+                  message: kept ? "Reading saved on this phone: it's sent once you're back online" : "Reading saved",
+                });
                 onClose();
               },
             },

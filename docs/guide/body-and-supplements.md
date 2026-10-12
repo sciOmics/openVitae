@@ -11,6 +11,8 @@ The **Body** tab keeps your weigh-ins and every other measurement: body fat, wai
 - The chips switch between measurements, and the ranges below them (1M to All) between time spans.
 - Tap a reading in the list to correct or delete it.
 
+Weigh-ins and readings made without a connection are kept on the phone and sent once there's one; see [Without a connection](getting-started.md#without-a-connection).
+
 For each measurement, you see the latest reading, the **trend**, the change in the trend over 30 days, and for body weight your BMI (from your height in Settings).
 
 ### The trend
@@ -36,7 +38,7 @@ Each card shows your streak (for daily supplements) and the last four weeks at a
 
 ### Ticking them off
 
-**Supplements today** on Home lists today's supplements. Tap one to log its usual dose, and tap it again to undo a slip of the finger.
+**Supplements today** on Home lists today's supplements. Tap one to log its usual dose, and tap it again to undo a slip of the finger. Without a connection, ticks are kept on the phone and sent later.
 
 If your phone can scan, the barcode icon on that card logs a supplement by scanning its packet. A barcode that isn't one of yours yet starts a new supplement, filled in from Open Food Facts when it knows the product (only the barcode is sent). Check the details against the label before saving.
 

@@ -1,8 +1,10 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useAuthStatus } from "./api/auth";
 import { AppLayout } from "./components/AppLayout";
 import { FullPageError, FullPageLoader } from "./components/FullPageStatus";
+import { restoreKeptCopy } from "./lib/offlineCache";
 import { ActivitiesPage } from "./pages/ActivitiesPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
@@ -69,9 +71,24 @@ const ActivityPage = lazy(() =>
 /** Picks which screens are reachable: first-run setup, sign-in, or the app itself. */
 export function App() {
   const status = useAuthStatus();
+  const queryClient = useQueryClient();
+  // No answer from the server (offline, or it can't be reached): show what's kept on this
+  // device instead, if there's anything.
+  const unreachable = !status.data && (status.isError || status.fetchStatus === "paused");
+  const keptCopy = useQuery({
+    queryKey: ["kept-copy"],
+    queryFn: () => restoreKeptCopy(queryClient).then(() => true),
+    enabled: unreachable,
+    networkMode: "always",
+    staleTime: Infinity,
+    retry: false,
+  });
 
-  if (status.isPending) return <FullPageLoader />;
-  if (status.isError) return <FullPageError error={status.error} onRetry={status.refetch} />;
+  if (!status.data) {
+    if (!unreachable || keptCopy.isFetching) return <FullPageLoader />;
+    const error = status.error ?? new Error("No connection, and nothing kept on this phone yet.");
+    return <FullPageError error={error} onRetry={status.refetch} />;
+  }
 
   const { setup_required: setupRequired, user } = status.data;
 

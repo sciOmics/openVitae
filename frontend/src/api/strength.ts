@@ -103,10 +103,13 @@ export function useDeleteTemplate() {
 }
 
 /** Starting values for a template's lines; fetched when a workout starts. */
+/** What was done last time, to pre-fill a workout. Gives up after a few seconds, so a weak
+ * connection at the gym falls back to the template's own targets instead of keeping you waiting. */
 export function fetchPrefill(templateId: string) {
   return unwrap(
     api.GET("/api/v1/templates/{template_id}/prefill", {
       params: { path: { template_id: templateId } },
+      signal: AbortSignal.timeout(5000),
     }),
   );
 }

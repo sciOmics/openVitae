@@ -1,5 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { todayIso } from "../lib/dates";
 import { rememberMetrics } from "../lib/metrics";
+import { sendOrKeep } from "../lib/outbox";
+import { useAuthStatus } from "./auth";
 import { api, unwrap, type MeasurementInput, type MeasurementUpdate } from "./client";
 
 const measurementsKey = ["measurements"] as const;
@@ -45,6 +48,33 @@ export function useCreateMeasurements() {
   return useMutation({
     mutationFn: (body: MeasurementInput[]) => unwrap(api.POST("/api/v1/measurements", { body })),
     onSuccess,
+  });
+}
+
+/**
+ * Log readings (a weigh-in, a measurement): sent now, or kept on this device without a connection
+ * and sent once there is one. ``label`` names them in the list of changes waiting to be sent.
+ */
+export function useLogMeasurements() {
+  const onSuccess = useRefresh();
+  const userId = useAuthStatus().data?.user?.id ?? "";
+  return useMutation({
+    networkMode: "always", // the outbox takes care of being offline
+    mutationFn: ({ readings, label }: { readings: MeasurementInput[]; label: string }) => {
+      const body = readings.map((reading) => ({ ...reading, id: reading.id ?? crypto.randomUUID() }));
+      return sendOrKeep({
+        id: body[0].id,
+        userId,
+        method: "POST",
+        path: "/api/v1/measurements",
+        body,
+        kind: "measurements",
+        label,
+        date: body[0].date ?? todayIso(),
+        refresh: [[...measurementsKey]],
+      });
+    },
+    onSuccess: ({ kept }) => (kept ? undefined : onSuccess()),
   });
 }
 

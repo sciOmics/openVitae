@@ -2,11 +2,13 @@ import {
   ActionIcon,
   AppShell,
   Avatar,
+  Button,
   Center,
   Group,
   Image,
   Loader,
   Menu,
+  Modal,
   NavLink,
   Stack,
   Text,
@@ -35,12 +37,15 @@ import {
   IconTarget,
   type Icon,
 } from "@tabler/icons-react";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { useLogout } from "../api/auth";
 import type { User } from "../api/client";
 import { useToday } from "../lib/useToday";
+import { useOutbox, useOutboxSender } from "../hooks/useOutbox";
+import { changes } from "../lib/outbox";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { KeepForOffline, OfflineBanner } from "./OfflineBanner";
 
 // ``also`` lists other paths that light up the item, e.g. the screens behind "More".
 type NavItem = { to: string; label: string; icon: Icon; also?: string[] };
@@ -93,6 +98,10 @@ export function AppLayout({ user }: { user: User }) {
   const logout = useLogout();
   const { pathname } = useLocation();
   const today = useToday();
+  // Changes made without a connection are sent from here, whichever screen is open.
+  useOutboxSender(user.id);
+  const unsent = useOutbox(user.id).filter((entry) => !entry.refused).length;
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const isPhone = useMediaQuery(`(max-width: ${em(767)})`, false, {
     getInitialValueInEffect: false,
   });
@@ -133,7 +142,7 @@ export function AppLayout({ user }: { user: User }) {
               </Menu.Item>
               <Menu.Item
                 leftSection={<IconLogout size={16} />}
-                onClick={() => logout.mutate()}
+                onClick={() => (unsent > 0 ? setConfirmingSignOut(true) : logout.mutate())}
                 disabled={logout.isPending}
               >
                 Sign out
@@ -187,6 +196,8 @@ export function AppLayout({ user }: { user: User }) {
       )}
 
       <AppShell.Main>
+        <KeepForOffline />
+        <OfflineBanner userId={user.id} />
         {/* Screens that load on demand show a spinner here, inside the frame. A screen that
             breaks shows what happened here too, and going to another one starts afresh. So
             does a new day: forms and day views start from today, not the day the app opened. */}
@@ -202,6 +213,26 @@ export function AppLayout({ user }: { user: User }) {
           </Suspense>
         </ErrorBoundary>
       </AppShell.Main>
+
+      <Modal opened={confirmingSignOut} onClose={() => setConfirmingSignOut(false)} title="Sign out?">
+        <Stack>
+          <Text size="sm">
+            {changes(unsent)} made without a connection {unsent === 1 ? "hasn't" : "haven't"} been
+            sent yet. They stay on this phone and are sent when you sign in again.
+          </Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setConfirmingSignOut(false)}>
+              Cancel
+            </Button>
+            <Button
+              loading={logout.isPending}
+              onClick={() => logout.mutate(undefined, { onSettled: () => setConfirmingSignOut(false) })}
+            >
+              Sign out
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </AppShell>
   );
 }

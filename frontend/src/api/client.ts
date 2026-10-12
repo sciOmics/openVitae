@@ -157,7 +157,7 @@ export class ApiError extends Error {
   }
 }
 
-function describeError(error: unknown, response: Response): string {
+export function describeError(error: unknown, response: Response): string {
   const detail = (error as { detail?: unknown } | undefined)?.detail;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {

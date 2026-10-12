@@ -40,7 +40,7 @@ When you're done, choose an effort from 1 (very easy) to 10 (all out), add a not
 
 ### Without a connection
 
-The workout is saved on your phone after every change, so a gym without reception is no problem. If your phone is offline when you finish, the workout is saved by itself once it's back online. If the server can't be reached, tap **Finish workout** again later. Either way, the workout ends when you first tapped Finish, nothing is lost, and nothing is saved twice. If you leave the workout screen, Home offers to **Resume** it.
+The workout is saved on your phone after every change, so a gym without reception is no problem. You can also start one there: templates and exercises are kept on the phone, and a template starts from its targets when what you did last time can't be fetched. If your phone is offline when you finish, the workout is saved by itself once it's back online. If the server can't be reached, tap **Finish workout** again later. Either way, the workout ends when you first tapped Finish, nothing is lost, and nothing is saved twice. If you leave the workout screen, Home offers to **Resume** it.
 
 ### Fixing a workout later
 
