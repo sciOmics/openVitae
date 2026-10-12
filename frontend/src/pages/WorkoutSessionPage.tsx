@@ -150,9 +150,16 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
   const notDone = draft.sets.length - done;
   const saving = saveWorkout.isPending || replaceSets.isPending;
   const error = saveWorkout.error ?? replaceSets.error;
+  // The phone is offline: the save waits, and goes out by itself once it's back online.
+  const waiting = saveWorkout.isPaused || replaceSets.isPaused;
+
+  /** Change the sets. After a Finish that couldn't be saved, that means the workout went on. */
+  function setSets(sets: DraftSet[]) {
+    update({ ...draft!, sets, finishedAt: undefined });
+  }
 
   function setAt(index: number, set: DraftSet) {
-    update({ ...draft!, sets: draft!.sets.map((s, i) => (i === index ? set : s)) });
+    setSets(draft!.sets.map((s, i) => (i === index ? set : s)));
   }
 
   function toggleDone(index: number) {
@@ -182,7 +189,7 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
 
   function duplicate(index: number) {
     const copy = { ...draft!.sets[index], key: crypto.randomUUID(), done: false, hint: null };
-    update({ ...draft!, sets: [...draft!.sets.slice(0, index + 1), copy, ...draft!.sets.slice(index + 1)] });
+    setSets([...draft!.sets.slice(0, index + 1), copy, ...draft!.sets.slice(index + 1)]);
   }
 
   function finish() {
@@ -200,7 +207,10 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
       navigate(`/activities/${activityId}`);
     };
     if (mode === "new") {
-      saveWorkout.mutate(workoutPayload(draft!), { onSuccess: (w) => goTo(w.activity.id) });
+      // It ended at the first tap: trying again later, once there's a connection, keeps that.
+      const finished = draft!.finishedAt ? draft! : { ...draft!, finishedAt: new Date().toISOString() };
+      if (finished !== draft) update(finished);
+      saveWorkout.mutate(workoutPayload(finished), { onSuccess: (w) => goTo(w.activity.id) });
     } else {
       replaceSets.mutate(
         { activityId: draft!.id, sets: setsPayload(draft!) },
@@ -214,7 +224,9 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
     navigate(mode === "new" ? "/workouts" : `/activities/${draft!.id}`);
   }
 
-  const elapsed = (now - new Date(draft.startedAt).getTime()) / 1000;
+  // Stopped at the first Finish, while that save waits for a connection.
+  const end = draft.finishedAt ? new Date(draft.finishedAt).getTime() : now;
+  const elapsed = (end - new Date(draft.startedAt).getTime()) / 1000;
   const view = mode === "new" ? draftView(draft) : "list";
 
   return (
@@ -276,7 +288,7 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
             }}
             onToggleDone={() => toggleDone(index)}
             onDuplicate={() => duplicate(index)}
-            onRemove={() => update({ ...draft, sets: draft.sets.filter((_, i) => i !== index) })}
+            onRemove={() => setSets(draft.sets.filter((_, i) => i !== index))}
           />
         ))}
         {view === "list" && (
@@ -300,6 +312,11 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
         )}
 
         {error && <Alert color="red">{saveErrorMessage(error)}</Alert>}
+        {waiting && (
+          <Alert color="yellow">
+            No connection: this is saved as soon as there is one. Your workout is kept on this device.
+          </Alert>
+        )}
         {confirming === "finish" && (
           <Alert color="yellow" title={`${notDone} ${notDone === 1 ? "set isn't" : "sets aren't"} marked done`}>
             They'll be left out of the saved workout.
@@ -342,9 +359,7 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
         opened={picking}
         profileUnit={units.lifting}
         onClose={() => setPicking(false)}
-        onPick={(exercise) =>
-          update({ ...draft, sets: [...draft.sets, blankSet(exercise, units.lifting)] })
-        }
+        onPick={(exercise) => setSets([...draft.sets, blankSet(exercise, units.lifting)])}
       />
     </Container>
   );

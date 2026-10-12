@@ -16,7 +16,7 @@
 
 ## Workouts and activities
 
-**"Couldn't reach the server" when finishing a workout:** nothing is lost. The workout is kept on your phone; tap **Finish workout** again when you have a connection.
+**"Couldn't reach the server" when finishing a workout:** nothing is lost. The workout is kept on your phone; tap **Finish workout** again when you have a connection. It keeps the time you first finished.
 
 **An imported recording says "Already imported":** you've imported it before, perhaps as another copy of the same file. openVitae recognises recordings by their contents, not their names.
 

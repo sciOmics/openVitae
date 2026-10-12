@@ -33,6 +33,9 @@ export type WorkoutDraft = {
   title: string;
   type: string;
   startedAt: string;
+  /** When Finish was first tapped, so a save that has to wait for a connection keeps the
+   * workout's real end. Cleared when the sets change: the workout went on. */
+  finishedAt?: string;
   rpe: number | null;
   notes: string;
   sets: DraftSet[];
@@ -232,10 +235,12 @@ function localDateAndTime(iso: string): { date: string; time: string } {
   return { date: local.slice(0, 10), time: local.slice(11, 19) };
 }
 
-/** The finished workout as one request: the activity and its done sets. */
+/** The finished workout as one request: the activity and its done sets. It ends when Finish
+ * was first tapped, or ``now``. */
 export function workoutPayload(draft: WorkoutDraft, now: Date = new Date()) {
   const { date, time } = localDateAndTime(draft.startedAt);
-  const elapsed = Math.round((now.getTime() - new Date(draft.startedAt).getTime()) / 1000);
+  const end = draft.finishedAt ? new Date(draft.finishedAt) : now;
+  const elapsed = Math.round((end.getTime() - new Date(draft.startedAt).getTime()) / 1000);
   return {
     id: draft.id,
     type: draft.type,
