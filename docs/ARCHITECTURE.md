@@ -65,7 +65,7 @@ The container runs one process: a FastAPI application that serves the API, the b
 | Backend language | Python 3.13 | |
 | Web framework | FastAPI + Uvicorn | OpenAPI schema generated from Pydantic models |
 | ORM and migrations | SQLAlchemy 2 + Alembic | Migrations run automatically at startup, after a backup |
-| Database | SQLite (WAL mode) | One file under `/data`; schema kept Postgres-compatible |
+| Database | SQLite (WAL mode) | One file under `/data`; schema kept Postgres-compatible. One write at a time: a request waits up to 5 s for another to finish, background jobs up to a minute |
 | Background jobs | APScheduler (in-process) | Single worker process, so jobs never run twice |
 | FIT decoding | `garmin-fit-sdk` | Garmin's official Python SDK |
 | Garmin Connect | `garminconnect` | Unofficial; version pinned (see §8.2) |

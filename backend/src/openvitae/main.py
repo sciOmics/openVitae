@@ -14,7 +14,7 @@ from openvitae.api.routes import api_router
 from openvitae.assistant import mount_assistant
 from openvitae.coach import post_json as coach_post
 from openvitae.config import Settings, get_settings
-from openvitae.db import create_db_engine
+from openvitae.db import BACKGROUND_WAIT_MS, create_db_engine
 from openvitae.middleware import install_middleware
 from openvitae.models import User
 from openvitae.scheduler import start_scheduler
@@ -43,12 +43,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     engine = create_db_engine(settings.db_path)
     session_factory = sessionmaker(engine, expire_on_commit=False)
+    # For background work (syncs, imports, notifications), which can wait out a long write.
+    background_engine = create_db_engine(settings.db_path, wait_ms=BACKGROUND_WAIT_MS)
+    background_sessions = sessionmaker(background_engine, expire_on_commit=False)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         _announce_setup_code(session_factory, app.state.setup_code)
         scheduler = (
-            start_scheduler(settings, session_factory, app.state)
+            start_scheduler(settings, background_sessions, app.state)
             if settings.scheduler_enabled
             else None
         )
@@ -60,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if scheduler is not None:
                 scheduler.shutdown(wait=False)
             engine.dispose()
+            background_engine.dispose()
 
     app = FastAPI(
         title="openVitae",
@@ -71,6 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.session_factory = session_factory
+    app.state.background_sessions = background_sessions
     app.state.setup_code = settings.setup_code or new_setup_code()
     # 10 failed sign-ins per 15 minutes, per client address and per username.
     app.state.login_throttle_by_ip = LoginThrottle(max_failures=10, window_seconds=900)
