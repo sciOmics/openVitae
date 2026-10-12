@@ -20,6 +20,7 @@ from openvitae.api import (
     notifications,
     planning,
     profile,
+    push,
     recipes,
     recordings,
     records,
@@ -59,6 +60,7 @@ for module in (
     coach,
     connections,
     notifications,
+    push,
     data,
 ):
     v1_router.include_router(module.router)

@@ -2137,8 +2137,9 @@ export interface paths {
         get: operations["read_notifications_api_v1_notifications_get"];
         /**
          * Save Notifications
-         * @description Send notifications to an ntfy topic, or through Apprise. Tokens and Apprise addresses
-         *     are stored encrypted; switching channel forgets the other one's.
+         * @description Send notifications to an ntfy topic, through Apprise, or to the devices where the app's
+         *     own are on. Tokens and Apprise addresses are stored encrypted; switching channel forgets the
+         *     other one's.
          */
         put: operations["save_notifications_api_v1_notifications_put"];
         post?: never;
@@ -2164,6 +2165,62 @@ export interface paths {
          */
         post: operations["send_test_api_v1_notifications_test_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Key */
+        get: operations["read_key_api_v1_push_key_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Devices */
+        get: operations["list_devices_api_v1_push_devices_get"];
+        put?: never;
+        /**
+         * Add Device
+         * @description Turn the app's own notifications on for the browser that sends this; sending it again
+         *     changes nothing. With no notifications set up yet, they're set up to come this way.
+         */
+        post: operations["add_device_api_v1_push_devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Device */
+        delete: operations["remove_device_api_v1_push_devices__device_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2905,6 +2962,32 @@ export interface components {
             supplement: components["schemas"]["SupplementOut"];
             /** Intakes */
             intakes: components["schemas"]["IntakeOut"][];
+        };
+        /**
+         * DeviceIn
+         * @description A browser's subscription, as it gives it (PushSubscription.toJSON()).
+         */
+        DeviceIn: {
+            /** Endpoint */
+            endpoint: string;
+            keys: components["schemas"]["Keys"];
+        };
+        /** DeviceOut */
+        DeviceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Endpoint */
+            endpoint: string;
+            /** Label */
+            label: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** DisciplineSummary */
         DisciplineSummary: {
@@ -4053,6 +4136,18 @@ export interface components {
              */
             created_at: string;
         };
+        /** KeyOut */
+        KeyOut: {
+            /** Public Key */
+            public_key: string;
+        };
+        /** Keys */
+        Keys: {
+            /** P256Dh */
+            p256dh: string;
+            /** Auth */
+            auth: string;
+        };
         /** LapOut */
         LapOut: {
             /** Position */
@@ -4532,7 +4627,7 @@ export interface components {
              * @default ntfy
              * @enum {string}
              */
-            channel: "ntfy" | "apprise";
+            channel: "ntfy" | "apprise" | "app";
             /** Url */
             url?: string | null;
             /** Token */
@@ -4565,7 +4660,7 @@ export interface components {
              * Channel
              * @enum {string}
              */
-            channel: "ntfy" | "apprise";
+            channel: "ntfy" | "apprise" | "app";
             /** Url */
             url: string | null;
             /** Has Token */
@@ -11244,6 +11339,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    read_key_api_v1_push_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyOut"];
+                };
+            };
+        };
+    };
+    list_devices_api_v1_push_devices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"][];
+                };
+            };
+        };
+    };
+    add_device_api_v1_push_devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_device_api_v1_push_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

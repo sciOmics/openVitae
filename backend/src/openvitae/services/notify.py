@@ -1,5 +1,6 @@
-"""Notifications through ntfy (https://ntfy.sh, or a server you run) or, through Apprise, one
-of the many services it supports: a summary of each week, a word when shoes pass the distance
+"""Notifications through ntfy (https://ntfy.sh, or a server you run), through Apprise to one
+of the many services it supports, or as the app's own on the devices where they're turned on
+(Web Push, see services/push.py): a summary of each week, a word when shoes pass the distance
 you planned to retire them at, and if you ask for them, a reminder to weigh in and a word when
 your training load jumps. Off until a destination is set in Settings; what's sent is short and
 goes only there."""
@@ -11,12 +12,13 @@ import re
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import apprise
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, object_session, sessionmaker
 
 from openvitae import __version__
 from openvitae.api.gear import _usage as gear_usage
@@ -25,7 +27,8 @@ from openvitae.api.profile import get_profile
 from openvitae.catalog import bind_user_catalog
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
-from openvitae.models import Gear, Measurement, NotificationSettings, User
+from openvitae.models import Gear, Measurement, NotificationSettings, PushDevice, User
+from openvitae.services import push
 from openvitae.services.catalog import load_user_catalog
 
 log = logging.getLogger(__name__)
@@ -47,12 +50,18 @@ class NotifyFailed(Exception):
 
 @dataclass(frozen=True)
 class Destination:
-    """Where a message goes: an ntfy topic URL (with its token, if protected), or an Apprise
-    address, which may list several services."""
+    """Where a message goes: an ntfy topic URL (with its token, if protected), an Apprise
+    address, which may list several services, or the devices with the app's own notifications
+    on."""
 
-    channel: str  # ntfy | apprise
+    channel: str  # ntfy | apprise | app
     address: str
     token: str | None = None
+    devices: tuple[push.Device, ...] = ()
+    # Where the key that signs for the devices is kept.
+    secrets_dir: Path | None = None
+    # Forgets a device whose subscription has ended (by its endpoint).
+    forget: Callable[[str], None] | None = field(default=None, compare=False)
 
 
 Sender = Callable[[Destination, str, str], None]
@@ -89,9 +98,30 @@ def _send_apprise(address: str, title: str, message: str) -> None:
         raise NotifyFailed(_without_secrets(last, address) or "the service refused the message")
 
 
+def _send_app(to: Destination, title: str, message: str) -> None:
+    """To each device with the app's own notifications on. Fails only if none got it, so a
+    message isn't sent again to those that did."""
+    failure = "no device has them turned on: turn them on in Settings on your phone or computer"
+    sent = 0
+    for device in to.devices:
+        try:
+            push.deliver(to.secrets_dir, device, title, message)
+            sent += 1
+        except push.Gone:
+            if to.forget is not None:
+                to.forget(device.endpoint)
+        except push.PushFailed as error:
+            log.warning("Notification not sent to a device: %s", error)
+            failure = str(error)
+    if not sent:
+        raise NotifyFailed(failure)
+
+
 def send(to: Destination, title: str, message: str) -> None:
-    """Send one message to an ntfy topic, or through Apprise."""
-    if to.channel == "apprise":
+    """Send one message to an ntfy topic, through Apprise, or to the devices."""
+    if to.channel == "app":
+        _send_app(to, title, message)
+    elif to.channel == "apprise":
         _send_apprise(to.address, title, message)
     else:
         _send_ntfy(to.address, title, message, to.token)
@@ -176,7 +206,35 @@ def token_of(settings: Settings, entry: NotificationSettings) -> str | None:
     return decrypt(settings.secrets_dir, entry.token_encrypted) if entry.token_encrypted else None
 
 
+def _to_devices(settings: Settings, entry: NotificationSettings) -> Destination:
+    db = object_session(entry)
+    assert db is not None, "the settings are read from the database"
+    found = db.scalars(select(PushDevice).where(PushDevice.user_id == entry.user_id))
+
+    def forget(endpoint: str) -> None:
+        gone = delete(PushDevice).where(PushDevice.endpoint == endpoint)
+        if db.in_transaction():
+            # With db's other changes: a session of its own would wait on db's write to finish.
+            db.execute(gone)
+            return
+        with Session(db.get_bind()) as fresh:  # sent after db was done with
+            fresh.execute(gone)
+            fresh.commit()
+
+    return Destination(
+        "app",
+        "",
+        devices=tuple(push.Device(d.endpoint, d.p256dh, d.auth, d.origin) for d in found),
+        secrets_dir=settings.secrets_dir,
+        forget=forget,
+    )
+
+
 def destination_of(settings: Settings, entry: NotificationSettings) -> Destination:
+    """Where this person's notifications go. A device whose subscription has ended is forgotten
+    with the session's other changes while it's open (commit it), else straight away."""
+    if entry.channel == "app":
+        return _to_devices(settings, entry)
     if entry.channel == "apprise" and entry.apprise_encrypted:
         return Destination("apprise", decrypt(settings.secrets_dir, entry.apprise_encrypted))
     return Destination("ntfy", entry.url, token_of(settings, entry))
