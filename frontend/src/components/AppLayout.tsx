@@ -39,6 +39,7 @@ import { Suspense } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { useLogout } from "../api/auth";
 import type { User } from "../api/client";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 // ``also`` lists other paths that light up the item, e.g. the screens behind "More".
 type NavItem = { to: string; label: string; icon: Icon; also?: string[] };
@@ -184,16 +185,19 @@ export function AppLayout({ user }: { user: User }) {
       )}
 
       <AppShell.Main>
-        {/* Screens that load on demand show a spinner here, inside the frame. */}
-        <Suspense
-          fallback={
-            <Center py="xl">
-              <Loader />
-            </Center>
-          }
-        >
-          <Outlet />
-        </Suspense>
+        {/* Screens that load on demand show a spinner here, inside the frame. A screen that
+            breaks shows what happened here too, and going to another one starts afresh. */}
+        <ErrorBoundary key={pathname}>
+          <Suspense
+            fallback={
+              <Center py="xl">
+                <Loader />
+              </Center>
+            }
+          >
+            <Outlet />
+          </Suspense>
+        </ErrorBoundary>
       </AppShell.Main>
     </AppShell>
   );

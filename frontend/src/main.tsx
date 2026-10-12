@@ -8,10 +8,18 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { reloadForUpdate } from "./lib/reload";
 import { theme } from "./theme";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+});
+
+// A screen's file is gone because openVitae was updated: reload for the new version. If that was
+// just tried, the error goes on to the error screen.
+window.addEventListener("vite:preloadError", (event) => {
+  if (reloadForUpdate()) event.preventDefault();
 });
 
 createRoot(document.getElementById("root")!).render(
@@ -22,7 +30,9 @@ createRoot(document.getElementById("root")!).render(
           {/* Top of the screen, so messages never cover the phone tab bar; inside the router,
               so a message can link somewhere. */}
           <Notifications position="top-center" autoClose={3000} />
-          <App />
+          <ErrorBoundary fullPage>
+            <App />
+          </ErrorBoundary>
         </BrowserRouter>
       </QueryClientProvider>
     </MantineProvider>
