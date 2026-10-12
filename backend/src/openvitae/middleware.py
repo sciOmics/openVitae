@@ -1,9 +1,10 @@
-"""HTTP middleware: request size limits, CSRF guard and security headers."""
+"""HTTP middleware: request size limits, CSRF guard, security headers and compression."""
 
 import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -101,6 +102,16 @@ class UntrustedProxyCheck:
 
 
 def install_middleware(app: FastAPI) -> None:
+    # Innermost of all, where each answer is still whole, so small ones are left as they are:
+    # scripts, styles and JSON shrink to about a third, which matters on a phone. Level 6 is nearly
+    # as small as 9 for much less work; files compressed already (archives, images, fonts,
+    # recordings) are left as they are.
+    app.add_middleware(
+        GZipMiddleware,
+        minimum_size=1000,
+        compresslevel=6,
+        exclude_content_types=(*DEFAULT_EXCLUDED_CONTENT_TYPES, "application/octet-stream"),
+    )
     # Innermost, so refusals still get the security headers below.
     app.add_middleware(BodySizeLimit)
     app.add_middleware(UntrustedProxyCheck)
