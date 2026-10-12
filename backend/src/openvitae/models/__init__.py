@@ -10,7 +10,7 @@ from openvitae.models.food import Food, FoodEntry, RecipeIngredient
 from openvitae.models.fuel import FuelProduct, FuelTaken
 from openvitae.models.goals import Goal, Milestone
 from openvitae.models.measurement import Measurement
-from openvitae.models.notification import NotificationSettings
+from openvitae.models.notification import NotificationSettings, PushDevice
 from openvitae.models.planning import PlannedWorkout, Race, ScheduleSlot, TrainingPlan
 from openvitae.models.profile import Profile
 from openvitae.models.recording import ActivityFile, ActivityLap, ActivityStream, BestEffort
@@ -46,6 +46,7 @@ __all__ = [
     "NotificationSettings",
     "PlannedWorkout",
     "Profile",
+    "PushDevice",
     "Race",
     "RecipeIngredient",
     "RecoveryCode",

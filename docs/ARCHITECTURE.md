@@ -6,7 +6,7 @@
 
 openVitae is a self-hosted health and fitness log for people who train across disciplines (running, lifting, martial arts, mobility) and also track body composition and recovery. It runs as a single Docker container on a home server or NAS and is used through an installable web app on phone and desktop.
 
-1. **Data stays on your server.** No telemetry. The server only contacts services the user configures: Garmin Connect, a weather service, an LLM provider, a notification server.
+1. **Data stays on your server.** No telemetry. The server only contacts services the user configures: Garmin Connect, a weather service, an LLM provider, a notification server or the push services of the user's browsers.
 2. **API-first.** The web app uses the same REST API that scripts, phone shortcuts, the MCP server and any future native app use.
 3. **Store facts; derive everything else.** Pace, rolling totals, BMI, gear mileage, estimated one-rep max and trend lines are calculated from raw records, never typed in or stored as hand-maintained values.
 4. **Never retype what a device recorded.** Watch data arrives through connectors. Manual entry is for what devices can't know: sets and loads, effort, pain, notes.
@@ -37,7 +37,7 @@ flowchart LR
   garmin["Garmin Connect"]
   weather["Open-Meteo"]
   llm["LLM provider<br/>(local or cloud)"]
-  ntfy["ntfy"]
+  notify["ntfy, Apprise or<br/>browsers' push services"]
 
   pwa --> proxy
   mcpc --> proxy
@@ -53,7 +53,7 @@ flowchart LR
   jobs --> weather
   jobs --> backups
   api --> llm
-  jobs --> ntfy
+  jobs --> notify
 ```
 
 The container runs one process: a FastAPI application that serves the API, the built web app and the MCP endpoint, and runs background jobs on an in-process scheduler. A single process keeps SQLite writes simple and guarantees scheduled jobs never run twice.
@@ -324,7 +324,7 @@ For example, a strength session logged set-by-set in the app gains heart rate, d
 
 ### 8.6 Notifications (Phase 3)
 
-Notifications go through ntfy, which is self-hostable and has apps for iOS and Android, including Android without Google services. Each person can set an ntfy topic URL (Settings → Connections), with an access token for a protected topic, stored encrypted with the server key. An hourly job sends what's due: the weekly summary (a few lines from the weekly report, on the first day of the week from 7:00 local time, once) an alert when gear passes its retirement distance (once per piece of gear), and two opt-in alerts sent between 7:00 and 21:00 local time: a reminder when the latest weigh-in is a chosen number of days old (once per gap; never without any weigh-in), and a word when the load ratio passes 1.5 (once, then again only after it has been back at 1.3 or under). "Send a test" checks the topic. Messages are short and go only to that topic; a public topic on ntfy.sh is readable by anyone who knows its name, which the settings say. Instead of ntfy, notifications can go through Apprise (pinned 1.x), which reaches Telegram, Pushover, Signal, email and many more: its address carries the service's credentials, so it is stored encrypted, checked by Apprise before saving, never sent back to the browser (only the services' names are), and left out of failure messages; switching channel forgets the other channel's address and token. Browser Web Push may come later too, but on Android it depends on Google Play services.
+Notifications go through ntfy, which is self-hostable and has apps for iOS and Android, including Android without Google services. Each person can set an ntfy topic URL (Settings → Connections), with an access token for a protected topic, stored encrypted with the server key. An hourly job sends what's due: the weekly summary (a few lines from the weekly report, on the first day of the week from 7:00 local time, once) an alert when gear passes its retirement distance (once per piece of gear), and two opt-in alerts sent between 7:00 and 21:00 local time: a reminder when the latest weigh-in is a chosen number of days old (once per gap; never without any weigh-in), and a word when the load ratio passes 1.5 (once, then again only after it has been back at 1.3 or under). "Send a test" checks the topic. Messages are short and go only to that topic; a public topic on ntfy.sh is readable by anyone who knows its name, which the settings say. Instead of ntfy, notifications can go through Apprise (pinned 1.x), which reaches Telegram, Pushover, Signal, email and many more: its address carries the service's credentials, so it is stored encrypted, checked by Apprise before saving, never sent back to the browser (only the services' names are), and left out of failure messages; switching channel forgets the other channel's address and token. The third channel is the app's own notifications (Web Push): each phone or computer where they're turned on gives its browser's subscription (an address at Apple's, Google's or Mozilla's push service, and its keys), kept in `push_devices`. The server signs its requests with a P-256 key made on first use (`secrets/vapid.pem`; VAPID, RFC 8292: a 12-hour token for that push service, naming the app's address) and encrypts each message for that browser alone (RFC 8291, aes128gcm, through http-ece), so the push service can't read it; the service worker shows it (`public/push.js`, loaded into the generated one). Messages are cut to fit in 4 KB and kept by the push service for a day while a device is off. A device whose subscription has ended (404 or 410) is forgotten, and a message counts as sent once any device has it, so it isn't repeated. Signing out ends the subscription on that device. On Android, browsers' push goes through Google Play services, which ntfy doesn't need.
 
 ### 8.7 LLM features and MCP (Phase 4)
 

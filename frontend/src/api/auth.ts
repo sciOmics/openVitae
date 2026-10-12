@@ -8,6 +8,7 @@ import {
   type SetupBody,
 } from "./client";
 import { forgetKeptCopy, STARTED_AT } from "../lib/offlineCache";
+import { stopHere } from "./push";
 
 /** Every auth-related query key starts with this, so one invalidation refreshes them all. */
 export const authKey = ["auth"] as const;
@@ -75,7 +76,11 @@ export function useLoginSecondFactor() {
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => unwrap(api.POST("/api/v1/auth/logout")),
+    mutationFn: async () => {
+      // The app's own notifications stop on this device; signing out doesn't wait long for it.
+      await Promise.race([stopHere().catch(() => {}), new Promise((done) => setTimeout(done, 5000))]);
+      return unwrap(api.POST("/api/v1/auth/logout"));
+    },
     // Clear every cached response from the signed-in session, here and kept on the device, and
     // refetch what's on screen, including the auth status, which switches the app to the
     // sign-in screen.

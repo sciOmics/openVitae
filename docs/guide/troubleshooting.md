@@ -22,6 +22,14 @@
 
 **Times or "today" look wrong:** check the time zone in [Settings](settings-and-security.md#profile-and-units). It decides when your day starts.
 
+## Notifications
+
+**No "Turn on for this device" on an iPhone or iPad:** they come only to openVitae added to the Home Screen, with an up-to-date iOS. In Safari, tap Share, then Add to Home Screen; open it from there and turn them on in its Settings.
+
+**"Notifications are blocked for openVitae":** they were refused once, so the browser doesn't ask again. Allow them in the browser's settings for the site (on a phone, its settings for the browser or the Home Screen app), then tap **Turn on for this device** again.
+
+**They stopped coming to a device:** if it's gone from the list, they were turned off for the browser or app on that device, or it was removed; turn them on there again. If the server was restored without `data/secrets/vapid.pem`, turn them off and on again on each device. An Android phone without Google Play services can't get them; use ntfy there.
+
 ## Workouts and activities
 
 **"Couldn't reach the server" when finishing a workout:** nothing is lost. The workout is kept on your phone; tap **Finish workout** again when you have a connection. It keeps the time you first finished.

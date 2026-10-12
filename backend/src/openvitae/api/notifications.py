@@ -1,5 +1,5 @@
-"""Where notifications go (an ntfy topic, or a service through Apprise), which are sent, and a
-test message."""
+"""Where notifications go (an ntfy topic, a service through Apprise, or the app's own on your
+devices), which are sent, and a test message."""
 
 from typing import Annotated, Literal
 
@@ -30,7 +30,8 @@ def _check_url(url: str) -> str:
 
 
 TopicUrl = Annotated[str, Field(max_length=500), AfterValidator(_check_url)]
-Channel = Literal["ntfy", "apprise"]
+# app: the app's own notifications, on the devices where they're on (see api/push.py).
+Channel = Literal["ntfy", "apprise", "app"]
 WeighInDays = Annotated[int, Field(ge=1, le=60)]
 
 
@@ -87,7 +88,7 @@ def _out(entry: NotificationSettings | None, settings: Settings) -> Notification
     apprise = entry.channel == "apprise" and entry.apprise_encrypted
     return NotificationsOut(
         enabled=True,
-        channel="apprise" if entry.channel == "apprise" else "ntfy",
+        channel=entry.channel if entry.channel in ("apprise", "app") else "ntfy",  # type: ignore[arg-type]
         url=entry.url or None,
         has_token=entry.token_encrypted is not None,
         apprise_services=(
@@ -111,8 +112,9 @@ def read_notifications(user: CurrentUser, db: DbSession, settings: AppSettings) 
 def save_notifications(
     body: NotificationsIn, user: CurrentUser, db: DbSession, settings: AppSettings
 ) -> NotificationsOut:
-    """Send notifications to an ntfy topic, or through Apprise. Tokens and Apprise addresses
-    are stored encrypted; switching channel forgets the other one's."""
+    """Send notifications to an ntfy topic, through Apprise, or to the devices where the app's
+    own are on. Tokens and Apprise addresses are stored encrypted; switching channel forgets the
+    other one's."""
     entry = db.get(NotificationSettings, user.id)
     address = (body.apprise_url or "").strip()
     if body.channel == "apprise":
@@ -138,7 +140,9 @@ def save_notifications(
     else:
         entry.url = ""
         entry.token_encrypted = None
-        if address:
+        if body.channel == "app":
+            entry.apprise_encrypted = None
+        elif address:
             entry.apprise_encrypted = encrypt(settings.secrets_dir, address)
     entry.weekly_summary = body.weekly_summary
     entry.gear_alerts = body.gear_alerts
@@ -172,3 +176,5 @@ def send_test(request: Request, user: CurrentUser, db: DbSession, settings: AppS
         )
     except NotifyFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Not sent: {error}") from None
+    finally:
+        db.commit()  # forgets the devices whose subscriptions have ended

@@ -122,6 +122,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Notifications through ntfy (Settings → Connections): the weekly summary on Monday morning (or Sunday), and gear past its retirement distance; the topic's token is stored encrypted.
 - [x] More alerts, each opt-in and sent in the daytime: a weigh-in reminder after a chosen number of days, and a word when the training load jumps (load ratio over 1.5).
 - [x] Notifications through Apprise as well as ntfy (Telegram, Pushover, Signal, email and many more); its address carries the service's credentials, so it's stored encrypted and never shown again, only the services' names.
+- [x] Notifications from the app itself (Web Push), turned on for each phone or computer: each message is encrypted for that device alone and signed with the server's own key; on an iPhone, for the app added to the Home Screen.
 
 ## Phase 4: LLM coaching and MCP
 

@@ -1,6 +1,7 @@
 import {
   Alert,
   Anchor,
+  Badge,
   Button,
   Card,
   Group,
@@ -16,6 +17,7 @@ import {
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
+import { IconBell } from "@tabler/icons-react";
 import type { NotificationSettings } from "../../api/client";
 import {
   useNotifications,
@@ -23,6 +25,80 @@ import {
   useStopNotifications,
   useTestNotification,
 } from "../../api/notifications";
+import { usePushDevices, useRemovePushDevice, useThisDevice, useTurnOnHere } from "../../api/push";
+import { formatDayLabel } from "../../lib/dates";
+import { onAppleMobile, pushSupported } from "../../lib/push";
+
+/** The phones and computers where the app's own notifications are on, and turning them on here. */
+function AppDevices({ switching }: { switching: boolean }) {
+  const devices = usePushDevices();
+  const here = useThisDevice();
+  const turnOn = useTurnOnHere();
+  const remove = useRemovePushDevice();
+  const supported = pushSupported();
+  const error = turnOn.error ?? remove.error ?? devices.error;
+  const isHere = (endpoint: string) => here.data === endpoint;
+  const onHere = devices.data?.some((d) => isHere(d.endpoint));
+
+  return (
+    <Stack gap="xs">
+      <Text size="sm" c="dimmed">
+        They show like any app's on each phone or computer where you turn them on, each encrypted
+        so only that device can read it.
+        {switching && " Save to send them this way instead."}
+      </Text>
+      {devices.data?.map((device) => (
+        <Group key={device.id} justify="space-between" wrap="nowrap" gap="xs">
+          <Text size="sm">
+            {device.label}
+            <Text span size="xs" c="dimmed">
+              {` · since ${formatDayLabel(device.created_at.slice(0, 10))}`}
+            </Text>
+            {isHere(device.endpoint) && (
+              <Badge variant="light" ml="xs">
+                This device
+              </Badge>
+            )}
+          </Text>
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            color="red"
+            loading={remove.isPending && remove.variables?.id === device.id}
+            onClick={() => remove.mutate(device)}
+          >
+            {isHere(device.endpoint) ? "Turn off" : "Remove"}
+          </Button>
+        </Group>
+      ))}
+      {devices.data?.length === 0 && (
+        <Text size="sm">No device has them turned on yet.</Text>
+      )}
+      {!supported ? (
+        <Alert color="blue">
+          {onAppleMobile()
+            ? "On an iPhone or iPad, add openVitae to your Home Screen first (Share, then Add to Home Screen), then turn them on in the app from there."
+            : "This browser can't show notifications from the app: turn them on from another, or use ntfy."}
+        </Alert>
+      ) : (
+        !onHere && (
+          <Group>
+            <Button
+              variant="default"
+              leftSection={<IconBell size={16} />}
+              loading={turnOn.isPending}
+              // Asked for straight from the tap: Safari allows it only then.
+              onClick={() => turnOn.mutate(Notification.requestPermission())}
+            >
+              Turn on for this device
+            </Button>
+          </Group>
+        )
+      )}
+      {error && <Alert color="red">{error.message}</Alert>}
+    </Stack>
+  );
+}
 
 function NotificationsForm({ current }: { current: NotificationSettings }) {
   const save = useSaveNotifications();
@@ -87,13 +163,16 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
           <SegmentedControl
             fullWidth
             data={[
+              { value: "app", label: "This app" },
               { value: "ntfy", label: "ntfy" },
               { value: "apprise", label: "Another service" },
             ]}
             {...form.getInputProps("channel")}
           />
         </Input.Wrapper>
-        {form.values.channel === "ntfy" ? (
+        {form.values.channel === "app" ? (
+          <AppDevices switching={current.enabled && current.channel !== "app"} />
+        ) : form.values.channel === "ntfy" ? (
           <>
             <TextInput
               label="ntfy topic"
@@ -192,7 +271,8 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
   );
 }
 
-/** Weekly summaries, gear alerts, weigh-in reminders and load alerts through ntfy or Apprise. */
+/** Weekly summaries, gear alerts, weigh-in reminders and load alerts: from the app itself, or
+ * through ntfy or Apprise. */
 export function NotificationsCard() {
   const current = useNotifications();
   return (
@@ -200,10 +280,11 @@ export function NotificationsCard() {
       <Stack gap="sm">
         <Text fw={500}>Notifications</Text>
         <Text size="sm" c="dimmed">
-          A summary of your week and the alerts you choose, through ntfy (an app for iPhone and
-          Android that works without Google services too) or, through Apprise, a service such as
-          Telegram, Signal or email. With ntfy, use your own server or a hard-to-guess topic on
-          ntfy.sh: anyone who knows a public topic can read it.
+          A summary of your week and the alerts you choose: from this app, on your phones and
+          computers; through ntfy (an app for iPhone and Android that works without Google
+          services too); or, through Apprise, a service such as Telegram, Signal or email. With
+          ntfy, use your own server or a hard-to-guess topic on ntfy.sh: anyone who knows a
+          public topic can read it.
         </Text>
         {current.data ? (
           <NotificationsForm key={String(current.data.enabled)} current={current.data} />

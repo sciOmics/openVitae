@@ -524,6 +524,15 @@ wheels = [
 ]
 
 [[package]]
+name = "http-ece"
+version = "1.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7c/af/249d1576653b69c20b9ac30e284b63bd94af6a175d72d87813235caf2482/http_ece-1.2.1.tar.gz", hash = "sha256:8c6ab23116bbf6affda894acfd5f2ca0fb8facbcbb72121c11c75c33e7ce8cff", size = 8830, upload-time = "2024-08-08T00:10:47.301Z" }
+
+[[package]]
 name = "httpcore2"
 version = "2.13.1"
 source = { registry = "https://pypi.org/simple" }
@@ -839,6 +848,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "garmin-fit-sdk" },
     { name = "garminconnect" },
+    { name = "http-ece" },
     { name = "mcp" },
     { name = "openpyxl" },
     { name = "pydantic-settings" },
@@ -870,6 +880,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.143.0" },
     { name = "garmin-fit-sdk", specifier = "==21.217.0" },
     { name = "garminconnect", specifier = "==0.3.16" },
+    { name = "http-ece", specifier = "==1.2.1" },
     { name = "mcp", specifier = "==2.2.0" },
     { name = "openpyxl", specifier = ">=3.1.5,<3.2" },
     { name = "pydantic-settings", specifier = ">=2.15.0" },

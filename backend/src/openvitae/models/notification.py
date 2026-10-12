@@ -1,14 +1,14 @@
-"""Where to send notifications (an ntfy topic, or a service through Apprise), which ones, and
-what has been sent."""
+"""Where to send notifications (an ntfy topic, a service through Apprise, or the app's own on
+your devices), which ones, and what has been sent."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import JSON, ForeignKey, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
-from openvitae.models.base import Base, Timestamps
+from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey, utcnow
 
 
 class NotificationSettings(Timestamps, Base):
@@ -17,7 +17,7 @@ class NotificationSettings(Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    # ntfy or apprise.
+    # ntfy, apprise, or app: none of those, only the devices with the app's own (PushDevice).
     channel: Mapped[str] = mapped_column(String(10), default="ntfy", server_default="ntfy")
     # An ntfy topic URL, e.g. https://ntfy.example.com/my-training (a server you run, or a
     # hard-to-guess topic on a public one); empty with Apprise.
@@ -40,3 +40,23 @@ class NotificationSettings(Timestamps, Base):
     # (cleared once the ratio is back in the usual range).
     weigh_in_reminded_for: Mapped[date | None]
     load_alerted: Mapped[bool] = mapped_column(default=False, server_default=false())
+
+
+class PushDevice(UUIDPrimaryKey, Base):
+    """A phone or computer where notifications from the app itself are on: its browser's
+    subscription at a push service (see services/push.py). It gets them while they're set to go
+    through the app."""
+
+    __tablename__ = "push_devices"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    # This app's address when it was turned on, which the messages give as their sender.
+    origin: Mapped[str] = mapped_column(String(300))
+    # Which browser, to tell devices apart in the list.
+    user_agent: Mapped[str | None] = mapped_column(String(256))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)

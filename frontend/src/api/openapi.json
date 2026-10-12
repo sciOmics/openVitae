@@ -6790,7 +6790,7 @@
           "notifications"
         ],
         "summary": "Save Notifications",
-        "description": "Send notifications to an ntfy topic, or through Apprise. Tokens and Apprise addresses\nare stored encrypted; switching channel forgets the other one's.",
+        "description": "Send notifications to an ntfy topic, through Apprise, or to the devices where the app's\nown are on. Tokens and Apprise addresses are stored encrypted; switching channel forgets the\nother one's.",
         "operationId": "save_notifications_api_v1_notifications_put",
         "requestBody": {
           "content": {
@@ -6849,6 +6849,128 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/push/key": {
+      "get": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Read Key",
+        "operationId": "read_key_api_v1_push_key_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/devices": {
+      "get": {
+        "tags": [
+          "push"
+        ],
+        "summary": "List Devices",
+        "operationId": "list_devices_api_v1_push_devices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Devices Api V1 Push Devices Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Add Device",
+        "description": "Turn the app's own notifications on for the browser that sends this; sending it again\nchanges nothing. With no notifications set up yet, they're set up to come this way.",
+        "operationId": "add_device_api_v1_push_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/devices/{device_id}": {
+      "delete": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Remove Device",
+        "operationId": "remove_device_api_v1_push_devices__device_id__delete",
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -9242,6 +9364,55 @@
           "intakes"
         ],
         "title": "DayItem"
+      },
+      "DeviceIn": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Endpoint"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "DeviceIn",
+        "description": "A browser's subscription, as it gives it (PushSubscription.toJSON())."
+      },
+      "DeviceOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "endpoint": {
+            "type": "string",
+            "title": "Endpoint"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "endpoint",
+          "label",
+          "created_at"
+        ],
+        "title": "DeviceOut"
       },
       "DisciplineSummary": {
         "properties": {
@@ -13741,6 +13912,39 @@
         ],
         "title": "IntakeOut"
       },
+      "KeyOut": {
+        "properties": {
+          "public_key": {
+            "type": "string",
+            "title": "Public Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_key"
+        ],
+        "title": "KeyOut"
+      },
+      "Keys": {
+        "properties": {
+          "p256dh": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "P256Dh"
+          },
+          "auth": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Auth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "Keys"
+      },
       "LapOut": {
         "properties": {
           "position": {
@@ -15267,7 +15471,8 @@
             "type": "string",
             "enum": [
               "ntfy",
-              "apprise"
+              "apprise",
+              "app"
             ],
             "title": "Channel",
             "default": "ntfy"
@@ -15350,7 +15555,8 @@
             "type": "string",
             "enum": [
               "ntfy",
-              "apprise"
+              "apprise",
+              "app"
             ],
             "title": "Channel"
           },
