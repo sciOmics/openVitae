@@ -20,7 +20,7 @@ The arrows move between weeks. With [notifications](notifications.md) set up, a 
 
 **Am I doing too much, too soon?**
 
-- **Training load** is effort (1 to 10) times minutes, so a 50-minute run at effort 6 is 300. Runs, lifting and classes count in the same unit. Activities without an effort don't count; the page tells you how many those are.
+- **Training load** is effort (1 to 10) times minutes, so a 50-minute run at effort 6 is 300. Runs, lifting and classes count in the same unit. An activity without an effort is estimated from its heart rate, if it has one and your maximum heart rate is known (set, or worked out from your birth date): each minute counts at the effort its heart-rate zone stands for, from 2 in zone 1 to 9 in zone 5, so an hour easy in zone 2 is 180. Activities with neither don't count. The page tells you how many were estimated and how many didn't count; your own effort always wins over an estimate.
 - **Load ratio** compares the last week with the four before it. Around 1 is steady; the shaded band is your usual range; above 1.5 is a sharp rise, when injuries are most likely.
 - **Heart rate variability** and **resting heart rate** are shown against your normal range: your average, plus or minus a standard deviation, over the 60 days before. A reading outside it, especially several in a row, can mean you're tired, ill or stressed.
 

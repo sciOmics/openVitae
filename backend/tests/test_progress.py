@@ -4,12 +4,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from openvitae.analysis import (
+    average_hr_load,
     best_efforts,
     decoupling,
     efficiency,
     estimated_1rm,
     estimated_max_hr,
     ewma,
+    heart_rate_load,
+    histogram_zone_seconds,
+    hr_histogram,
     normal_range,
     riegel,
     zone_seconds,
@@ -117,3 +121,16 @@ def test_zone_seconds_and_estimated_max():
     # Each sample counts for the 30 s cap; 90 bpm is below zone 1 for a max of 190.
     assert zone_seconds(times, heart, 190) == [0, 30, 30, 0, 30]
     assert estimated_max_hr(39) == 181
+
+
+def test_time_at_each_heart_rate_gives_the_same_zones_and_a_load():
+    times = [0, 1, 2, 3, 63, 64, 65]
+    heart = [96, 120, 120, None, 141, 181, 181]
+    seconds = hr_histogram(times, heart)
+    assert seconds == {96: 1.0, 120: 2.0, 141: 1.0, 181: 1.0}  # a long gap counts as a pause
+    for max_hr in (182, 196):
+        assert histogram_zone_seconds(seconds, max_hr) == zone_seconds(times, heart, max_hr)
+    # Effort for each zone, from below zone 1 (1) to zone 5 (9): an hour in zone 2 is 180.
+    assert heart_rate_load({125: 3600}, 196) == 180
+    assert heart_rate_load(seconds, 196) == (1 * 1 + 3 * 2 + 5 * 1 + 9 * 1) / 60
+    assert average_hr_load(149, 60, 196) == 5 * 60

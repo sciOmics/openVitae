@@ -15,12 +15,11 @@ from sqlalchemy.orm import Session
 from openvitae.analysis import (
     decoupling,
     efficiency,
-    estimated_max_hr,
     ewma,
     exponential_trend,
+    histogram_zone_seconds,
     normal_range,
     riegel,
-    zone_seconds,
 )
 from openvitae.api.common import get_owned
 from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
@@ -46,6 +45,8 @@ from openvitae.models import (
 )
 from openvitae.services import streams
 from openvitae.services.efforts import DISTANCES
+from openvitae.services.load import Loads, MaxHeartRate, max_heart_rate
+from openvitae.services.load import minutes as minutes_of
 from openvitae.services.planning import RUN_TYPES, status_of
 
 router = APIRouter(prefix="/insights", tags=["insights"], dependencies=[UserCatalog])
@@ -76,8 +77,10 @@ class LoadWeek(BaseModel):
     week_start: dt.date
     load: float
     sessions: int
-    # Sessions with a duration but no effort, which can't count towards load.
+    # Sessions with a duration but no effort or heart rate, which can't count towards load.
     unrated: int
+    # Sessions without an effort whose load was estimated from their heart rate.
+    estimated: int
     # Load by kind of training: endurance, strength, martial_arts, mobility, other.
     by_category: dict[str, float]
 
@@ -134,19 +137,23 @@ def training_load(
     )
     earliest = db.scalar(select(func.min(Activity.local_date)).where(Activity.user_id == user.id))
     types = activity_types()
+    activities = list(activities)
+    loads = Loads(db, user, activities)
     daily: dict[dt.date, float] = defaultdict(float)
     by_category: dict[dt.date, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     sessions: dict[dt.date, int] = defaultdict(int)
     unrated: dict[dt.date, int] = defaultdict(int)
+    estimated: dict[dt.date, int] = defaultdict(int)
     for activity in activities:
-        minutes = (activity.moving_s or activity.duration_s or 0) / 60
         sessions[activity.local_date] += 1
-        if not minutes:
+        if not minutes_of(activity):
             continue
-        if activity.rpe is None:
+        load, guessed = loads.of(activity)
+        if guessed:
+            estimated[activity.local_date] += 1
+        elif activity.rpe is None:
             unrated[activity.local_date] += 1
             continue
-        load = activity.rpe * minutes
         daily[activity.local_date] += load
         category = types[activity.type].category if activity.type in types else "other"
         by_category[activity.local_date][category] += load
@@ -176,11 +183,13 @@ def training_load(
     for day in _days(start, end):
         key = _week_start(day, week_start)
         week = weeks.setdefault(
-            key, LoadWeek(week_start=key, load=0, sessions=0, unrated=0, by_category={})
+            key,
+            LoadWeek(week_start=key, load=0, sessions=0, unrated=0, estimated=0, by_category={}),
         )
         week.load = round(week.load + daily[day], 1)
         week.sessions += sessions[day]
         week.unrated += unrated[day]
+        week.estimated += estimated[day]
         for category, value in by_category[day].items():
             week.by_category[category] = round(week.by_category.get(category, 0) + value, 1)
     return LoadSeries(days=shown, weeks=list(weeks.values()))
@@ -287,8 +296,10 @@ class WeekReport(BaseModel):
     longest_run_m: float | None
     load: float
     load_before: float | None
-    # Sessions without an effort, which don't count towards load.
+    # Sessions with no effort or heart rate, which don't count towards load.
     unrated: int
+    # Sessions without an effort whose load was estimated from their heart rate.
+    estimated: int
     planned: int
     planned_done: int
     records: list[WeekRecord]
@@ -297,11 +308,6 @@ class WeekReport(BaseModel):
     numbers: list[WeekNumber]
     # Symptoms you had at some point during the week.
     symptoms: list[WeekSymptom]
-
-
-def _load(activity: Activity) -> float:
-    minutes = (activity.moving_s or activity.duration_s or 0) / 60
-    return activity.rpe * minutes if activity.rpe is not None else 0.0
 
 
 def _weight_change(db: Session, user: User, start: dt.date, end: dt.date) -> float | None:
@@ -359,6 +365,10 @@ def week_report(user: CurrentUser, db: DbSession, start: DateQuery = None) -> We
     this_week = [a for a in activities if a.local_date >= start]
     before = [a for a in activities if a.local_date < start]
     types = activity_types()
+    loads = Loads(db, user, activities)
+
+    def load(group: list[Activity]) -> float:
+        return sum(loads.of(a)[0] for a in group)
 
     categories: dict[str, CategoryWeek] = {}
     for activity in this_week:
@@ -430,9 +440,10 @@ def week_report(user: CurrentUser, db: DbSession, start: DateQuery = None) -> We
         run_distance_m=run_distance(this_week),
         run_distance_before_m=run_distance(before) / COMPARE_WEEKS if any_before else None,
         longest_run_m=max(runs, default=None),
-        load=round(sum(_load(a) for a in this_week), 1),
-        load_before=round(sum(_load(a) for a in before) / COMPARE_WEEKS, 1) if any_before else None,
-        unrated=sum(1 for a in this_week if a.rpe is None and (a.moving_s or a.duration_s)),
+        load=round(load(this_week), 1),
+        load_before=round(load(before) / COMPARE_WEEKS, 1) if any_before else None,
+        unrated=sum(1 for a in this_week if minutes_of(a) and loads.of(a) == (0.0, False)),
+        estimated=sum(1 for a in this_week if loads.of(a)[1]),
         planned=len(planned),
         planned_done=sum(1 for p in planned if status_of(p, today) == "completed"),
         records=records,
@@ -519,7 +530,7 @@ class SymptomContext(BaseModel):
     weeks: list[WeekRunning]
 
 
-def _window(group: list[Activity], days: int) -> TrainingWindow:
+def _window(group: list[Activity], days: int, loads: Loads) -> TrainingWindow:
     weeks = days / 7
     runs = [a for a in group if a.type in RUN_TYPES]
     terrain: dict[str, float] = defaultdict(float)
@@ -529,7 +540,7 @@ def _window(group: list[Activity], days: int) -> TrainingWindow:
         days=days,
         run_distance_m=round(sum(a.distance_m or 0 for a in runs) / weeks, 1),
         sessions=round(len(group) / weeks, 1),
-        load=round(sum(_load(a) for a in group) / weeks, 1),
+        load=round(sum(loads.of(a)[0] for a in group) / weeks, 1),
         longest_run_m=max((a.distance_m for a in runs if a.distance_m), default=None),
         terrain={k: round(v, 1) for k, v in terrain.items() if v},
     )
@@ -559,6 +570,7 @@ def symptom_context(symptom_id: uuid.UUID, user: CurrentUser, db: DbSession) -> 
     )
     lead = [a for a in activities if lead_start <= a.local_date < onset]
     earlier = [a for a in activities if usual_start <= a.local_date < lead_start]
+    loads = Loads(db, user, activities)
     any_earlier = db.scalar(
         select(func.count())
         .select_from(Activity)
@@ -604,7 +616,7 @@ def symptom_context(symptom_id: uuid.UUID, user: CurrentUser, db: DbSession) -> 
         )
         if activity.type in RUN_TYPES:
             week.run_distance_m = round(week.run_distance_m + (activity.distance_m or 0), 1)
-        week.load = round(week.load + _load(activity), 1)
+        week.load = round(week.load + loads.of(activity)[0], 1)
 
     ratio_day = training_load(user, db, onset, onset).days
     related = db.get(Activity, symptom.activity_id) if symptom.activity_id else None
@@ -617,8 +629,8 @@ def symptom_context(symptom_id: uuid.UUID, user: CurrentUser, db: DbSession) -> 
             if related
             else None
         ),
-        before=_window(lead, LEAD_DAYS),
-        usual=_window(earlier, USUAL_WEEKS * 7) if any_earlier else None,
+        before=_window(lead, LEAD_DAYS, loads),
+        usual=_window(earlier, USUAL_WEEKS * 7, loads) if any_earlier else None,
         load_ratio=ratio_day[0].ratio if ratio_day else None,
         gear=gear_use,
         weeks=sorted(weeks.values(), key=lambda w: w.week_start),
@@ -803,12 +815,6 @@ class EfficiencyPoint(BaseModel):
     trend: float
 
 
-class MaxHeartRate(BaseModel):
-    bpm: int
-    # Worked out from age (no maximum set in the profile).
-    estimated: bool
-
-
 class WeekZones(BaseModel):
     """Running time in heart-rate zones: easy (zones 1 and 2), moderate (3), hard (4 and 5)."""
 
@@ -825,21 +831,6 @@ class RunningInsights(BaseModel):
     # Time in zones per week, from runs with heart-rate samples; empty without a max HR.
     zones: list[WeekZones]
     max_hr: MaxHeartRate | None
-
-
-def max_heart_rate(db: Session, user: User) -> MaxHeartRate | None:
-    """From the profile, else estimated from age."""
-    profile = get_profile(db, user)
-    if profile.max_hr:
-        return MaxHeartRate(bpm=profile.max_hr, estimated=False)
-    if profile.birth_date is None:
-        return None
-    today = _today(db, user)
-    born = profile.birth_date
-    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
-    if not 10 <= age <= 100:
-        return None
-    return MaxHeartRate(bpm=estimated_max_hr(age), estimated=True)
 
 
 @router.get("/running")
@@ -931,16 +922,17 @@ def running_insights(
         for key in weeks:
             zones[key] = WeekZones(week_start=key, easy_s=0, moderate_s=0, hard_s=0)
         recorded = [run for run in runs if run.local_date >= start]
-        stored = db.scalars(
-            select(ActivityStream).where(ActivityStream.activity_id.in_([r.id for r in recorded]))
+        # The time at each heart rate kept with each recording: no samples to unpack.
+        kept = db.execute(
+            select(ActivityStream.activity_id, ActivityStream.hr_seconds).where(
+                ActivityStream.activity_id.in_([r.id for r in recorded]),
+                ActivityStream.hr_seconds.is_not(None),
+            )
         )
         dates = {run.id: run.local_date for run in recorded}
-        for stream in stored:
-            columns = streams.decode(stream.data)
-            if not columns.get("hr"):
-                continue
-            seconds = zone_seconds(columns["t"], columns["hr"], max_hr.bpm)
-            week = zones[_week_start(dates[stream.activity_id], week_start)]
+        for activity_id, hr_seconds in kept:
+            seconds = histogram_zone_seconds(streams.read_hr_seconds(hr_seconds), max_hr.bpm)
+            week = zones[_week_start(dates[activity_id], week_start)]
             week.easy_s += seconds[0] + seconds[1]
             week.moderate_s += seconds[2]
             week.hard_s += seconds[3] + seconds[4]

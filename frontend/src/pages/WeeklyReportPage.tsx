@@ -124,10 +124,16 @@ function Training({ report, unit }: { report: WeekReport; unit: "km" | "mi" }) {
             ))}
           </Stack>
         )}
+        {report.estimated > 0 && (
+          <Text size="xs" c="dimmed">
+            {report.estimated} {report.estimated === 1 ? "session has" : "sessions have"} no effort, so
+            {report.estimated === 1 ? " its load is" : " their loads are"} estimated from heart rate.
+          </Text>
+        )}
         {report.unrated > 0 && (
           <Text size="xs" c="dimmed">
-            {report.unrated} {report.unrated === 1 ? "session has" : "sessions have"} no effort, so
-            {report.unrated === 1 ? " it isn't" : " they aren't"} in the load.
+            {report.unrated} {report.unrated === 1 ? "session has" : "sessions have"} no effort or heart rate,
+            so {report.unrated === 1 ? "it isn't" : "they aren't"} in the load.
           </Text>
         )}
       </Stack>

@@ -3,6 +3,9 @@ import datetime as dt
 import pytest
 from fastapi.testclient import TestClient
 
+from .recordings import fit_activity
+from .test_recordings import upload
+
 TODAY = dt.date(2026, 9, 30)
 
 
@@ -295,3 +298,33 @@ def test_running_predictions_volume_and_efficiency(client: TestClient):
     points = result["efficiency"]
     assert [p["date"] for p in points] == sorted(p["date"] for p in points) and len(points) == 3
     assert points[0]["efficiency"] == pytest.approx((10_000 / 50) / 150, abs=0.001)
+
+
+def test_a_session_without_an_effort_is_estimated_from_its_heart_rate(client: TestClient):
+    c = client
+    c.patch("/api/v1/profile", json={"max_hr": 196})
+    # Recorded, without an effort: 130 to 149 bpm over 30 minutes, 630 s below 137 (zone 2,
+    # counted as effort 3) and the rest in zone 3 (effort 5).
+    start = dt.datetime(2026, 10, 6, 7, tzinfo=dt.UTC)
+    upload(c, ("easy.fit", fit_activity(seconds=1800, start=start)))
+    # Logged by hand with only its average heart rate (zone 3), and one with nothing to go on.
+    ride = {"type": "bike", "date": "2026-10-07", "duration_s": 3600, "avg_hr": 149}
+    c.post("/api/v1/activities", json={**ride, "extra": {}})
+    yoga = {"type": "yoga", "date": "2026-10-08", "duration_s": 1800}
+    c.post("/api/v1/activities", json={**yoga, "extra": {}})
+
+    def week():
+        return c.get("/api/v1/insights/week", params={"start": "2026-10-06"}).json()
+
+    recorded = 630 / 60 * 3 + 1170 / 60 * 5
+    assert (week()["load"], week()["estimated"], week()["unrated"]) == (recorded + 5 * 60, 2, 1)
+    span = {"start": "2026-10-05", "end": "2026-10-11"}
+    [this] = [w for w in c.get("/api/v1/insights/load", params=span).json()["weeks"]]
+    assert (this["load"], this["estimated"], this["unrated"]) == (recorded + 5 * 60, 2, 1)
+    series = "training:load:all"
+    chart = c.get("/api/v1/charts/series", params={"series": series, **span, "bucket": "week"})
+    assert chart.json()["points"][-1]["value"] == recorded + 5 * 60
+
+    # Without a maximum heart rate, or a birth date to estimate it from, nothing is estimated.
+    c.patch("/api/v1/profile", json={"max_hr": None})
+    assert (week()["load"], week()["estimated"], week()["unrated"]) == (0, 0, 3)

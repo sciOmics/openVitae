@@ -10,6 +10,8 @@ import json
 import zlib
 from typing import Any
 
+from openvitae.analysis import hr_histogram
+
 Columns = dict[str, list[Any]]
 
 CHANNELS = ("t", "lat", "lon", "alt", "dist", "speed", "hr", "cad", "power", "temp")
@@ -63,6 +65,18 @@ def encode(columns: Columns) -> bytes:
 
 def decode(data: bytes) -> Columns:
     return json.loads(zlib.decompress(data))
+
+
+def hr_seconds(columns: Columns) -> dict[str, float] | None:
+    """Seconds at each heart rate, as kept with the stream (JSON, so the bpm are text); None
+    without heart rate."""
+    if not any(hr is not None for hr in columns.get("hr", [])):
+        return None
+    return {str(bpm): s for bpm, s in hr_histogram(columns["t"], columns["hr"]).items()}
+
+
+def read_hr_seconds(kept: dict[str, float]) -> dict[int, float]:
+    return {int(bpm): seconds for bpm, seconds in kept.items()}
 
 
 def downsample(columns: Columns, max_points: int) -> Columns:

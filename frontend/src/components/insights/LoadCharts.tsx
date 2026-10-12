@@ -23,9 +23,10 @@ function weekTooltip(week: LoadWeek, theme: ChartTheme): string {
     .sort((a, b) => b[1] - a[1])
     .map(([category, load]) => line(Math.round(load).toLocaleString(), CATEGORY_LABELS[category as Category] ?? category));
   const sessions = `${week.sessions} ${week.sessions === 1 ? "session" : "sessions"}`;
-  const unrated = week.unrated
-    ? `<div style="color:${theme.textSecondary};margin-top:4px">${week.unrated} without an effort, not counted</div>`
-    : "";
+  const note = (text: string) => `<div style="color:${theme.textSecondary};margin-top:4px">${text}</div>`;
+  const unrated =
+    (week.estimated ? note(`${week.estimated} without an effort, estimated from heart rate`) : "") +
+    (week.unrated ? note(`${week.unrated} without an effort or heart rate, not counted`) : "");
   return (
     `<div style="color:${theme.textSecondary};font-size:12px">Week of ${weekLabel(week.week_start)} · ${sessions}</div>` +
     line(Math.round(week.load).toLocaleString(), "load") +

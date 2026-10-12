@@ -34,6 +34,7 @@ function LoadCard({ series }: { series: LoadSeries }) {
   const latest = [...series.days].reverse().find((d) => d.ratio != null);
   const ratio = describeLoadRatio(latest?.ratio ?? null);
   const unrated = series.weeks.reduce((sum, w) => sum + w.unrated, 0);
+  const estimated = series.weeks.reduce((sum, w) => sum + w.estimated, 0);
   const anyLoad = series.weeks.some((w) => w.load > 0);
   return (
     <Card withBorder>
@@ -68,10 +69,17 @@ function LoadCard({ series }: { series: LoadSeries }) {
             No load yet: log sessions with an effort (RPE) and they show up here.
           </Text>
         )}
+        {estimated > 0 && (
+          <Text size="xs" c="dimmed">
+            {estimated} {estimated === 1 ? "session" : "sessions"} in this period had no effort, so{" "}
+            {estimated === 1 ? "its load is" : "their loads are"} estimated from heart rate. Add an effort on
+            the activity for your own.
+          </Text>
+        )}
         {unrated > 0 && (
           <Text size="xs" c="dimmed">
-            {unrated} {unrated === 1 ? "session" : "sessions"} in this period had no effort, so{" "}
-            {unrated === 1 ? "it doesn't" : "they don't"} count. Add one on the activity to count it.
+            {unrated} {unrated === 1 ? "session" : "sessions"} in this period had no effort or heart rate, so{" "}
+            {unrated === 1 ? "it doesn't" : "they don't"} count. Add an effort on the activity to count it.
           </Text>
         )}
       </Stack>

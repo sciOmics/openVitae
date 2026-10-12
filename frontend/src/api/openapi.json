@@ -13883,6 +13883,10 @@
             "type": "integer",
             "title": "Unrated"
           },
+          "estimated": {
+            "type": "integer",
+            "title": "Estimated"
+          },
           "by_category": {
             "additionalProperties": {
               "type": "number"
@@ -13897,6 +13901,7 @@
           "load",
           "sessions",
           "unrated",
+          "estimated",
           "by_category"
         ],
         "title": "LoadWeek"
@@ -21286,6 +21291,10 @@
             "type": "integer",
             "title": "Unrated"
           },
+          "estimated": {
+            "type": "integer",
+            "title": "Estimated"
+          },
           "planned": {
             "type": "integer",
             "title": "Planned"
@@ -21340,6 +21349,7 @@
           "load",
           "load_before",
           "unrated",
+          "estimated",
           "planned",
           "planned_done",
           "records",

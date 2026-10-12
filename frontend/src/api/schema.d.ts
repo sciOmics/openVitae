@@ -4070,6 +4070,8 @@ export interface components {
             sessions: number;
             /** Unrated */
             unrated: number;
+            /** Estimated */
+            estimated: number;
             /** By Category */
             by_category: {
                 [key: string]: number;
@@ -6231,6 +6233,8 @@ export interface components {
             load_before: number | null;
             /** Unrated */
             unrated: number;
+            /** Estimated */
+            estimated: number;
             /** Planned */
             planned: number;
             /** Planned Done */
