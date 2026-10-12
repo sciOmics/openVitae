@@ -13,6 +13,7 @@ import io
 import json
 import uuid
 import zipfile
+import zlib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -1226,11 +1227,24 @@ def read_upload(filename: str, content: bytes) -> Upload:
         names = {
             info.filename.rsplit("/", 1)[-1].lower(): info.filename for info in archive.infolist()
         }
-        if "manifest.json" in names:
-            manifest = json.loads(archive.read(names["manifest.json"]))
-            if manifest.get("format") != FORMAT or manifest.get("version", 0) > FORMAT_VERSION:
-                raise RowError("This file is from a newer or different app; update openVitae first")
-        files = {n: archive.read(original) for n, original in names.items() if n in TABLE_FILES}
+        try:
+            if "manifest.json" in names:
+                try:
+                    manifest = json.loads(archive.read(names["manifest.json"]))
+                except ValueError as error:  # not JSON, or not text
+                    raise RowError("The .zip's manifest.json couldn't be read") from error
+                version = manifest.get("version", 0) if isinstance(manifest, dict) else None
+                if (
+                    not isinstance(version, int)
+                    or manifest.get("format") != FORMAT
+                    or version > FORMAT_VERSION
+                ):
+                    raise RowError(
+                        "This file is from a newer or different app; update openVitae first"
+                    )
+            files = {n: archive.read(original) for n, original in names.items() if n in TABLE_FILES}
+        except (zipfile.BadZipFile, zlib.error, EOFError) as error:  # a file in it is damaged
+            raise RowError("That .zip file is damaged: download or export it again") from error
         if not files:
             raise RowError("No openVitae CSV files found in the .zip")
         return Upload(files)

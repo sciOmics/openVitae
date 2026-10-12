@@ -341,3 +341,28 @@ def test_a_zip_that_unpacks_too_far_is_refused(owner_client: TestClient, monkeyp
         refused = upload(owner_client, name, archive)
         assert refused.status_code == 422
         assert refused.json()["detail"].startswith("That file unpacks to more than")
+
+
+def test_a_damaged_zip_gets_a_reason_not_an_error(owner_client: TestClient):
+    def zipped(files: dict[str, bytes], method: int = zipfile.ZIP_STORED) -> bytes:
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", method) as archive:
+            for name, content in files.items():
+                archive.writestr(name, content)
+        return buffer.getvalue()
+
+    unreadable = zipped({"manifest.json": b"{not json", "activities.csv": b"id\n"})
+    refused = upload(owner_client, "export.zip", unreadable)
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "The .zip's manifest.json couldn't be read"
+    odd = zipped({"manifest.json": b'{"format": "openvitae-export", "version": "two"}'})
+    assert upload(owner_client, "export.zip", odd).status_code == 422
+
+    # A file in it that doesn't match its checksum, as after a broken download.
+    content = b"id,date,type\n" + b"0" * 2000
+    damaged = bytearray(zipped({"activities.csv": content}))
+    start = damaged.index(content)
+    damaged[start + 500 : start + 510] = b"x" * 10
+    refused = upload(owner_client, "export.zip", bytes(damaged))
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "That .zip file is damaged: download or export it again"

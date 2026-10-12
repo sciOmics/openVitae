@@ -5,12 +5,12 @@ import {
   Center,
   Chip,
   Container,
+  Grid,
   Group,
   Loader,
   NumberInput,
   ScrollArea,
   SegmentedControl,
-  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -97,23 +97,30 @@ function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
         <Stack gap="sm">
           <Text fw={600}>Weigh-in</Text>
           {create.isError && <Alert color="red">{create.error.message}</Alert>}
-          <SimpleGrid cols={3} spacing="xs">
-            <NumberInput
-              label={`Weight (${weight.unit})`}
-              decimalScale={1}
-              inputMode="decimal"
-              hideControls
-              {...form.getInputProps("weight")}
-            />
-            <NumberInput
-              label="Body fat (%)"
-              decimalScale={1}
-              inputMode="decimal"
-              hideControls
-              {...form.getInputProps("bodyFat")}
-            />
-            <TextInput label="Date" type="date" {...form.getInputProps("date")} />
-          </SimpleGrid>
+          {/* On a phone the date gets a row of its own: a third of the width is too narrow. */}
+          <Grid gap="xs">
+            <Grid.Col span={{ base: 6, xs: 4 }}>
+              <NumberInput
+                label={`Weight (${weight.unit})`}
+                decimalScale={1}
+                inputMode="decimal"
+                hideControls
+                {...form.getInputProps("weight")}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, xs: 4 }}>
+              <NumberInput
+                label="Body fat (%)"
+                decimalScale={1}
+                inputMode="decimal"
+                hideControls
+                {...form.getInputProps("bodyFat")}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, xs: 4 }}>
+              <TextInput label="Date" type="date" {...form.getInputProps("date")} />
+            </Grid.Col>
+          </Grid>
           <Button type="submit" loading={create.isPending}>
             Save weigh-in
           </Button>
