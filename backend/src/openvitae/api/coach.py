@@ -22,7 +22,6 @@ from openvitae.coach import (
     fill_in,
     instructions,
     model_of,
-    shared_tools,
 )
 from openvitae.config import Settings
 from openvitae.crypto import encrypt
@@ -221,7 +220,7 @@ async def test_coach(request: Request, user: CurrentUser, settings: AppSettings)
             user.id,
             "Reply with one short sentence.",
             [{"role": "user", "content": "Say that you're ready."}],
-            set(),
+            (),
         )
     except CoachFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"No answer: {error}") from None
@@ -311,7 +310,7 @@ async def ask_coach(
             user.id,
             system,
             [*history, {"role": "user", "content": question}],
-            shared_tools(entry.shared),
+            entry.shared,
         )
     except CoachFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"No answer: {error}") from None
