@@ -5,12 +5,21 @@ import type { components } from "./schema";
 export type ImportResult = components["schemas"]["ImportResult"];
 
 export type SheetPreview = components["schemas"]["SheetPreview"];
-/** Which columns hold what; sent as JSON along with the file. */
+/** Which columns hold which measurements; sent as JSON along with the file. */
 export type SheetMapping = {
   date_column: number;
   time_column: number | null;
   date_order: SheetPreview["date_order"];
   metrics: SheetPreview["metrics"];
+};
+export type ActivityField = components["schemas"]["ColumnField"]["field"];
+/** Which columns hold which activity fields, and what the type column's values mean. */
+export type SheetActivityMapping = {
+  date_column: number;
+  time_column: number | null;
+  date_order: SheetPreview["date_order"];
+  fields: SheetPreview["activity_fields"];
+  types: Record<string, string>;
 };
 export type SheetResult = components["schemas"]["SheetResult"];
 
@@ -63,15 +72,19 @@ export function usePreviewSheet() {
   });
 }
 
-/** Readings from the chosen columns; with ``dryRun``, only what would change. */
+type SheetImport =
+  | { kind: "measurements"; file: File; mapping: SheetMapping; dryRun: boolean }
+  | { kind: "activities"; file: File; mapping: SheetActivityMapping; dryRun: boolean };
+
+/** Readings or activities from the chosen columns; with ``dryRun``, only what would change. */
 export function useImportSheet() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ file, mapping, dryRun }: { file: File; mapping: SheetMapping; dryRun: boolean }) => {
+    mutationFn: ({ kind, file, mapping, dryRun }: SheetImport) => {
       const form = new FormData();
       form.append("file", file);
       form.append("mapping", JSON.stringify(mapping));
-      return send<SheetResult>(`/api/v1/import/sheet/measurements?dry_run=${dryRun}`, form);
+      return send<SheetResult>(`/api/v1/import/sheet/${kind}?dry_run=${dryRun}`, form);
     },
     onSuccess: (result) => {
       if (result.applied) return queryClient.invalidateQueries();

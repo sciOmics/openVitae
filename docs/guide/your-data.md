@@ -33,18 +33,19 @@ A workbook is read sheet by sheet, each found by its name:
 
 Columns are found by their headers, so their order doesn't matter, and columns openVitae works out itself (rolling averages, BMI, pace) are skipped. Weights typed as formulas in pounds (`=160.5/2.2`) are converted exactly, and "NA" or "Not measured" become empty. The preview lists what was guessed, such as an activity's type from its name, so you can check before importing.
 
-### Measurements from another app
+### From another app
 
 <img src="images/measurements-import.png" width="300" alt="Importing weigh-ins from a scale app's CSV file: the columns and what each holds">
 
-**Settings → Your data → Measurements from another app…** takes weigh-ins and other readings from any app's CSV file or spreadsheet:
+**Settings → Your data → From another app…** takes weigh-ins and other readings, or activities, from any app's CSV file or spreadsheet, such as a scale app's export or a running app's list of activities:
 
 1. Choose the file. Commas, semicolons and tabs all work.
-2. Check what openVitae guessed from the column names: which column is the date (and the time, if it's separate), how dates are written (year, month or day first), and what each other column holds, in which unit (kilograms or pounds, centimetres or inches, hours or minutes). Change anything that's wrong, or leave a column out.
-3. **Check** shows how many readings it would add and lists any problems by line.
-4. **Import** saves them.
+2. Check what openVitae guessed: whether the file holds **Measurements** or **Activities**, which column is the date (and the time, if it's separate), how dates are written (year, month or day first), and what each other column holds, in which unit. For measurements, that's kilograms or pounds, centimetres or inches, hours or minutes. For activities, it's the type, title, duration and moving time (written like 1:02:03, or in seconds, minutes or hours), distance (km, miles or metres), climb, heart rate, calories, cadence, effort and notes. Change anything that's wrong, or leave a column out.
+3. For activities, check what each kind in the type column becomes: "Ride" a bike ride, "Weight Training" strength training, and so on. Anything unrecognised starts as Other.
+4. **Check** shows how many it would add and lists any problems by line.
+5. **Import** saves them.
 
-Each reading is known by its measurement and time, so importing the same file, or a later export that overlaps it, adds only what's new.
+Each reading is known by its measurement and time, and each activity by its row, so importing the same file, or a later export that overlaps it, adds only what's new. An activity you have already, logged by hand or from a watch, is left out, and the check says how many were.
 
 ### Recordings
 

@@ -2251,6 +2251,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/import/sheet/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Sheet Activities
+         * @description Activities from the chosen columns. Nothing is saved unless every row is valid; each is
+         *     known by its row, so importing the same file again changes nothing, and one that's here
+         *     already from elsewhere is left out.
+         */
+        post: operations["import_sheet_activities_api_v1_import_sheet_activities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2566,6 +2588,19 @@ export interface components {
              */
             file: string;
         };
+        /** Body_import_sheet_activities_api_v1_import_sheet_activities_post */
+        Body_import_sheet_activities_api_v1_import_sheet_activities_post: {
+            /**
+             * File
+             * @description A CSV file or a spreadsheet (.xlsx)
+             */
+            file: string;
+            /**
+             * Mapping
+             * @description Which columns hold what: a SheetActivityMapping
+             */
+            mapping: string;
+        };
         /** Body_import_sheet_measurements_api_v1_import_sheet_measurements_post */
         Body_import_sheet_measurements_api_v1_import_sheet_measurements_post: {
             /**
@@ -2801,6 +2836,18 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** ColumnField */
+        ColumnField: {
+            /** Column */
+            column: number;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "type" | "title" | "duration_s" | "moving_s" | "distance_m" | "elevation_gain_m" | "avg_hr" | "max_hr" | "calories" | "avg_cadence" | "rpe" | "notes";
+            /** Unit */
+            unit?: string | null;
+        };
         /** ColumnMetric */
         ColumnMetric: {
             /** Column */
@@ -2809,6 +2856,25 @@ export interface components {
             metric: string;
             /** Unit */
             unit?: string | null;
+        };
+        /** ColumnValue */
+        ColumnValue: {
+            /** Value */
+            value: string;
+            /** Count */
+            count: number;
+            /** Type */
+            type: string;
+        };
+        /**
+         * ColumnValues
+         * @description A column's different values, for one that has only a few (a column of kinds).
+         */
+        ColumnValues: {
+            /** Column */
+            column: number;
+            /** Values */
+            values: components["schemas"]["ColumnValue"][];
         };
         /** DataKindOut */
         DataKindOut: {
@@ -5429,6 +5495,12 @@ export interface components {
             date_order: "ymd" | "mdy" | "dmy";
             /** Metrics */
             metrics: components["schemas"]["ColumnMetric"][];
+            /** Activity Time Column */
+            activity_time_column: number | null;
+            /** Activity Fields */
+            activity_fields: components["schemas"]["ColumnField"][];
+            /** Values */
+            values: components["schemas"]["ColumnValues"][];
         };
         /** SheetResult */
         SheetResult: {
@@ -5444,6 +5516,8 @@ export interface components {
             errors: string[];
             /** Error Count */
             error_count: number;
+            /** Skipped */
+            skipped: number;
         };
         /**
          * SlotIn
@@ -11273,6 +11347,42 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_import_sheet_measurements_api_v1_import_sheet_measurements_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_sheet_activities_api_v1_import_sheet_activities_post: {
+        parameters: {
+            query?: {
+                /** @description Only report what would change */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_sheet_activities_api_v1_import_sheet_activities_post"];
             };
         };
         responses: {

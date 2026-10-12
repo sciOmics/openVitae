@@ -118,3 +118,108 @@ def test_mappings_and_files_are_checked(owner_client: TestClient):
     assert beyond.status_code == 422
     empty = send(c, b"Date,Weight\n")
     assert empty.json()["detail"].startswith("The file needs a row of column names")
+
+
+# An export from a running app: dates with times, durations in seconds, distances in km.
+LOG = (
+    b"Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Max Heart Rate,"
+    b"Moving Time,Elevation Gain,Average Heart Rate,Calories,Relative Effort\n"
+    b'7,"Oct 4, 2026, 7:12:05 AM",Lakeside loop,Run,2914,9.42,,2861,41.7,137,612,\n'
+    b'8,"Oct 5, 2026, 6:30:00 PM",Commute,Ride,1530,11.8,,1488,52.6,,301,\n'
+    b'9,"Oct 6, 2026, 12:05:00 PM",Lunch lift,Weight Training,2700,0,,,,,,\n'
+)
+# One from a watch maker's site: durations like clocks, "--" for nothing.
+WATCH = (
+    b"Activity Type,Date,Title,Distance,Calories,Time,Avg HR,Max HR,Total Ascent\n"
+    b"Running,2026-10-07 06:45:10,Easy morning,8.15,540,00:47:21,129,,46.2\n"
+    b"Strength Training,2026-10-08 17:30:00,Upper,0.00,250,00:42:10,96,,--\n"
+)
+
+
+def send_activities(client: TestClient, content: bytes, mapping: dict, *, dry_run=True):
+    return client.post(
+        "/api/v1/import/sheet/activities",
+        params={"dry_run": str(dry_run).lower()},
+        files={"file": ("log.csv", content, "application/octet-stream")},
+        data={"mapping": json.dumps(mapping)},
+    )
+
+
+def activity_mapping(preview: dict, **types: str) -> dict:
+    return {
+        "date_column": preview["date_column"],
+        "time_column": preview["activity_time_column"],
+        "date_order": preview["date_order"],
+        "fields": preview["activity_fields"],
+        "types": types,
+    }
+
+
+def test_activities_from_another_app_go_in_once(owner_client: TestClient):
+    c = owner_client
+    c.patch("/api/v1/profile", json={"timezone": "UTC"})
+    preview = send(c, LOG).json()
+    assert (preview["date_column"], preview["activity_time_column"]) == (1, None)  # in the date
+    assert {f["field"]: (f["column"], f["unit"]) for f in preview["activity_fields"]} == {
+        "title": (2, None),
+        "type": (3, None),
+        "duration_s": (4, "s"),
+        "distance_m": (5, "km"),
+        "max_hr": (6, None),
+        "moving_s": (7, "s"),
+        "elevation_gain_m": (8, "m"),
+        "avg_hr": (9, None),
+        "calories": (10, None),
+    }
+    [kinds] = [v["values"] for v in preview["values"] if v["column"] == 3]
+    assert [(k["value"], k["type"]) for k in kinds] == [
+        ("Ride", "bike"),
+        ("Run", "run"),
+        ("Weight Training", "strength"),
+    ]
+
+    mapping = activity_mapping(preview)
+    checked = send_activities(c, LOG, mapping).json()
+    assert (checked["applied"], checked["added"], checked["error_count"]) == (False, 3, 0)
+    assert c.get("/api/v1/activities").json() == []  # a check saves nothing
+    done = send_activities(c, LOG, mapping, dry_run=False).json()
+    assert (done["applied"], done["added"]) == (True, 3)
+    run = next(a for a in c.get("/api/v1/activities").json() if a["type"] == "run")
+    when = ("2026-10-04", "07:12:05")
+    assert (run["date"], run["start_time"], run["title"]) == (*when, "Lakeside loop")
+    found = (run["duration_s"], run["moving_s"], run["distance_m"], run["elevation_gain_m"])
+    assert found == (2914, 2861, 9420, 41.7)
+    assert (run["avg_hr"], run["calories"]) == (137, 612)
+    again = send_activities(c, LOG, mapping, dry_run=False).json()
+    assert (again["added"], again["updated"], again["unchanged"]) == (0, 0, 3)
+
+    # A kind chosen otherwise: rides become walks (say), on importing again.
+    walks = send_activities(c, LOG, activity_mapping(preview, Ride="walk"), dry_run=False).json()
+    assert (walks["updated"], walks["unchanged"]) == (1, 2)
+
+
+def test_activities_already_here_are_left_out(owner_client: TestClient):
+    c = owner_client
+    c.patch("/api/v1/profile", json={"timezone": "UTC"})
+    by_hand = {"type": "run", "date": "2026-10-07", "distance_m": 8150, "rpe": 3, "extra": {}}
+    c.post("/api/v1/activities", json=by_hand)
+    preview = send(c, WATCH).json()
+    fields = {f["field"]: f["unit"] for f in preview["activity_fields"]}
+    assert (fields["duration_s"], fields["distance_m"]) == ("time", "km")
+    done = send_activities(c, WATCH, activity_mapping(preview), dry_run=False).json()
+    assert (done["applied"], done["added"], done["skipped"], done["error_count"]) == (True, 1, 1, 0)
+    lift = next(a for a in c.get("/api/v1/activities").json() if a["type"] == "strength")
+    assert (lift["duration_s"], lift["avg_hr"], lift["elevation_gain_m"]) == (2530, 96, None)
+    assert len(c.get("/api/v1/activities").json()) == 2  # the run logged by hand stays as it was
+
+
+def test_activity_problems_are_given_by_line(owner_client: TestClient):
+    c = owner_client
+    bad = WATCH.replace(b"00:47:21", b"about an hour").replace(b",96,", b",960,")
+    preview = send(c, bad).json()
+    checked = send_activities(c, bad, activity_mapping(preview)).json()
+    assert checked["applied"] is False and checked["error_count"] == 2
+    assert checked["errors"][0] == "Line 2, Time: not a duration ('about an hour')"
+    assert checked["errors"][1].startswith("Line 3: avg_hr")
+    unknown = {**activity_mapping(preview), "types": {"Running": "parkour"}}
+    assert send_activities(c, bad, unknown).status_code == 422

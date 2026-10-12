@@ -259,8 +259,8 @@ test("the user guide's screenshots", async ({ page }) => {
 
   await page.goto("/settings");
   await shot("settings");
-  await page.getByRole("button", { name: "Measurements from another app…" }).click();
-  const sheet = page.getByRole("dialog", { name: "Measurements from another app" });
+  await page.getByRole("button", { name: "From another app…" }).click();
+  const sheet = page.getByRole("dialog", { name: "From another app" });
   const chooser = page.waitForEvent("filechooser");
   await sheet.getByRole("button", { name: "Choose a file…" }).click();
   const csv = ["Date,Weight (lb),Body Fat %", `${localDate(-120)},183.6,24.2`, `${localDate(-119)},183.2,`].join("\n");

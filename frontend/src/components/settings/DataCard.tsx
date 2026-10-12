@@ -71,9 +71,9 @@ export function DataCard() {
           training spreadsheet (.xlsx with sheets like Runs, Body and Plan) to bring in your
           history. Importing never deletes anything, and the same file imported twice changes
           nothing. Recordings from a watch or app (FIT, GPX, TCX) are imported on the Activities
-          page, or by putting them in the import folder on your server. Weigh-ins and other
-          measurements from another app's CSV file or spreadsheet come in with the columns you
-          choose.
+          page, or by putting them in the import folder on your server. Weigh-ins, other
+          measurements and activities from another app's CSV file or spreadsheet come in with the
+          columns you choose.
         </Text>
         <Group>
           <Button component="a" href="/api/v1/export" variant="default" leftSection={<IconDownload size={16} />}>
@@ -90,7 +90,7 @@ export function DataCard() {
             )}
           </FileButton>
           <Button variant="default" leftSection={<IconTableImport size={16} />} onClick={() => setSheet(true)}>
-            Measurements from another app…
+            From another app…
           </Button>
         </Group>
         <SheetImportModal opened={sheet} onClose={() => setSheet(false)} />
