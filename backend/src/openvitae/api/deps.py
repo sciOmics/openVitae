@@ -13,7 +13,7 @@ from openvitae.catalog import bind_user_catalog
 from openvitae.config import Settings
 from openvitae.models import AccessToken, AuthSession, User
 from openvitae.models.base import utcnow
-from openvitae.security import hash_token, verify_password
+from openvitae.security import DEVICE_COOKIE, hash_token, known_device, verify_password
 from openvitae.services.accounts import verify_second_factor
 from openvitae.services.catalog import load_user_catalog
 
@@ -144,13 +144,23 @@ def too_many_attempts(retry_after: int) -> HTTPException:
     )
 
 
+def failure_key(request: Request, key: str, username: str) -> str:
+    """Whose failed attempts count together, from ``key`` (a username or an address). A
+    device that signed in as ``username`` before counts on its own, so someone else's
+    guesses can't lock it out; any other device counts with the rest."""
+    secrets_dir = request.app.state.settings.secrets_dir
+    device = known_device(secrets_dir, username, request.cookies.get(DEVICE_COOKIE))
+    return f"{key} {device}" if device else key
+
+
 def require_password(request: Request, user: User, password: str) -> None:
     """Re-check the password before a sensitive change. Failures count toward throttling."""
     throttle = request.app.state.login_throttle_by_user
-    if wait := throttle.retry_after(user.username):
+    key = failure_key(request, user.username, user.username)
+    if wait := throttle.retry_after(key):
         raise too_many_attempts(wait)
     if not verify_password(user.password_hash, password):
-        throttle.record_failure(user.username)
+        throttle.record_failure(key)
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Incorrect password")
 
 
@@ -159,8 +169,9 @@ def require_second_factor(
 ) -> None:
     """Re-check an authenticator or recovery code before a sensitive change."""
     throttle = request.app.state.two_factor_throttle
-    if wait := throttle.retry_after(user.username):
+    key = failure_key(request, user.username, user.username)
+    if wait := throttle.retry_after(key):
         raise too_many_attempts(wait)
     if not verify_second_factor(db, user, code, settings):
-        throttle.record_failure(user.username)
+        throttle.record_failure(key)
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Incorrect code")

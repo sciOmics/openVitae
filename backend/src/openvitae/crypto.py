@@ -4,6 +4,8 @@ The key lives in ``<data>/secrets/server.key``, so a leaked database file or nig
 doesn't expose secrets such as two-factor seeds. Back up the whole data folder, key included.
 """
 
+import hashlib
+import hmac
 import os
 from functools import cache
 from pathlib import Path
@@ -50,3 +52,15 @@ def decrypt(secrets_dir: Path, token: str) -> str:
             "Restore the key from the same backup as the database, or run "
             "`openvitae disable-2fa <username>`."
         ) from error
+
+
+@cache
+def _signing_key(secrets_dir: Path, purpose: str) -> bytes:
+    return hmac.new(_load_or_create_key(secrets_dir), purpose.encode(), hashlib.sha256).digest()
+
+
+def sign(secrets_dir: Path, purpose: str, message: str) -> str:
+    """A signature of ``message`` that only this server can make, with a key of its own for
+    each ``purpose`` (derived from the server key)."""
+    key = _signing_key(secrets_dir, purpose)
+    return hmac.new(key, message.encode(), hashlib.sha256).hexdigest()

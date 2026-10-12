@@ -1,16 +1,20 @@
 """Password hashing, session tokens, sign-in throttling and pending two-factor sign-ins."""
 
 import hashlib
+import hmac
 import secrets
 import threading
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import deque
 from dataclasses import dataclass
 from functools import cache
+from pathlib import Path
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
+
+from openvitae.crypto import sign
 
 _hasher = PasswordHasher()  # argon2id with the library's recommended parameters
 
@@ -52,25 +56,32 @@ class LoginThrottle:
     """Counts failed sign-ins per key in a sliding window.
 
     Kept in memory: the app runs as a single process, and a restart clearing the counters is fine.
+    Only keys with recent failures are kept, so guesses at many names can't fill the memory.
     """
+
+    # Past this many keys, the ones whose failures have all expired are dropped.
+    SWEEP_ABOVE = 1000
 
     def __init__(self, max_failures: int, window_seconds: float) -> None:
         self.max_failures = max_failures
         self.window_seconds = window_seconds
-        self._failures: defaultdict[str, deque[float]] = defaultdict(deque)
+        self._failures: dict[str, deque[float]] = {}
         self._lock = threading.Lock()
 
-    def _prune(self, key: str, now: float) -> deque[float]:
-        failures = self._failures[key]
+    def _recent(self, key: str, now: float) -> deque[float]:
+        """The key's failures within the window (forgetting the key when there are none)."""
+        failures = self._failures.get(key, deque())
         while failures and failures[0] <= now - self.window_seconds:
             failures.popleft()
+        if not failures:
+            self._failures.pop(key, None)
         return failures
 
     def retry_after(self, key: str) -> int | None:
         """Seconds until ``key`` may try again, or None if it isn't blocked."""
         with self._lock:
             now = time.monotonic()
-            failures = self._prune(key, now)
+            failures = self._recent(key, now)
             if len(failures) < self.max_failures:
                 return None
             return max(1, int(failures[0] + self.window_seconds - now))
@@ -78,11 +89,32 @@ class LoginThrottle:
     def record_failure(self, key: str) -> None:
         with self._lock:
             now = time.monotonic()
-            self._prune(key, now).append(now)
+            failures = self._recent(key, now)
+            failures.append(now)
+            self._failures[key] = failures
+            if len(self._failures) > self.SWEEP_ABOVE:
+                for other in list(self._failures):
+                    self._recent(other, now)
 
     def reset(self, key: str) -> None:
         with self._lock:
             self._failures.pop(key, None)
+
+
+DEVICE_COOKIE = "openvitae_device"
+
+
+def new_device_token(secrets_dir: Path, username: str) -> str:
+    """For a browser that just signed in as ``username``: proof of that for next time."""
+    nonce = secrets.token_urlsafe(16)
+    return f"{nonce}.{sign(secrets_dir, 'device', f'{username}|{nonce}')}"
+
+
+def known_device(secrets_dir: Path, username: str, token: str | None) -> str | None:
+    """The device's id, if ``token`` shows it signed in as ``username`` before."""
+    nonce, _, signature = (token or "").partition(".")
+    expected = sign(secrets_dir, "device", f"{username}|{nonce}")
+    return nonce if nonce and hmac.compare_digest(signature, expected) else None
 
 
 @dataclass
