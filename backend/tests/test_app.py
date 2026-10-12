@@ -134,3 +134,15 @@ def test_the_interactive_api_docs_are_off_unless_wanted(client: TestClient, sett
     with TestClient(create_app(settings)) as wanted:
         docs = wanted.get("/api/docs")
         assert docs.status_code == 200 and "swagger" in docs.text.lower()
+
+
+def test_responses_are_compressed_when_worth_it(web_client: TestClient):
+    static = web_client.app.state.settings.static_dir
+    (static / "assets" / "big-abc123.js").write_text("const value = 'openVitae';\n" * 200)
+    script = web_client.get("/assets/big-abc123.js")
+    assert script.headers["content-encoding"] == "gzip"
+    assert script.text.count("openVitae") == 200  # unpacked as it arrives
+    assert web_client.get("/api/openapi.json").headers["content-encoding"] == "gzip"
+    assert "content-encoding" not in web_client.get("/api/health").headers  # too small to bother
+    plain = web_client.get("/assets/big-abc123.js", headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers
