@@ -255,7 +255,7 @@ So far, barcodes: typed, or scanned with the camera. The browser's own barcode r
 
 ## 7. API
 
-- JSON REST under `/api/v1`, documented by the generated OpenAPI schema (browsable at `/api/docs`).
+- JSON REST under `/api/v1`, documented by the generated OpenAPI schema at `/api/openapi.json`. Browsing it at `/api/docs` is off by default (`OPENVITAE_API_DOCS_ENABLED`): that page loads Swagger UI from a CDN, and on the app's own origin a compromised copy could read a signed-in browser's data.
 - The web app authenticates with a session cookie. Scripts and MCP clients use personal access tokens (Bearer), which are scoped and revocable.
 - Creates are idempotent. Clients may send the record's UUID, and repeating a request returns the existing record. This is what makes offline logging safe to retry.
 - List endpoints are paginated by time with cursors.

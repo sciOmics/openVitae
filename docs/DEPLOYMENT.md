@@ -92,7 +92,7 @@ curl -X POST -H "Authorization: Bearer ovt_…" -H "Content-Type: application/js
   https://fitness.example.com/api/v1/measurements
 ```
 
-In the Shortcuts app, use "Get contents of URL" with the same header. The API is described at `/api/docs` on your server.
+In the Shortcuts app, use "Get contents of URL" with the same header. The API is described at `/api/openapi.json` on your server; with `OPENVITAE_API_DOCS_ENABLED=true` you can also browse it at `/api/docs`.
 
 Assistants that speak MCP (the Model Context Protocol), such as Claude, can read your data through `https://fitness.example.com/mcp` with a read-only token. In Claude Code, for example:
 
@@ -211,7 +211,7 @@ sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 | `OPENVITAE_SESSION_MAX_DAYS` | `90` | Sign out after this many days regardless |
 | `OPENVITAE_BACKUP_HOUR` | `3` | Hour of the nightly backup |
 | `OPENVITAE_BACKUP_KEEP` | `14` | Number of nightly backups to keep |
-| `OPENVITAE_API_DOCS_ENABLED` | `true` | Serve interactive API docs at `/api/docs` |
+| `OPENVITAE_API_DOCS_ENABLED` | `false` | Serve interactive API docs at `/api/docs`. The page loads Swagger UI from a CDN, so turn it on only while you need it |
 | `OPENVITAE_IMPORT_INTERVAL_MINUTES` | `5` | How often the import folder is checked; `0` turns it off |
 | `OPENVITAE_GARMIN_SYNC_MINUTES` | `60` | How often linked Garmin Connect accounts are synced; `0` turns it off |
 | `OPENVITAE_GARMIN_REQUEST_DELAY_S` | `1.0` | Seconds between requests to Garmin Connect |
