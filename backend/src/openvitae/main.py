@@ -22,6 +22,7 @@ from openvitae.security import LoginThrottle, TwoFactorChallenges, new_setup_cod
 from openvitae.services.food_lookup import get_json as food_lookup_get
 from openvitae.services.garmin import GarminLogins, open_session
 from openvitae.services.notify import send as send_notification
+from openvitae.services.recordings import missing_samples, rebuild_samples
 from openvitae.web import mount_web_app
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         _announce_setup_code(session_factory, app.state.setup_code)
+        with session_factory() as db:
+            restored_lean = missing_samples(db)
+        if restored_lean:  # a lean backup was restored: its samples come from the files
+            app.state.run_background(
+                lambda: rebuild_samples(settings.files_dir, background_sessions)
+            )
         scheduler = (
             start_scheduler(settings, background_sessions, app.state)
             if settings.scheduler_enabled

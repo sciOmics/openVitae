@@ -23,8 +23,8 @@ from typing import IO, Any, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, sessionmaker
 
 from openvitae.api.profile import get_profile
 from openvitae.catalog import activity_types
@@ -615,6 +615,56 @@ def separate_recording(
     link_activity(db, original)
     link_activity(db, separated)
     return original, separated
+
+
+def _session_of(sessions: list[ParsedActivity], activity: Activity) -> ParsedActivity | None:
+    """The session of a recording that an activity came from: the only one, or the one that
+    started when it did."""
+    if len(sessions) == 1:
+        return sessions[0]
+    if activity.start_at is None:
+        return None
+    start = activity.start_at.replace(tzinfo=dt.UTC)
+    return min(sessions, key=lambda s: abs(s.start_at - start), default=None)
+
+
+def missing_samples(db: Session) -> bool:
+    return (
+        db.scalar(
+            select(ActivityStream.activity_id).where(func.length(ActivityStream.data) == 0).limit(1)
+        )
+        is not None
+    )
+
+
+def rebuild_samples(files_dir: Path, session_factory: sessionmaker) -> int:
+    """Samples left out of a lean backup (see backup.create_backup), rebuilt from their original
+    files once it's been restored. Returns how many were."""
+    rebuilt = 0
+    with session_factory() as db:
+        empty = db.scalars(select(ActivityStream).where(func.length(ActivityStream.data) == 0))
+        for stream in list(empty):
+            file = db.get(ActivityFile, stream.file_id) if stream.file_id else None
+            activity = db.get(Activity, stream.activity_id)
+            if file is None or activity is None:
+                continue
+            try:
+                content = (files_dir / file.path).read_bytes()
+                sessions = parse(
+                    file.kind, content, fallback_id=f"{file.kind}:sha-{file.sha256[:24]}"
+                )
+            except (OSError, FileProblem) as error:
+                log.warning("Couldn't rebuild the samples of %s: %s", file.path, error)
+                continue
+            parsed = _session_of(sessions, activity)
+            if parsed is None or len(parsed.samples.get("t", [])) < 2:
+                continue
+            stream.data = streams.encode(parsed.samples)
+            db.commit()  # one at a time: there can be many
+            rebuilt += 1
+    if rebuilt:
+        log.info("Rebuilt the samples of %d recordings from their original files", rebuilt)
+    return rebuilt
 
 
 def remove_files(files_dir: Path, paths: list[str]) -> None:

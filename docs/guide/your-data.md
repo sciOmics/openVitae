@@ -52,4 +52,4 @@ Recordings from a watch (FIT, GPX, TCX) are imported on the Activities tab; see 
 
 ## Backups
 
-The server makes a backup of the database every night and keeps the last two weeks. Whoever runs the server should also copy its data folder somewhere safe, encrypted, because it holds health data; see [Deploying](../DEPLOYMENT.md#backups). An export now and then is a good backup of your own, too.
+The server makes a backup of the database every night and keeps the last two weeks (without the recordings' samples, which it rebuilds from their original files after a restore). Whoever runs the server should also copy its data folder somewhere safe, encrypted, because it holds health data; see [Deploying](../DEPLOYMENT.md#backups). An export now and then is a good backup of your own, too.

@@ -557,3 +557,43 @@ def test_time_in_zones_per_week_from_recorded_runs(client: TestClient):
     assert week["easy_s"] == pytest.approx(900, abs=60)
     assert week["moderate_s"] == pytest.approx(900, abs=60)
     assert week["hard_s"] == 0
+
+
+def test_a_lean_backup_leaves_out_samples_that_the_files_bring_back(client: TestClient):
+    import sqlite3
+    import uuid
+
+    from sqlalchemy import update
+
+    from openvitae.backup import create_backup
+    from openvitae.models import ActivityStream
+
+    c = client
+    [outcome] = upload(c, ("run.fit", fit_activity(seconds=600)))
+    activity_id = uuid.UUID(outcome["activity_id"])
+    state = c.app.state
+    settings = state.settings
+    with state.session_factory() as db:
+        samples = db.get(ActivityStream, activity_id).data
+
+    def kept(backup: Path) -> list[int]:
+        with sqlite3.connect(backup) as db:
+            return [n for (n,) in db.execute("SELECT length(data) FROM activity_streams")]
+
+    lean = create_backup(settings.db_path, settings.backups_dir, "nightly", lean=True)
+    full = create_backup(settings.db_path, settings.backups_dir, "manual")
+    assert kept(lean) == [0] and kept(full) == [len(samples)]
+    assert lean.stat().st_size < full.stat().st_size
+
+    # Restored from the lean one: until the samples are rebuilt, there are none to show...
+    with state.session_factory() as db:
+        db.execute(update(ActivityStream).values(data=b""))
+        db.commit()
+        assert recordings.missing_samples(db)
+    stream = c.get(f"/api/v1/activities/{activity_id}/stream")
+    assert stream.status_code == 200
+    # ...then the original file brings them back as they were.
+    assert recordings.rebuild_samples(settings.files_dir, state.session_factory) == 1
+    with state.session_factory() as db:
+        assert db.get(ActivityStream, activity_id).data == samples
+        assert not recordings.missing_samples(db)

@@ -64,7 +64,8 @@ def encode(columns: Columns) -> bytes:
 
 
 def decode(data: bytes) -> Columns:
-    return json.loads(zlib.decompress(data))
+    # Empty after a lean backup was restored, until the samples are rebuilt from the original file.
+    return json.loads(zlib.decompress(data)) if data else {}
 
 
 def hr_seconds(columns: Columns) -> dict[str, float] | None:
