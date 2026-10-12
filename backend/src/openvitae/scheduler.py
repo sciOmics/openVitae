@@ -18,7 +18,8 @@ from openvitae.services.weather import look_up_weather
 
 
 def nightly_backup(settings: Settings) -> None:
-    create_backup(settings.db_path, settings.backups_dir, label="nightly")
+    # Without recordings' samples, which their original files rebuild after a restore.
+    create_backup(settings.db_path, settings.backups_dir, label="nightly", lean=True)
     prune_backups(settings.backups_dir, label="nightly", keep=settings.backup_keep)
 
 

@@ -180,13 +180,13 @@ On older Container Manager versions, the command is `docker-compose` instead of 
 
 ## Backups
 
-- Every night at 03:00 (container time zone), a consistent snapshot of the database is written to `data/backups`; the last 14 are kept.
+- Every night at 03:00 (container time zone), a consistent snapshot of the database is written to `data/backups`; the last 14 are kept. To keep them small, they leave out the second-by-second samples of recordings, most of the database's size: after a restore, the server rebuilds them from the original files in `data/files` by itself. The snapshot taken before an upgrade changes the database, and `backup` below, are complete.
 - Add `/volume1/docker/openvitae/data` to a Hyper Backup task with client-side encryption enabled, because it contains health data.
 - Back up the whole folder, not just the database. `data/files` holds your original activity recordings, which the nightly snapshots don't include. `data/secrets/server.key` decrypts the two-factor secrets stored in the database. A database restored without its key can't check two-factor codes; if that happens, use `disable-2fa` below.
 - **To restore:**
   1. Stop the project.
   2. Replace `data/openvitae.db` with a backup file, and delete `openvitae.db-wal` and `openvitae.db-shm` if they exist.
-  3. Start the project again.
+  3. Start the project again. After a nightly backup, the recordings' samples (maps, charts) come back within a few minutes, rebuilt from `data/files`; the log says when.
 
 ## Maintenance commands
 
