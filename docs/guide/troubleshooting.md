@@ -12,6 +12,8 @@
 
 **It looks like an older version after an update:** the app updates itself in the background. Close it completely and open it again.
 
+**"openVitae was updated" or "Something went wrong" on a screen:** tap **Reload**. A workout in progress is kept on your phone, so nothing is lost.
+
 **Times or "today" look wrong:** check the time zone in [Settings](settings-and-security.md#profile-and-units). It decides when your day starts.
 
 ## Workouts and activities
