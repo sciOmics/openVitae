@@ -11,6 +11,7 @@ import csv
 import datetime as dt
 import io
 import json
+import re
 import uuid
 import zipfile
 import zlib
@@ -96,6 +97,8 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
 - Recipes are foods with "makes" (how many servings); recipe_ingredients.csv lists what goes
   in them, with the numbers for the amount used.
+- Text starting with =, +, -, @ or ' then one of those has a ' in front, so a spreadsheet app
+  shows it as text instead of running it as a formula. Importing takes the ' off again.
 
 To restore or move your data, import this .zip (or any single .csv from it) in
 Settings -> Your data. Rows are matched by id, so importing the same file twice changes nothing.
@@ -139,9 +142,17 @@ class Context:
 # --- Writing -------------------------------------------------------------------------------
 
 
+# Text that a spreadsheet app would take for a formula, and run, when the file is opened in it:
+# it's written with a ' in front, which the app shows as text, and importing takes one off. Text
+# already starting with ' and a formula character gets one more, so a round trip changes nothing.
+FORMULA_LIKE = re.compile(r"'*[=+\-@\t\r]")
+
+
 def _cell(value: Any) -> str:
     if value is None:
         return ""
+    if isinstance(value, str) and FORMULA_LIKE.match(value):
+        return f"'{value}"
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, (list, dict)):
@@ -167,6 +178,8 @@ def _clean(raw: dict[str | None, Any], json_columns: Iterable[str] = ()) -> dict
             continue
         key = key.strip()
         value = value.strip() if isinstance(value, str) else value
+        if isinstance(value, str) and value.startswith("'") and FORMULA_LIKE.match(value[1:]):
+            value = value[1:]  # written as text for spreadsheet apps (see _cell)
         row[key] = None if value == "" else value
     for column in json_columns:
         if row.get(column) is not None:
