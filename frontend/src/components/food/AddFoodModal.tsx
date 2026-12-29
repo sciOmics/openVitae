@@ -1,6 +1,8 @@
 import {
+  ActionIcon,
   Alert,
   Button,
+  Card,
   Group,
   Modal,
   NumberInput,
@@ -13,78 +15,107 @@ import {
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
-import { IconBarcode } from "@tabler/icons-react";
+import { IconBarcode, IconTrash, IconX } from "@tabler/icons-react";
 import { useCallback, useState } from "react";
 import type { Food, FoodInput } from "../../api/client";
 import { useCoachSettings, useEstimateMeal, useReadFoodLabel } from "../../api/coach";
 import {
   useBarcodeLookup,
+  useCreateEntries,
   useCreateEntry,
   useCreateFood,
+  useDeleteSavedMeal,
   useFoods,
   useRecentFoods,
+  useSavedMeals,
   useUsdaSearch,
 } from "../../api/food";
 import { canScan } from "../../lib/barcode";
-import { amount, MEALS, type Meal } from "../../lib/food";
+import {
+  amount,
+  entryOfPick,
+  MEALS,
+  pickedNumbers,
+  pickFood,
+  pickItem,
+  pickQuick,
+  type Meal,
+  type PickedFood,
+} from "../../lib/food";
 import { PhotoButton } from "../coach/PhotoButton";
 import { BarcodeScanner } from "./BarcodeScanner";
 import { FoodRow } from "./FoodRow";
 
-type Mode = "recent" | "search" | "new" | "quick";
+type Mode = "recent" | "search" | "meals" | "new" | "quick";
 
 const blank = (value: number | string) => value === "" || value === null;
 const grams = (value: number | string) => (blank(value) ? null : Number(value));
 
-/** How many servings of a picked food, then it's logged. */
-function Servings({
-  food,
-  initial,
+/** The foods picked so far, each with its servings, and Add for all of them. */
+function Picked({
+  picks,
   saving,
+  onChange,
   onAdd,
-  onBack,
 }: {
-  food: Food;
-  initial: number;
+  picks: PickedFood[];
   saving: boolean;
-  onAdd: (servings: number) => void;
-  onBack: () => void;
+  onChange: (picks: PickedFood[]) => void;
+  onAdd: () => void;
 }) {
-  const [servings, setServings] = useState<number | string>(initial);
-  const count = Number(servings) || 0;
+  const total = picks.reduce((sum, p) => sum + pickedNumbers(p).calories, 0);
+  const ready = picks.every((p) => Number(p.servings) > 0);
+  const set = (key: string, servings: number | string) =>
+    onChange(picks.map((p) => (p.key === key ? { ...p, servings } : p)));
   return (
-    <Stack>
-      <div>
-        <Text fw={500}>{food.name}</Text>
-        <Text size="sm" c="dimmed">
-          {food.serving}: {amount(food.calories, "kcal")} kcal
-          {food.protein_g != null && ` · ${amount(food.protein_g, "g")} g protein`}
-        </Text>
-      </div>
-      <NumberInput
-        label="Servings"
-        min={0.25}
-        max={100}
-        step={0.25}
-        decimalScale={2}
-        value={servings}
-        onChange={setServings}
-        data-autofocus
-      />
-      <Text size="sm">{count > 0 && `${amount(food.calories * count, "kcal")} kcal`}</Text>
-      <Group>
-        <Button onClick={() => onAdd(count)} loading={saving} disabled={count <= 0}>
-          Add
-        </Button>
-        <Button variant="default" onClick={onBack}>
-          Back
-        </Button>
-      </Group>
-    </Stack>
+    <Card withBorder padding="xs" role="group" aria-label="To add">
+      <Stack gap={6}>
+        {picks.map((pick) => (
+          <Group key={pick.key} wrap="nowrap" gap="xs">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Text size="sm" fw={500} truncate>
+                {pick.name}
+              </Text>
+              <Text size="xs" c="dimmed">
+                {pick.serving ? `${pick.serving}: ${amount(pick.per.calories, "kcal")} kcal` : `${amount(pickedNumbers(pick).calories, "kcal")} kcal`}
+              </Text>
+            </div>
+            <NumberInput
+              aria-label={`Servings of ${pick.name}`}
+              size="xs"
+              w={76}
+              min={0.25}
+              max={100}
+              step={0.25}
+              decimalScale={2}
+              value={pick.servings}
+              onChange={(servings) => set(pick.key, servings)}
+            />
+            <ActionIcon
+              variant="subtle"
+              color="gray"
+              aria-label={`Take ${pick.name} off`}
+              onClick={() => onChange(picks.filter((p) => p.key !== pick.key))}
+            >
+              <IconX size={16} />
+            </ActionIcon>
+          </Group>
+        ))}
+        <Group justify="space-between" wrap="nowrap">
+          <Text size="sm">
+            {picks.length === 1 ? "1 food" : `${picks.length} foods`} · {amount(total, "kcal")} kcal
+          </Text>
+          <Button onClick={onAdd} loading={saving} disabled={!ready}>
+            Add
+          </Button>
+        </Group>
+      </Stack>
+    </Card>
   );
 }
 
-/** Log something eaten: a recent food, one searched for, a new food, or a quick entry. */
+/** Log something eaten: recent foods, ones searched for, a saved meal, a new food, or a quick
+ * entry. Foods are picked into a list first, so several go in at once. */
 export function AddFoodModal({
   opened,
   date,
@@ -111,7 +142,10 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
   const [query, setQuery] = useState("");
   const [debounced] = useDebouncedValue(query, 250);
   const found = useFoods(debounced);
-  const [picked, setPicked] = useState<{ food: Food; servings: number } | null>(null);
+  const [picks, setPicks] = useState<PickedFood[]>([]);
+  const savedMeals = useSavedMeals();
+  const deleteMeal = useDeleteSavedMeal();
+  const createAll = useCreateEntries();
   const create = useCreateEntry();
   const createFood = useCreateFood();
   const [draft, setDraft] = useState({
@@ -137,7 +171,20 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
   const [photoNote, setPhotoNote] = useState("");
   const [fromPhoto, setFromPhoto] = useState<string | null>(null);
   const error =
-    create.error ?? createFood.error ?? lookup.error ?? usda.error ?? label.error ?? estimate.error;
+    create.error ??
+    createAll.error ??
+    createFood.error ??
+    lookup.error ??
+    usda.error ??
+    label.error ??
+    estimate.error ??
+    deleteMeal.error;
+  const isPicked = (food: Food) => picks.some((p) => p.foodId === food.id);
+  // Tapping a food picks it, or takes it off again.
+  const toggle = (food: Food, servings = 1) =>
+    setPicks((now) =>
+      now.some((p) => p.foodId === food.id) ? now.filter((p) => p.foodId !== food.id) : [...now, pickFood(food, servings)],
+    );
   // Only the latest lookup's message shows.
   const resetLookups = useCallback(() => {
     for (const mutation of [lookup, usda, label, estimate]) mutation.reset();
@@ -170,7 +217,7 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
       resetLookups();
       lookup.mutate(barcode, {
         onSuccess: ({ food, found }) => {
-          if (food) setPicked({ food, servings: 1 });
+          if (food) setPicks((now) => (now.some((p) => p.foodId === food.id) ? now : [...now, pickFood(food)]));
           else if (found) fillFrom(found);
         },
       });
@@ -225,6 +272,23 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
     );
   }
 
+  function logPicks() {
+    createAll.mutate(
+      picks.map((pick) => ({
+        entry: entryOfPick(pick, date, meal),
+        label: `${pick.name}: ${amount(pickedNumbers(pick).calories, "kcal")} kcal`,
+      })),
+      { onSuccess: logged },
+    );
+  }
+
+  /** With other foods picked, a new one joins them instead of being logged straight away. */
+  function joinPicks(pick: PickedFood) {
+    setPicks((now) => [...now, pick]);
+    setDraft((d) => ({ ...d, name: "", brand: "", calories: "", protein: "", carbs: "", fat: "", fiber: "", barcode: "" }));
+    setMode("recent");
+  }
+
   function addNew(keep: boolean) {
     const numbers = {
       calories: Number(draft.calories),
@@ -233,6 +297,11 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
       fat_g: grams(draft.fat),
       fiber_g: grams(draft.fiber),
     };
+    const joining = picks.length > 0;
+    if (!keep && joining) {
+      joinPicks(pickQuick(draft.name.trim(), numbers));
+      return;
+    }
     if (!keep) {
       create.mutate(
         {
@@ -254,19 +323,7 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
         source: draft.source,
         archived: false,
       },
-      { onSuccess: (food) => log(food, 1) },
-    );
-  }
-
-  if (picked) {
-    return (
-      <Servings
-        food={picked.food}
-        initial={picked.servings}
-        saving={create.isPending}
-        onAdd={(servings) => log(picked.food, servings)}
-        onBack={() => setPicked(null)}
-      />
+      { onSuccess: (food) => (joining ? joinPicks(pickFood(food)) : log(food, 1)) },
     );
   }
 
@@ -291,7 +348,8 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
         data={[
           { value: "recent", label: "Recent" },
           { value: "search", label: "Search" },
-          { value: "new", label: "New food" },
+          { value: "meals", label: "Meals" },
+          { value: "new", label: "New" },
           { value: "quick", label: "Quick" },
         ]}
         value={mode}
@@ -301,6 +359,50 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
         }}
       />
       {error && <Alert color="red">{error.message}</Alert>}
+      {picks.length > 0 && (
+        <Picked picks={picks} saving={createAll.isPending} onChange={setPicks} onAdd={logPicks} />
+      )}
+      {mode === "meals" &&
+        (savedMeals.data?.length ? (
+          <Stack gap={0}>
+            {savedMeals.data.map((saved) => (
+              <Group key={saved.id} wrap="nowrap" gap="xs">
+                <UnstyledButton
+                  onClick={() => setPicks((now) => [...now, ...saved.items.map(pickItem)])}
+                  py={6}
+                  style={{ flex: 1, minWidth: 0 }}
+                >
+                  <Group justify="space-between" wrap="nowrap" gap="xs">
+                    <div style={{ minWidth: 0 }}>
+                      <Text size="sm" fw={500} truncate>
+                        {saved.name}
+                      </Text>
+                      <Text size="xs" c="dimmed" truncate>
+                        {saved.items.map((i) => i.name).join(", ")}
+                      </Text>
+                    </div>
+                    <Text size="sm" style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+                      {amount(saved.calories, "kcal")} kcal
+                    </Text>
+                  </Group>
+                </UnstyledButton>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  aria-label={`Delete the saved meal ${saved.name}`}
+                  loading={deleteMeal.isPending && deleteMeal.variables === saved.id}
+                  onClick={() => deleteMeal.mutate(saved.id)}
+                >
+                  <IconTrash size={16} />
+                </ActionIcon>
+              </Group>
+            ))}
+          </Stack>
+        ) : (
+          <Text size="sm" c="dimmed">
+            No saved meals yet. On the Food page, a meal's ⋯ menu saves it, to add it again in one go.
+          </Text>
+        ))}
       {mode === "recent" &&
         (recent.data?.length ? (
           <Stack gap={0}>
@@ -309,7 +411,8 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
                 key={r.food.id}
                 food={r.food}
                 note={`${r.times}× lately`}
-                onPick={() => setPicked({ food: r.food, servings: r.servings })}
+                picked={isPicked(r.food)}
+                onPick={() => toggle(r.food, r.servings)}
               />
             ))}
           </Stack>
@@ -332,7 +435,8 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
                 key={food.id}
                 food={food}
                 note={food.makes ? "recipe" : undefined}
-                onPick={() => setPicked({ food, servings: 1 })}
+                picked={isPicked(food)}
+                onPick={() => toggle(food)}
               />
             ))}
             {found.data?.length === 0 && (
@@ -468,6 +572,7 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
             {mode === "new"
               ? "Numbers for one serving. The food is kept for next time."
               : "Logged once, without keeping a food."}
+            {picks.length > 0 && " It joins the foods above."}
           </Text>
           <Group>
             <Button
@@ -475,7 +580,7 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
               loading={create.isPending || createFood.isPending}
               disabled={!ready}
             >
-              {mode === "new" ? "Save and add" : "Add"}
+              {picks.length > 0 ? (mode === "new" ? "Save and pick" : "Pick") : mode === "new" ? "Save and add" : "Add"}
             </Button>
           </Group>
         </Stack>

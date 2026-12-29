@@ -1,8 +1,8 @@
-import { addMeasurements, createFood } from "./support/api";
+import { addFoodEntry, addMeasurements, createFood } from "./support/api";
 import { filmBarcode } from "./support/camera";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { openMore } from "./support/ui";
+import { expectToast, openMore } from "./support/ui";
 
 test("food: targets, a new food, the same again from recent, a quick entry, then less of it", async ({
   page,
@@ -22,7 +22,7 @@ test("food: targets, a new food, the same again from recent, a quick entry, then
   // A new food, kept for next time.
   await page.getByRole("button", { name: "Add to breakfast" }).click();
   const add = page.getByRole("dialog", { name: "Add food" });
-  await add.getByText("New food", { exact: true }).click();
+  await add.getByText("New", { exact: true }).click();
   await add.getByLabel("Name").fill("Rolled oats");
   await add.getByLabel("Serving").fill("1/2 cup");
   await add.getByLabel("Calories").fill("152");
@@ -90,7 +90,7 @@ test("food: a barcode finds your own food, and a lookup that can't be made says 
   await page.goto("/food");
   await page.getByRole("button", { name: "Add to breakfast" }).click();
   const add = page.getByRole("dialog", { name: "Add food" });
-  await add.getByText("New food", { exact: true }).click();
+  await add.getByText("New", { exact: true }).click();
   await add.getByLabel("Barcode").fill("4006381333931");
   await add.getByRole("button", { name: "Look up" }).click();
   await expect(add.getByText("1 bar: 180 kcal")).toBeVisible();
@@ -99,7 +99,7 @@ test("food: a barcode finds your own food, and a lookup that can't be made says 
 
   // A barcode that isn't yours goes to Open Food Facts, which can't be reached in tests.
   await page.getByRole("button", { name: "Add to snacks" }).click();
-  await add.getByText("New food", { exact: true }).click();
+  await add.getByText("New", { exact: true }).click();
   await add.getByLabel("Barcode").fill("0012345678905");
   await add.getByRole("button", { name: "Look up" }).click();
   await expect(add.getByText(/Open Food Facts couldn't be reached/)).toBeVisible();
@@ -184,7 +184,7 @@ test("food: the app's own barcode reader finds a food from its packet", async ({
   await page.goto("/food");
   await page.getByRole("button", { name: "Add to snacks" }).click();
   const add = page.getByRole("dialog", { name: "Add food" });
-  await add.getByText("New food", { exact: true }).click();
+  await add.getByText("New", { exact: true }).click();
   await add.getByRole("button", { name: "Scan" }).click();
   await expect(add.getByText("1 bar: 180 kcal")).toBeVisible({ timeout: 15_000 });
   await add.getByRole("button", { name: "Add", exact: true }).click();
@@ -192,7 +192,7 @@ test("food: the app's own barcode reader finds a food from its packet", async ({
 
   // Again, with the reader already set up.
   await page.getByRole("button", { name: "Add to breakfast" }).click();
-  await add.getByText("New food", { exact: true }).click();
+  await add.getByText("New", { exact: true }).click();
   await add.getByRole("button", { name: "Scan" }).click();
   await expect(add.getByText("1 bar: 180 kcal")).toBeVisible();
   await add.getByRole("button", { name: "Add", exact: true }).click();
@@ -227,4 +227,59 @@ test("food: a photo of lunch, moved to dinner, then deleted", async ({ page }) =
   await dinner.getByRole("button", { name: "Photo 1 of dinner" }).click();
   await page.getByRole("dialog", { name: "Dinner photo" }).getByRole("button", { name: "Delete photo" }).click();
   await expect(dinner.getByRole("button", { name: "Photo 1 of dinner" })).toBeHidden();
+});
+
+test("food: yesterday's breakfast again, several foods at once, and a saved meal", async ({ page }) => {
+  const oats = await createFood(page.request, { name: "Rolled oats", serving: "1/2 cup", calories: 150 });
+  await createFood(page.request, { name: "Greek yogurt", serving: "170 g", calories: 100, protein_g: 17 });
+  await createFood(page.request, { name: "Blueberries", serving: "1/2 cup", calories: 40 });
+  await createFood(page.request, { name: "Honey", serving: "1 tbsp", calories: 64 });
+  await addFoodEntry(page.request, { date: localDate(-1), meal: "breakfast", food_id: oats.id, servings: 2 });
+  await addFoodEntry(page.request, { date: localDate(-1), meal: "breakfast", name: "Coffee", calories: 5, servings: 1 });
+
+  // Breakfast is empty today: yesterday's is a tap away.
+  await page.goto("/food");
+  const breakfast = page.getByRole("region", { name: "Breakfast" });
+  await breakfast.getByRole("button", { name: /^Same as yesterday: Rolled oats, Coffee/ }).click();
+  await expectToast(page, "Breakfast from yesterday copied");
+  await expect(breakfast).toContainText("Rolled oats");
+  await expect(breakfast).toContainText("Coffee");
+  await expect(breakfast).toContainText("305 kcal");
+  await expect(breakfast.getByRole("button", { name: /^Same as yesterday/ })).toHaveCount(0);
+
+  // Several foods at once, each with its servings; one picked by mistake is taken off.
+  await page.getByRole("button", { name: "Add to lunch" }).click();
+  const add = page.getByRole("dialog", { name: "Add food" });
+  await add.getByText("Search", { exact: true }).click();
+  await add.getByRole("button", { name: /Greek yogurt/ }).click();
+  await add.getByRole("button", { name: /Blueberries/ }).click();
+  await add.getByRole("button", { name: /Honey/ }).click();
+  const picked = add.getByRole("group", { name: "To add" });
+  await expect(picked).toContainText("3 foods · 204 kcal");
+  await picked.getByRole("button", { name: "Take Honey off" }).click();
+  await expect(add.getByRole("button", { name: /Honey/ })).toHaveAttribute("aria-pressed", "false");
+  await picked.getByLabel("Servings of Blueberries").fill("2");
+  await expect(picked).toContainText("2 foods · 180 kcal");
+  await picked.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(add).toBeHidden();
+  const lunch = page.getByRole("region", { name: "Lunch" });
+  await expect(lunch).toContainText("Greek yogurt");
+  await expect(lunch).toContainText("Blueberries");
+  await expect(lunch).toContainText("180 kcal");
+
+  // Lunch kept as a meal, then added again in one go at dinner.
+  await lunch.getByRole("button", { name: "More for lunch" }).click();
+  await page.getByRole("menuitem", { name: "Save as a meal…" }).click();
+  const save = page.getByRole("dialog", { name: "Save as a meal" });
+  await save.getByLabel("Name").fill("Yogurt bowl");
+  await save.getByRole("button", { name: "Save" }).click();
+  await expectToast(page, "Yogurt bowl saved: find it under Meals when you add food");
+  await page.getByRole("button", { name: "Add to dinner" }).click();
+  await add.getByText("Meals", { exact: true }).click();
+  await add.getByRole("button", { name: /^Yogurt bowl/ }).click();
+  await expect(add.getByRole("group", { name: "To add" })).toContainText("2 foods · 180 kcal");
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  const dinner = page.getByRole("region", { name: "Dinner" });
+  await expect(dinner).toContainText("Greek yogurt");
+  await expect(dinner).toContainText("2 servings");
 });

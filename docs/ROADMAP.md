@@ -155,6 +155,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Energy balance (Food → Energy balance): intake against the watch's estimate of energy burned (Garmin's daily total, a new "Energy burned" metric) and the weight trend, a week at a time, and an adaptive estimate of what's actually burned: the last four weeks' average intake minus the weight trend's slope times 7,700 kcal/kg, once 21 of 28 days are logged and there are 4 weigh-ins.
 - [x] An in-run fuel log: what was taken during an endurance activity (from the fuel library, or something else), when, with carbs and sodium an hour; it counts toward the day's food.
 - [x] A race fueling planner using the fuel library (Races → Fueling plan): products taken in turn at a rate of carbs an hour from a first minute, under an optional caffeine limit, over the goal or an expected time; the schedule, totals and rates update as you change it, and the plan's settings are kept with the race.
+- [x] Faster meals: the same meal as the day before in one tap, saved meals (foods kept together under a name, added in one go), and several foods picked at once with their servings.
 
 ## Phase 6: Public release
 

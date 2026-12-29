@@ -1345,6 +1345,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/saved-meals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Saved Meals */
+        get: operations["list_saved_meals_api_v1_saved_meals_get"];
+        put?: never;
+        /** Create Saved Meal */
+        post: operations["create_saved_meal_api_v1_saved_meals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/saved-meals/{meal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Saved Meal */
+        put: operations["update_saved_meal_api_v1_saved_meals__meal_id__put"];
+        post?: never;
+        /** Delete Saved Meal */
+        delete: operations["delete_saved_meal_api_v1_saved_meals__meal_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fuel": {
         parameters: {
             query?: never;
@@ -5838,6 +5874,70 @@ export interface components {
             /** Longest M */
             longest_m: number | null;
         };
+        /** SavedMealIn */
+        SavedMealIn: {
+            /** Name */
+            name: string;
+            /** Items */
+            items: components["schemas"]["SavedMealItemIn"][];
+        };
+        /** SavedMealItemIn */
+        SavedMealItemIn: {
+            /** Food Id */
+            food_id?: string | null;
+            /**
+             * Servings
+             * @default 1
+             */
+            servings: number;
+            /** Name */
+            name?: string | null;
+            /** Calories */
+            calories?: number | null;
+            /** Protein G */
+            protein_g?: number | null;
+            /** Carbs G */
+            carbs_g?: number | null;
+            /** Fat G */
+            fat_g?: number | null;
+            /** Fiber G */
+            fiber_g?: number | null;
+        };
+        /** SavedMealItemOut */
+        SavedMealItemOut: {
+            /** Food Id */
+            food_id: string | null;
+            /** Name */
+            name: string;
+            /** Servings */
+            servings: number;
+            /** Calories */
+            calories: number;
+            /** Protein G */
+            protein_g: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+        };
+        /** SavedMealOut */
+        SavedMealOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Items */
+            items: components["schemas"]["SavedMealItemOut"][];
+            /** Calories */
+            calories: number;
+            /** Protein G */
+            protein_g: number | null;
+        };
         /** SecondFactorIn */
         SecondFactorIn: {
             /** Code */
@@ -10118,6 +10218,123 @@ export interface operations {
             header?: never;
             path: {
                 recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_saved_meals_api_v1_saved_meals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedMealOut"][];
+                };
+            };
+        };
+    };
+    create_saved_meal_api_v1_saved_meals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedMealIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedMealOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_saved_meal_api_v1_saved_meals__meal_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedMealIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedMealOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_saved_meal_api_v1_saved_meals__meal_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meal_id: string;
             };
             cookie?: never;
         };

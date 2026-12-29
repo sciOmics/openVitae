@@ -256,11 +256,21 @@ test("the user guide's screenshots", async ({ page }) => {
     await shot("coach");
     await page.goto("/food");
     await page.getByRole("button", { name: "Add to lunch" }).click();
-    await page.getByRole("dialog", { name: "Add food" }).getByText("New food", { exact: true }).click();
+    await page.getByRole("dialog", { name: "Add food" }).getByText("New", { exact: true }).click();
     await shot("add-food");
   } finally {
     model.server.close();
   }
+
+  // Two recent foods picked to add together.
+  await page.goto("/food");
+  await page.getByRole("button", { name: "Add to lunch" }).click();
+  const adding = page.getByRole("dialog", { name: "Add food" });
+  await adding.locator('button[aria-pressed="false"]').first().click();
+  await adding.locator('button[aria-pressed="false"]').first().click();
+  await expect(adding.getByRole("group", { name: "To add" })).toContainText("2 foods");
+  await shot("add-several");
+  await page.keyboard.press("Escape");
 
   await page.goto("/settings");
   await shot("settings");

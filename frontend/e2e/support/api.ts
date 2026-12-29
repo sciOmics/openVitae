@@ -70,6 +70,10 @@ export function createFood(
   return call<Schemas["FoodOut"]>(request, "POST", "/api/v1/foods", food);
 }
 
+export function addFoodEntry(request: APIRequestContext, entry: Schemas["EntryIn"]) {
+  return call<Schemas["EntryOut"]>(request, "POST", "/api/v1/food-entries", entry);
+}
+
 export function addMeasurements(request: APIRequestContext, readings: Schemas["MeasurementIn"][]) {
   return call<Schemas["MeasurementOut"][]>(request, "POST", "/api/v1/measurements", readings);
 }
