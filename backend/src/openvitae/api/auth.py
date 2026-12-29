@@ -1,5 +1,6 @@
 """First-run setup, sign-in (with an optional second factor), sign-out and password changes."""
 
+import ipaddress
 import uuid
 from typing import Annotated
 
@@ -105,7 +106,16 @@ def _has_users(db: Session) -> bool:
 
 
 def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    """The address attempts count against. An IPv6 network hands each home a /64 to pick
+    addresses from, so its attempts count together."""
+    host = request.client.host if request.client else "unknown"
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if address.version == 6 and address.ipv4_mapped is None:
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return host
 
 
 def _sign_in(
@@ -182,16 +192,21 @@ def login(
     by_user = request.app.state.login_throttle_by_user
     ip = failure_key(request, _client_ip(request), username)
     user_key = failure_key(request, username, username)
-    if wait := max(by_ip.retry_after(ip) or 0, by_user.retry_after(user_key) or 0):
+    # Each attempt counts before the password is checked, so a burst of them at once can't all
+    # slip past the limit; a right password takes its count back.
+    if wait := by_ip.begin(ip):
+        raise too_many_attempts(wait)
+    if wait := by_user.begin(user_key):
+        by_ip.forgive(ip)
         raise too_many_attempts(wait)
 
     user = db.scalar(select(User).where(User.username == username))
     if user is None:
         burn_password_check(body.password)
     if user is None or not verify_password(user.password_hash, body.password):
-        by_ip.record_failure(ip)
-        by_user.record_failure(user_key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
+    by_ip.forgive(ip)
+    by_user.forgive(user_key)
 
     if password_needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
@@ -235,12 +250,11 @@ def login_second_factor(
         )
     throttle = request.app.state.two_factor_throttle
     user_key = failure_key(request, pending.username, pending.username)
-    if wait := throttle.retry_after(user_key):
+    if wait := throttle.begin(user_key):
         raise too_many_attempts(wait)
 
     user = db.get(User, pending.user_id)
     if user is None or not verify_second_factor(db, user, body.code, settings):
-        throttle.record_failure(user_key)
         challenges.record_failure(token)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect code")
 

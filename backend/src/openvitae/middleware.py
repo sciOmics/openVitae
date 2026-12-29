@@ -143,4 +143,8 @@ def install_middleware(app: FastAPI) -> None:
         headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
         if not request.url.path.startswith(CSP_EXEMPT_PREFIXES):
             headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        # Health data: never kept by the browser or anything in between. (The app keeps its own
+        # copy for offline use, on purpose and in its own storage.)
+        if request.url.path.startswith("/api/"):
+            headers.setdefault("Cache-Control", "no-store")
         return response

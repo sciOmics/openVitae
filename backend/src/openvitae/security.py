@@ -17,15 +17,20 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from openvitae.crypto import sign
 
 _hasher = PasswordHasher()  # argon2id with the library's recommended parameters
+# Each check takes 64 MiB: a burst of sign-ins could use up a small server's memory, so only a
+# few run at once and the rest wait their turn.
+_checks = threading.BoundedSemaphore(2)
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _checks:
+        return _hasher.hash(password)
 
 
 def verify_password(password_hash: str, password: str) -> bool:
     try:
-        return _hasher.verify(password_hash, password)
+        with _checks:
+            return _hasher.verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
 
@@ -85,6 +90,28 @@ class LoginThrottle:
             if len(failures) < self.max_failures:
                 return None
             return max(1, int(failures[0] + self.window_seconds - now))
+
+    def begin(self, key: str) -> int | None:
+        """Check and count an attempt in one step, so attempts made at the same moment can't
+        all get past the check. Returns the seconds to wait if it's blocked; otherwise the
+        attempt counts as a failure until ``forgive`` or ``reset``."""
+        with self._lock:
+            now = time.monotonic()
+            failures = self._recent(key, now)
+            if len(failures) >= self.max_failures:
+                return max(1, int(failures[0] + self.window_seconds - now))
+            failures.append(now)
+            self._failures[key] = failures
+            return None
+
+    def forgive(self, key: str) -> None:
+        """Take back the attempt ``begin`` counted, when it turned out right."""
+        with self._lock:
+            failures = self._failures.get(key)
+            if failures:
+                failures.pop()
+                if not failures:
+                    self._failures.pop(key, None)
 
     def record_failure(self, key: str) -> None:
         with self._lock:

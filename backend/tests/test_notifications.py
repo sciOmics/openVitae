@@ -61,6 +61,10 @@ def test_settings_keep_the_token_secret(owner_client: TestClient, outbox: Outbox
     assert c.get("/api/v1/notifications").json()["has_token"] is True
     cleared = c.put("/api/v1/notifications", json={"url": TOPIC, "token": ""}).json()
     assert cleared["has_token"] is False
+    # Another server doesn't get the token unless it's given again.
+    c.put("/api/v1/notifications", json={"url": TOPIC, "token": "tk_secret"})
+    moved = c.put("/api/v1/notifications", json={"url": "https://ntfy.elsewhere.example/topic"})
+    assert moved.json()["has_token"] is False
     outbox.fail = True
     assert c.post("/api/v1/notifications/test").status_code == 502
     assert c.delete("/api/v1/notifications").status_code == 204
