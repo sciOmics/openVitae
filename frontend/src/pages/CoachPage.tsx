@@ -123,7 +123,7 @@ export function CoachPage() {
                 in your log. It needs a language model: one on your network, an OpenAI-compatible
                 service, or Anthropic's Claude.
               </Text>
-              <Button component={Link} to="/settings" variant="light">
+              <Button component={Link} to="/settings/coach" variant="light">
                 Set it up in Settings
               </Button>
             </Stack>

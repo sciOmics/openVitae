@@ -47,7 +47,7 @@ Tap an activity to see:
 
 ## Garmin Connect
 
-**Settings → Connections → Garmin Connect** links your account. Sign in with your Garmin Connect email and password, plus the code Garmin sends if you use two-step verification. The password goes to Garmin and isn't stored.
+**Settings → Garmin Connect** links your account. Sign in with your Garmin Connect email and password, plus the code Garmin sends if you use two-step verification. The password goes to Garmin and isn't stored.
 
 From then on, about once an hour (or when you tap **Sync now**), openVitae fetches:
 

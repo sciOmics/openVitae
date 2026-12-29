@@ -4,7 +4,7 @@ import {
   chooseSegment,
   expectNoModal,
   expectToast,
-  openMore,
+  openSettings,
   openTab,
   selectOption,
 } from "./support/ui";
@@ -37,7 +37,7 @@ function templateCard(page: Page, name: string): Locator {
 
 test("templates in a rotation, a logged workout and corrected sets", async ({ page }) => {
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Profile and units");
   await chooseSegment(page, "Lifting weights", "lb");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectToast(page, "Profile saved");

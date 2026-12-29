@@ -17,7 +17,7 @@ export function HeartRateZones({
     return (
       <Text size="sm" c="dimmed">
         Add your maximum heart rate (or your birth date) in{" "}
-        <Anchor component={Link} to="/settings" inherit>
+        <Anchor component={Link} to="/settings/profile" inherit>
           Settings
         </Anchor>{" "}
         to see time in heart-rate zones.

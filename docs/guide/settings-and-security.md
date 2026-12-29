@@ -1,8 +1,15 @@
 # Settings and security
 
-**Settings** is under More, and in the account menu (your initials, top right).
+**Settings** is under More, and in the account menu (your initials, top right). It's a short list of sections; each opens a page of its own, with **‹ Settings** at the top to go back. Sections for parts of the app you've turned off (Garmin Connect, the coach) aren't listed.
 
-<img src="images/settings.png" width="300" alt="Settings: profile and units">
+<img src="images/settings.png" width="300" alt="Settings: a list of sections, from Profile and units to About">
+
+## Profile and units
+
+- **Name**, **height** (for BMI), **birth date** and **maximum heart rate**. Heart-rate zones use your maximum heart rate, or estimate it from your age (208 − 0.7 × age) when it's empty.
+- **Time zone:** where "today" is, for daily records and weekly totals. Activities keep the time zone they happened in.
+- **Units:** kilometres or miles, kilograms or pounds (separately for body weight and for lifting), Celsius or Fahrenheit, and whether weeks start on Monday or Sunday. openVitae stores everything in metric units and shows it in yours, so switching later changes nothing that's saved.
+- **Look up the weather for activities with a route:** see [Weather](activities.md#weather).
 
 ## Appearance
 
@@ -21,13 +28,6 @@ Turn off the parts of openVitae you don't use: the plan, running insights, races
 
 A link to a screen that's off still opens it, with **Show it again**. **More → Show or hide screens** comes straight here.
 
-## Profile and units
-
-- **Name**, **height** (for BMI), **birth date** and **maximum heart rate**. Heart-rate zones use your maximum heart rate, or estimate it from your age (208 − 0.7 × age) when it's empty.
-- **Time zone:** where "today" is, for daily records and weekly totals. Activities keep the time zone they happened in.
-- **Units:** kilometres or miles, kilograms or pounds (separately for body weight and for lifting), Celsius or Fahrenheit, and whether weeks start on Monday or Sunday. openVitae stores everything in metric units and shows it in yours, so switching later changes nothing that's saved.
-- **Look up the weather for activities with a route:** see [Weather](activities.md#weather).
-
 ## Your own activity types and measurements
 
 When the built-in ones don't cover something:
@@ -37,13 +37,19 @@ When the built-in ones don't cover something:
 
 Either can be archived later. What you logged keeps it.
 
-## Connections
+## Notifications
 
-- **Garmin Connect:** see [Activities](activities.md#garmin-connect).
-- **Notifications:** see [Notifications](notifications.md).
-- **Coach:** see [The coach](coach.md#setting-it-up).
+The weekly summary and a few alerts, on your phone or computer, by email or in a chat app: see [Notifications](notifications.md).
 
-## Security
+## Garmin Connect
+
+See [Activities](activities.md#garmin-connect).
+
+## Coach
+
+See [The coach](coach.md#setting-it-up).
+
+## Sign-in and security
 
 ### Two-factor sign-in
 
@@ -73,6 +79,10 @@ The token is shown once: copy it then. Revoke it here when you no longer need it
 
 The account menu (your initials, top right) has **Sign out**. You're also signed out after 30 days without using openVitae, and after 90 days in any case.
 
+## Your data
+
+Export everything, import an export or a spreadsheet, and bring in readings or activities from another app: see [Your data](your-data.md).
+
 ## About
 
-**About**, at the bottom of Settings, shows which version of openVitae the server runs, its licence (the GNU Affero General Public License: openVitae is free software) and a link to its source code.
+**About**, the last section, shows which version of openVitae the server runs, its licence (the GNU Affero General Public License: openVitae is free software) and a link to its source code.

@@ -1,9 +1,9 @@
 import { expect, test } from "./support/fixtures";
-import { expectNoModal, openMore, openTab, selectOption } from "./support/ui";
+import { expectNoModal, openSettings, openTab, selectOption } from "./support/ui";
 
 test("adding your own activity type and measurement, then using them", async ({ page }) => {
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Your own types and measurements");
   const card = page.locator(".mantine-Card-root", { hasText: "Your own activity types" });
 
   await card.getByRole("button", { name: "Add" }).first().click();

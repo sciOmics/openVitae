@@ -1,6 +1,6 @@
 import { OWNER } from "./support/api";
 import { expect, test } from "./support/fixtures";
-import { expectToast, openMore, signOut } from "./support/ui";
+import { expectToast, openSettings, signOut } from "./support/ui";
 
 // Nothing leaves the machine: the topic is a closed port on this computer.
 const TOPIC = "http://127.0.0.1:9/training-topic";
@@ -9,7 +9,7 @@ test("notifications: saving a topic, keeping the token secret, and a test that f
   page,
 }) => {
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Notifications");
   const card = page.locator(".mantine-Card-root", { hasText: "Weekly summary" });
   await card.getByLabel("ntfy topic").fill(TOPIC);
   await card.getByLabel("Access token").fill("tk_made_up");
@@ -27,7 +27,7 @@ test("notifications: saving a topic, keeping the token secret, and a test that f
 
 test("notifications: a weigh-in reminder and load alerts, kept after a reload", async ({ page }) => {
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Notifications");
   const card = page.locator(".mantine-Card-root", { hasText: "Weekly summary" });
   await card.getByLabel("ntfy topic").fill(TOPIC);
   // From the keyboard: at phone size the fixed header and tab bar can cover a switch.
@@ -48,7 +48,7 @@ test("notifications: a weigh-in reminder and load alerts, kept after a reload", 
 
 test("notifications: another service through Apprise, its address kept secret", async ({ page }) => {
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Notifications");
   const card = page.locator(".mantine-Card-root", { hasText: "Weekly summary" });
   await card.getByText("Another service", { exact: true }).click();
   // A webhook on a closed port of this computer: nothing leaves the machine.
@@ -101,7 +101,7 @@ test("notifications: from the app itself, on this device until signing out", asy
   await page.context().grantPermissions(["notifications"]);
   await page.addInitScript(standInPushService);
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Notifications");
   const card = page.locator(".mantine-Card-root", { hasText: "Weekly summary" });
   await card.getByText("This app", { exact: true }).click();
   await expect(card.getByText("No device has them turned on yet.")).toBeVisible();

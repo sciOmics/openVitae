@@ -1,4 +1,8 @@
-import { Container, Stack, Title } from "@mantine/core";
+import { Card, Container, NavLink, Stack, Title } from "@mantine/core";
+import { IconChevronRight } from "@tabler/icons-react";
+import type { ReactNode } from "react";
+import { Link, Navigate, useParams } from "react-router";
+import { BackLink } from "../components/BackLink";
 import { AboutCard } from "../components/settings/AboutCard";
 import { AccessTokensCard } from "../components/settings/AccessTokensCard";
 import { AppearanceCard } from "../components/settings/AppearanceCard";
@@ -10,39 +14,67 @@ import { GarminCard } from "../components/settings/GarminCard";
 import { NotificationsCard } from "../components/settings/NotificationsCard";
 import { OwnCatalogCard } from "../components/settings/OwnCatalogCard";
 import { ProfileCard } from "../components/settings/ProfileCard";
+import { SETTINGS_SECTIONS, settingsPath } from "../components/settings/sections";
 import { TwoFactorCard } from "../components/settings/TwoFactorCard";
 import { useFeatures } from "../lib/features";
 
+/** What each section holds. */
+const CONTENT: Record<string, () => ReactNode> = {
+  profile: () => <ProfileCard />,
+  appearance: () => <AppearanceCard />,
+  screens: () => <FeaturesCard />,
+  catalog: () => <OwnCatalogCard />,
+  notifications: () => <NotificationsCard />,
+  garmin: () => <GarminCard />,
+  coach: () => <CoachCard />,
+  security: () => (
+    <>
+      <TwoFactorCard />
+      <ChangePasswordCard />
+      <AccessTokensCard />
+    </>
+  ),
+  data: () => <DataCard />,
+  about: () => <AboutCard />,
+};
+
+/** Settings: a short list of sections, each opening a page of its own. */
 export function SettingsPage() {
   const { on } = useFeatures();
   return (
     <Container size="sm" p={0}>
       <Stack>
         <Title order={2}>Settings</Title>
-        <AppearanceCard />
-        <FeaturesCard />
-        <ProfileCard />
-        <OwnCatalogCard />
-        <Title order={4} mt="sm">
-          Connections
-        </Title>
-        {on("garmin") && <GarminCard />}
-        <NotificationsCard />
-        {on("coach") && <CoachCard />}
-        <Title order={4} mt="sm">
-          Security
-        </Title>
-        <TwoFactorCard />
-        <ChangePasswordCard />
-        <AccessTokensCard />
-        <Title order={4} mt="sm">
-          Data
-        </Title>
-        <DataCard />
-        <Title order={4} mt="sm">
-          About
-        </Title>
-        <AboutCard />
+        <Card withBorder p={0}>
+          {SETTINGS_SECTIONS.filter((s) => !s.feature || on(s.feature)).map((section) => (
+            <NavLink
+              key={section.key}
+              component={Link}
+              to={settingsPath(section.key)}
+              label={section.label}
+              description={section.description}
+              leftSection={<section.icon size={20} />}
+              rightSection={<IconChevronRight size={16} />}
+            />
+          ))}
+        </Card>
+      </Stack>
+    </Container>
+  );
+}
+
+/** One section of Settings, with the way back to the list. */
+export function SettingsSectionPage() {
+  const { section: key } = useParams();
+  const { on } = useFeatures();
+  const section = SETTINGS_SECTIONS.find((s) => s.key === key);
+  if (!section || (section.feature && !on(section.feature))) return <Navigate to="/settings" replace />;
+  return (
+    <Container size="sm" p={0}>
+      <Stack>
+        <BackLink to="/settings" label="Settings" />
+        <Title order={2}>{section.label}</Title>
+        {CONTENT[section.key]()}
       </Stack>
     </Container>
   );

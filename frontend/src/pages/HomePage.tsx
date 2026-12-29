@@ -55,7 +55,7 @@ export function HomePage({ user }: { user: User }) {
         {!user.two_factor_enabled && (
           <Alert icon={<IconShieldLock />} title="Protect your health data">
             Turn on two-factor sign-in in{" "}
-            <Anchor component={Link} to="/settings">
+            <Anchor component={Link} to="/settings/security">
               Settings
             </Anchor>
             , so a password alone can't open your account.

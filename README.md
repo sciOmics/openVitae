@@ -19,9 +19,9 @@ From the command line, `uv run openvitae convert-workbook Training.xlsx` writes 
 
 **Activities → Import** takes recordings from a watch, phone or another app: FIT, GPX and TCX files, or .zip and .gz files of them. Each becomes an activity with its laps and second-by-second samples, or fills in the measurements of a session you already logged by hand (your notes, effort and gear stay). The original files are kept on the server. For a large batch, such as a whole-account export, put it in the `import` folder in the data folder instead; it's imported in the background (see [Deploying](docs/DEPLOYMENT.md#8-recordings-from-a-watch-or-app-optional)).
 
-Assistants that speak MCP, such as Claude, can read your data at `/mcp` with a personal access token (Settings → Security); see [Deploying](docs/DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional).
+Assistants that speak MCP, such as Claude, can read your data at `/mcp` with a personal access token (Settings → Sign-in and security); see [Deploying](docs/DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional).
 
-**Settings → Connections** links Garmin Connect: new activities and daily numbers (resting heart rate, HRV, sleep, steps and more) then arrive by themselves, and history can be fetched back to a day you pick. See [Deploying](docs/DEPLOYMENT.md#9-garmin-connect-optional) for how it signs in.
+**Settings → Garmin Connect** links your watch's account: new activities and daily numbers (resting heart rate, HRV, sleep, steps and more) then arrive by themselves, and history can be fetched back to a day you pick. See [Deploying](docs/DEPLOYMENT.md#9-garmin-connect-optional) for how it signs in.
 
 The same page sets up notifications: a summary of each week and the alerts you choose (worn-out shoes, a missed weigh-in, a jump in training load), from the app itself on your phone or computer, through ntfy, or, with Apprise, Telegram, Signal, email and many other services.
 

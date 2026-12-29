@@ -1,12 +1,12 @@
 import { expect, test } from "./support/fixtures";
-import { chooseSegment, openMore } from "./support/ui";
+import { chooseSegment, openSettings } from "./support/ui";
 
 test("appearance: dark on this device, a theme that follows the account, colour per discipline", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Appearance");
   const card = page.locator(".mantine-Card-root", { hasText: "Appearance" });
   const html = page.locator("html");
 

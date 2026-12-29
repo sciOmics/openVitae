@@ -1,6 +1,6 @@
 # Notifications
 
-openVitae can send you a summary of each week and a few alerts, as notifications on your phone or computer, by email, or in a chat app. Set them up in **Settings → Connections → Notifications**.
+openVitae can send you a summary of each week and a few alerts, as notifications on your phone or computer, by email, or in a chat app. Set them up in **Settings → Notifications**.
 
 ## Choosing where they go
 
