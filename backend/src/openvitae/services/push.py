@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from openvitae import __version__
+from openvitae.outgoing import error_text, fetch
 
 KEY_FILE = "vapid.pem"
 # How long a push service keeps a message for a device that's off (seconds).
@@ -156,12 +157,11 @@ def deliver(secrets_dir: Path, device: Device, title: str, message: str) -> None
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            response.read()
+        fetch(request, timeout=20, limit=64 * 1024)
     except urllib.error.HTTPError as error:
         if error.code in (404, 410):
             raise Gone(device.endpoint) from error
-        detail = error.read()[:200].decode("utf-8", "replace")
+        detail = error_text(error, 200)
         raise PushFailed(f"the push service answered {error.code}: {detail}") from error
     except (urllib.error.URLError, OSError, ValueError) as error:
         raise PushFailed(f"couldn't reach the push service ({error})") from error

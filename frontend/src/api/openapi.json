@@ -214,7 +214,7 @@
           "auth"
         ],
         "summary": "Change Password",
-        "description": "Change the password and sign out every other browser.",
+        "description": "Change the password and sign out every other browser; and, unless asked not to, revoke\nthe access tokens.",
         "operationId": "change_password_api_v1_auth_password_post",
         "requestBody": {
           "content": {
@@ -17245,6 +17245,12 @@
             "maxLength": 1024,
             "minLength": 12,
             "title": "New Password"
+          },
+          "revoke_tokens": {
+            "type": "boolean",
+            "title": "Revoke Tokens",
+            "description": "Revoke every access token too: whoever had the password could have made one",
+            "default": true
           }
         },
         "type": "object",

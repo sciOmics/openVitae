@@ -28,6 +28,7 @@ from openvitae.catalog import bind_user_catalog
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
 from openvitae.models import Gear, Measurement, NotificationSettings, PushDevice, User
+from openvitae.outgoing import fetch
 from openvitae.services import push
 from openvitae.services.catalog import load_user_catalog
 
@@ -73,8 +74,8 @@ def _send_ntfy(url: str, title: str, message: str, token: str | None) -> None:
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, data=message.encode(), headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            response.read()
+        # Not on to wherever a redirect points, which would take the token along.
+        fetch(request, timeout=20, limit=64 * 1024)
     except (urllib.error.URLError, OSError, ValueError) as error:
         raise NotifyFailed(str(error)) from error
 

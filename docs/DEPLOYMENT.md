@@ -207,6 +207,9 @@ Run command-line tasks through the entrypoint, so they run as the data owner ins
 ```sh
 sudo docker exec -it openvitae entrypoint.sh openvitae backup
 sudo docker exec -it openvitae entrypoint.sh openvitae reset-password <username>
+# Someone's failed guesses are holding up sign-in on new devices? This prints a link that lets
+# one more phone or browser in (it still needs the password):
+sudo docker exec -it openvitae entrypoint.sh openvitae trust-device <username>
 # Lost your phone and your recovery codes? This turns two-factor sign-in off:
 sudo docker exec -it openvitae entrypoint.sh openvitae disable-2fa <username>
 ```

@@ -237,3 +237,50 @@ def test_background_work_waits_longer_for_a_write_to_finish(client):
         assert db.execute(text("PRAGMA busy_timeout")).scalar() == REQUEST_WAIT_MS
     with state.background_sessions() as db:
         assert db.execute(text("PRAGMA busy_timeout")).scalar() == BACKGROUND_WAIT_MS
+
+
+def test_recovery_codes_kept_before_are_signed_with_the_server_key(tmp_path: Path):
+    import hashlib
+
+    from alembic import command
+    from sqlalchemy import text
+
+    from openvitae.migrate import alembic_config
+    from openvitae.services.accounts import hash_recovery_code
+
+    from .conftest import make_settings
+
+    settings = make_settings(tmp_path / "data")
+    settings.data_dir.mkdir()
+    engine = create_db_engine(settings.db_path)
+    command.upgrade(alembic_config(engine), "4ca1010f4e33")  # before codes were signed
+    user = uuid7().hex
+    with engine.begin() as db:
+        stamp = "2026-10-01 07:00:00"
+        db.execute(
+            text(
+                "INSERT INTO users (id, username, display_name, password_hash, is_owner,"
+                " created_at, updated_at) VALUES (:id, 'u', 'U', 'x', 1, :t, :t)"
+            ),
+            {"id": user, "t": stamp},
+        )
+        db.execute(
+            text(
+                "INSERT INTO recovery_codes (id, user_id, code_hash, created_at)"
+                " VALUES (:id, :user, :hash, :t)"
+            ),
+            {
+                "id": uuid7().hex,
+                "user": user,
+                "hash": hashlib.sha256(b"abcdefghjk").hexdigest(),
+                "t": stamp,
+            },
+        )
+
+    upgrade_database(engine, settings)
+    with engine.connect() as db:
+        stored = db.scalar(text("SELECT code_hash FROM recovery_codes"))
+    engine.dispose()
+    # The same code still works, typed as it was given out; the plain hash alone is no use.
+    assert stored == hash_recovery_code(settings, "ABCDE-FGHJK")
+    assert stored != hashlib.sha256(b"abcdefghjk").hexdigest()

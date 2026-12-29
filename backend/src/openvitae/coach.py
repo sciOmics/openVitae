@@ -27,6 +27,7 @@ from openvitae.assistant import ACTING_SHARED, ACTING_USER, shared_tools
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
 from openvitae.models import CoachSettings, User
+from openvitae.outgoing import error_text, fetch
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1"
 ANTHROPIC_VERSION = "2023-06-01"
@@ -81,10 +82,15 @@ def post_json(url: str, headers: dict[str, str], body: dict[str, Any]) -> dict[s
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
-            return json.loads(response.read())
+        # It carries the API key: not on to wherever a redirect points.
+        return json.loads(fetch(request, timeout=TIMEOUT_S))
     except urllib.error.HTTPError as error:
-        detail = error.read()[:300].decode("utf-8", "replace")
+        if 300 <= error.code < 400:
+            raise CoachFailed(
+                f"the model's server answered {error.code}, a redirect, which isn't followed"
+                " (it would take the API key along): check the address"
+            ) from error
+        detail = error_text(error)
         raise CoachFailed(f"the model's server answered {error.code}: {detail}") from error
     except (urllib.error.URLError, OSError, ValueError) as error:
         raise CoachFailed(f"couldn't reach the model's server ({error})") from error

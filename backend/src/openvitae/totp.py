@@ -58,7 +58,8 @@ def new_recovery_codes() -> list[str]:
     return codes
 
 
-def hash_recovery_code(code: str) -> str:
-    """Hash a recovery code, ignoring case, spaces and dashes."""
+def recovery_code_digest(code: str) -> str:
+    """A recovery code's SHA-256, ignoring case, spaces and dashes. Stored only signed with the
+    server key (``openvitae.services.accounts.hash_recovery_code``)."""
     normalized = "".join(ch for ch in code.lower() if ch.isalnum())
     return hashlib.sha256(normalized.encode()).hexdigest()
