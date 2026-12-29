@@ -103,7 +103,8 @@ export function AddFoodModal({
   );
 }
 
-function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Meal; onDone: () => void }) {
+/** The steps of adding food, in a modal or the quick-log sheet. */
+export function AddFood({ date, initialMeal, onDone }: { date: string; initialMeal: Meal; onDone: () => void }) {
   const [meal, setMeal] = useState<Meal>(initialMeal);
   const recent = useRecentFoods();
   const [mode, setMode] = useState<Mode>(recent.data?.length === 0 ? "search" : "recent");

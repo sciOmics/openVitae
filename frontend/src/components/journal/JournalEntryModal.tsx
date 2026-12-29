@@ -22,7 +22,8 @@ export function JournalEntryModal({
   );
 }
 
-function EntryForm({ entry, onDone }: { entry: JournalEntry | null; onDone: () => void }) {
+/** Write or change an entry, in a modal or the quick-log sheet. */
+export function EntryForm({ entry, onDone }: { entry: JournalEntry | null; onDone: () => void }) {
   const create = useCreateJournalEntry();
   const update = useUpdateJournalEntry();
   const remove = useDeleteJournalEntry();

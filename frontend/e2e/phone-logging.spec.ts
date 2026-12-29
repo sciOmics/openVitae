@@ -1,6 +1,6 @@
 import { createTemplate, listExercises } from "./support/api";
 import { expect, test } from "./support/fixtures";
-import { expectToast, openTab } from "./support/ui";
+import { expectToast } from "./support/ui";
 
 test("Home's Start button starts the next workout, and then resumes it", async ({ page }) => {
   const library = new Map((await listExercises(page.request)).map((e) => [e.name, e.id]));
@@ -17,8 +17,10 @@ test("Home's Start button starts the next workout, and then resumes it", async (
   await expect(page).toHaveURL(/\/workouts\/session$/);
   await expect(page.getByRole("heading", { name: "Upper A" })).toBeVisible();
 
-  // Back on Home, the same button returns to the workout under way instead of starting anew.
-  await openTab(page, "Home");
+  // The workout has the screen to itself, no tab bar; the name at the top still goes Home, and
+  // there the same button returns to the workout under way instead of starting anew.
+  await expect(page.getByRole("contentinfo")).toHaveCount(0);
+  await page.getByRole("link", { name: "openVitae" }).click();
   await expect(page.getByRole("button", { name: "Start Upper A" })).toHaveCount(0);
   await page.getByRole("link", { name: "Resume Upper A" }).click();
   await expect(page).toHaveURL(/\/workouts\/session$/);

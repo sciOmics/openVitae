@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Exercise, PrefillSet, WorkoutTemplate } from "../api/client";
-import { draftFromPrefill, workoutPayload } from "./workoutDraft";
+import { draftFromPrefill, setRuns, workoutPayload } from "./workoutDraft";
 
 const bench: Exercise = {
   id: "ex-bench",
@@ -61,6 +61,9 @@ describe("workout drafts", () => {
     expect(draft.sets[0].hint).toMatch(/^Last time \(.+\): 10 × 45 lb each$/);
     expect(draft.sets[1].values.duration).toBe("0:30");
     expect(draft.sets[1].hint).toBe("Target: 0:30");
+    // And short enough for a column, the weight in the set's own unit.
+    expect(draft.sets[0].previous).toEqual({ kind: "last", text: "45 × 10", on: "2026-10-05" });
+    expect(draft.sets[1].previous).toEqual({ kind: "target", text: "0:30", on: null });
     expect(draft.sets.every((s) => !s.done)).toBe(true);
   });
 
@@ -90,5 +93,15 @@ describe("workout drafts", () => {
     // Saved hours later, once the phone is back online.
     const payload = workoutPayload(draft, new Date(2026, 9, 9, 11, 5));
     expect(payload.duration_s).toBe(50 * 60);
+  });
+
+  it("shows sets in runs of one exercise, keeping a superset's order", () => {
+    const draft = draftFromPrefill(template, [prefill[0], prefill[0], prefill[1], prefill[0]], "kg");
+    const runs = setRuns(draft.sets);
+    expect(runs.map((r) => [r.exercise.id, r.start, r.sets.length])).toEqual([
+      ["ex-bench", 0, 2],
+      ["ex-hang", 2, 1],
+      ["ex-bench", 3, 1],
+    ]);
   });
 });

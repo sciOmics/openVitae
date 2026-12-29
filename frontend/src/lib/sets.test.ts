@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeSet, hasCount, setUnit, valuesFromApi, valuesToApi, type SetShape } from "./sets";
+import { compactSet, describeSet, hasCount, setUnit, valuesFromApi, valuesToApi, type SetShape } from "./sets";
 
 const lift: SetShape = { load: "weight", counts: "reps", per_side: false };
 const cable: SetShape = { load: "level", counts: "reps", per_side: false };
@@ -55,5 +55,17 @@ describe("describeSet", () => {
     );
     expect(describeSet({ ...none, reps: 10, level: "#7" }, cable)).toBe("10 × #7");
     expect(describeSet({ ...none, duration_s: 30 }, hang)).toBe("0:30");
+  });
+});
+
+describe("compactSet", () => {
+  const none = { reps: null, duration_s: null, distance_m: null, load_kg: null, load_unit: null, level: null };
+
+  it("puts the load first, in the column's unit, with no unit named", () => {
+    expect(compactSet({ ...none, reps: 10, load_kg: 20.4117, load_unit: "lb" }, lift, "lb")).toBe("45 × 10");
+    expect(compactSet({ ...none, reps: 8, load_kg: 60, load_unit: "kg" }, lift, "kg")).toBe("60 × 8");
+    expect(compactSet({ ...none, reps: 12, load_kg: 27.2155, load_unit: "lb" }, row, "lb")).toBe("60 × 12/side");
+    expect(compactSet({ ...none, reps: 10, level: "#7" }, cable, "kg")).toBe("#7 × 10");
+    expect(compactSet({ ...none, duration_s: 45 }, hang, "kg")).toBe("0:45");
   });
 });

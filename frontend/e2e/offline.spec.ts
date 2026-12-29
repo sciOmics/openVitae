@@ -43,7 +43,7 @@ async function startWorkout(page: Page, start: string) {
   await picker.getByPlaceholder("Search exercises").fill("Plank");
   await picker.getByRole("button", { name: /^Plank/ }).click();
   await page.getByLabel("Time").fill("0:40");
-  await page.getByRole("button", { name: "Mark set 1 done" }).click();
+  await page.getByRole("button", { name: "Mark set 1 of Plank done" }).click();
 }
 
 async function savedDuration(page: Page): Promise<number> {
@@ -109,14 +109,14 @@ test("without a connection, the app opens from what's kept on the phone, workout
   await picker.getByPlaceholder("Search exercises").fill("Plank");
   await picker.getByRole("button", { name: /^Plank/ }).click();
   await page.getByLabel("Time").fill("0:40");
-  await page.getByRole("button", { name: "Mark set 1 done" }).click();
+  await page.getByRole("button", { name: "Mark set 1 of Plank done" }).click();
   await waitForKeptCopy(page, "auth", "profile", "templates", "exercises");
 
   // The phone closed the app in the background; it's opened again in a gym with no signal.
   await context.setOffline(true);
   await page.reload();
   await expectSyncDetails(page, /^Offline: you're seeing what's kept on/);
-  await expect(page.getByRole("button", { name: "Set 1 done; tap to undo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set 1 of Plank done; tap to undo" })).toBeVisible();
   // More exercises come from the library kept on the phone.
   await page.getByRole("button", { name: "Add exercise" }).click();
   await picker.getByPlaceholder("Search exercises").fill("Push-up");
