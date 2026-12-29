@@ -143,6 +143,19 @@ export type SymptomUpdate = components["schemas"]["SymptomUpdate"];
 export type JournalEntry = components["schemas"]["JournalEntryOut"];
 export type JournalEntryInput = components["schemas"]["JournalEntryIn"];
 export type JournalEntryUpdate = components["schemas"]["JournalEntryUpdate"];
+export type Technique = components["schemas"]["TechniqueOut"];
+export type TechniqueDetail = components["schemas"]["TechniqueDetail"];
+export type TechniqueInput = components["schemas"]["TechniqueIn"];
+export type TechniqueUpdate = components["schemas"]["TechniqueUpdate"];
+export type TechniqueKind = NonNullable<TechniqueInput["kind"]>;
+export type TechniqueLevel = NonNullable<TechniqueInput["level"]>;
+export type OutlineEntry = components["schemas"]["OutlineEntry"];
+export type Covered = components["schemas"]["CoveredOut"];
+export type CoveredInput = components["schemas"]["CoveredIn"];
+export type Block = Covered["block"];
+export type SessionPlan = components["schemas"]["SessionPlanOut"];
+export type SessionPlanInput = components["schemas"]["SessionPlanIn"];
+export type SessionPlanItemInput = components["schemas"]["SessionPlanItemIn"];
 
 /**
  * Typed client for the openVitae API. Paths, request bodies and responses are checked against

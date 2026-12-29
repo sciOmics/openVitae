@@ -18,6 +18,12 @@ from openvitae.models.recording import ActivityFile, ActivityLap, ActivityStream
 from openvitae.models.strength import Exercise, StrengthSet, TemplateItem, WorkoutTemplate
 from openvitae.models.supplement import Supplement, SupplementIntake
 from openvitae.models.symptom import Symptom
+from openvitae.models.technique import (
+    ActivityTechnique,
+    SessionPlan,
+    SessionPlanItem,
+    Technique,
+)
 from openvitae.models.user import AccessToken, AuthSession, RecoveryCode, User
 
 __all__ = [
@@ -26,6 +32,7 @@ __all__ = [
     "ActivityFile",
     "ActivityLap",
     "ActivityStream",
+    "ActivityTechnique",
     "AuthSession",
     "Base",
     "BestEffort",
@@ -54,10 +61,13 @@ __all__ = [
     "RecoveryCode",
     "SavedChart",
     "ScheduleSlot",
+    "SessionPlan",
+    "SessionPlanItem",
     "StrengthSet",
     "Supplement",
     "SupplementIntake",
     "Symptom",
+    "Technique",
     "TemplateItem",
     "TrainingPlan",
     "User",

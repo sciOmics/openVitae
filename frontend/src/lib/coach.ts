@@ -18,6 +18,7 @@ const TOOL_LABELS: Record<string, string> = {
   running: "running",
   series: "a chart's values",
   martial_arts: "martial arts",
+  list_techniques: "the technique library",
   strength_trends: "strength trends",
   strength_progress: "an exercise's progress",
 };

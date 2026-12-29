@@ -43,7 +43,7 @@ These are rules of thumb, not medical advice.
 
 ## Martial arts
 
-**More → Martial arts** shows your mat time and sessions per week across your martial arts, your ranks (from [milestones](plans-races-and-goals.md#milestones)), and the training since each promotion.
+**More → Martial arts** shows your mat time and sessions per week across your martial arts, your ranks (from [milestones](plans-races-and-goals.md#milestones)), and the training since each promotion. Its **Techniques** and **Class plans** buttons open your [technique library](martial-arts.md).
 
 ## Charts
 

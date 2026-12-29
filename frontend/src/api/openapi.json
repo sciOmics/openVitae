@@ -4688,6 +4688,575 @@
         }
       }
     },
+    "/api/v1/techniques": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "List Techniques",
+        "description": "The whole library, archived entries too, each in order under its parent.",
+        "operationId": "list_techniques_api_v1_techniques_get",
+        "parameters": [
+          {
+            "name": "discipline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this discipline",
+              "title": "Discipline"
+            },
+            "description": "Only this discipline"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TechniqueOut"
+                  },
+                  "title": "Response List Techniques Api V1 Techniques Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Create Technique",
+        "operationId": "create_technique_api_v1_techniques_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TechniqueIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechniqueOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techniques/{technique_id}": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Read Technique",
+        "description": "With the sessions that covered it, the newest first.",
+        "operationId": "read_technique_api_v1_techniques__technique_id__get",
+        "parameters": [
+          {
+            "name": "technique_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Technique Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechniqueDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Update Technique",
+        "operationId": "update_technique_api_v1_techniques__technique_id__patch",
+        "parameters": [
+          {
+            "name": "technique_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Technique Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TechniqueUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechniqueOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Delete Technique",
+        "description": "What sat under it moves up to its parent. Sessions keep what they covered, by name.",
+        "operationId": "delete_technique_api_v1_techniques__technique_id__delete",
+        "parameters": [
+          {
+            "name": "technique_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Technique Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/techniques/outline": {
+      "post": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Add Outline",
+        "description": "Add a library written as an outline (pasted notes, read by the app): entries under their\nparents. One already there, by name under the same parent, is kept as it was.",
+        "operationId": "add_outline_api_v1_techniques_outline_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Outline"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutlineResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activities/{activity_id}/techniques": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "List Covered",
+        "description": "What a session covered, in order.",
+        "operationId": "list_covered_api_v1_activities__activity_id__techniques_get",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CoveredOut"
+                  },
+                  "title": "Response List Covered Api V1 Activities  Activity Id  Techniques Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Replace Covered",
+        "description": "Set what a session covered: the whole list, in order.",
+        "operationId": "replace_covered_api_v1_activities__activity_id__techniques_put",
+        "parameters": [
+          {
+            "name": "activity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Activity Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CoveredIn"
+                },
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CoveredOut"
+                  },
+                  "title": "Response Replace Covered Api V1 Activities  Activity Id  Techniques Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/session-plans": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "List Plans",
+        "operationId": "list_plans_api_v1_session_plans_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionPlanOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Plans Api V1 Session Plans Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Create Plan",
+        "operationId": "create_plan_api_v1_session_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionPlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionPlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/session-plans/{plan_id}": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Read Plan",
+        "operationId": "read_plan_api_v1_session_plans__plan_id__get",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionPlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Replace Plan",
+        "description": "Save the whole plan. Blocks sent with their id keep their history.",
+        "operationId": "replace_plan_api_v1_session_plans__plan_id__put",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionPlanIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionPlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Delete Plan",
+        "description": "Sessions logged from it keep what they covered.",
+        "operationId": "delete_plan_api_v1_session_plans__plan_id__delete",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/races": {
       "get": {
         "tags": [
@@ -9488,6 +10057,150 @@
         ],
         "title": "ColumnValues",
         "description": "A column's different values, for one that has only a few (a column of kinds)."
+      },
+      "CoveredIn": {
+        "properties": {
+          "block": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "drill",
+              "technique",
+              "positional",
+              "rolling",
+              "other"
+            ],
+            "title": "Block",
+            "default": "technique"
+          },
+          "technique_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technique Id"
+          },
+          "plan_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Item Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Needed when it isn't from the library"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "CoveredIn"
+      },
+      "CoveredOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "drill",
+              "technique",
+              "positional",
+              "rolling",
+              "other"
+            ],
+            "title": "Block"
+          },
+          "technique_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technique Id"
+          },
+          "plan_item_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Item Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "position",
+          "block",
+          "technique_id",
+          "plan_item_id",
+          "title",
+          "notes"
+        ],
+        "title": "CoveredOut"
       },
       "DataKindOut": {
         "properties": {
@@ -15964,6 +16677,143 @@
         ],
         "title": "NutritionDay"
       },
+      "Outline": {
+        "properties": {
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "default": "bjj"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id",
+            "description": "Where to add them"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/OutlineEntry"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "title": "Outline"
+      },
+      "OutlineEntry": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "position",
+                  "submission",
+                  "sweep",
+                  "escape",
+                  "pass",
+                  "takedown",
+                  "transition",
+                  "control",
+                  "defense",
+                  "drill",
+                  "movement",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "intermediate",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^https?://\\S+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Links"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/OutlineEntry"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "OutlineEntry"
+      },
+      "OutlineResult": {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "existing": {
+            "type": "integer",
+            "title": "Existing"
+          }
+        },
+        "type": "object",
+        "required": [
+          "added",
+          "existing"
+        ],
+        "title": "OutlineResult"
+      },
       "PasswordAndCodeIn": {
         "properties": {
           "password": {
@@ -18693,6 +19543,300 @@
         ],
         "title": "SeriesPoint"
       },
+      "SessionPlanIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "default": "bjj"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^https?://\\S+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Links"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionPlanItemIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SessionPlanIn"
+      },
+      "SessionPlanItemIn": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Keep a block's id to keep its history"
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "drill",
+              "technique",
+              "positional",
+              "rolling",
+              "other"
+            ],
+            "title": "Block",
+            "default": "technique"
+          },
+          "technique_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technique Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Needed when it isn't from the library"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "SessionPlanItemIn"
+      },
+      "SessionPlanItemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "drill",
+              "technique",
+              "positional",
+              "rolling",
+              "other"
+            ],
+            "title": "Block"
+          },
+          "technique_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technique Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "block",
+          "technique_id",
+          "title",
+          "minutes",
+          "notes"
+        ],
+        "title": "SessionPlanItemOut"
+      },
+      "SessionPlanOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionPlanItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "times_used": {
+            "type": "integer",
+            "title": "Times Used"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "discipline",
+          "notes",
+          "links",
+          "archived",
+          "items",
+          "minutes",
+          "times_used",
+          "last_used"
+        ],
+        "title": "SessionPlanOut"
+      },
       "SessionSummary": {
         "properties": {
           "activity_id": {
@@ -20999,6 +22143,562 @@
           "fat_g"
         ],
         "title": "Targets"
+      },
+      "TechniqueDetail": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id",
+            "description": "The entry it sits under"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "default": "bjj"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "position",
+                  "submission",
+                  "sweep",
+                  "escape",
+                  "pass",
+                  "takedown",
+                  "transition",
+                  "control",
+                  "defense",
+                  "drill",
+                  "movement",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "intermediate",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^https?://\\S+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Links"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "practiced": {
+            "type": "integer",
+            "title": "Practiced"
+          },
+          "last_practiced": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Practiced"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/TechniqueSession"
+            },
+            "type": "array",
+            "title": "Sessions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "parent_id",
+          "discipline",
+          "kind",
+          "level",
+          "notes",
+          "links",
+          "archived",
+          "id",
+          "position",
+          "practiced",
+          "last_practiced",
+          "sessions"
+        ],
+        "title": "TechniqueDetail"
+      },
+      "TechniqueIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id",
+            "description": "The entry it sits under"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "default": "bjj"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "position",
+                  "submission",
+                  "sweep",
+                  "escape",
+                  "pass",
+                  "takedown",
+                  "transition",
+                  "control",
+                  "defense",
+                  "drill",
+                  "movement",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "intermediate",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^https?://\\S+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Links"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TechniqueIn"
+      },
+      "TechniqueOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id",
+            "description": "The entry it sits under"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "default": "bjj"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "position",
+                  "submission",
+                  "sweep",
+                  "escape",
+                  "pass",
+                  "takedown",
+                  "transition",
+                  "control",
+                  "defense",
+                  "drill",
+                  "movement",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "intermediate",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^https?://\\S+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Links"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "practiced": {
+            "type": "integer",
+            "title": "Practiced"
+          },
+          "last_practiced": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Practiced"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "parent_id",
+          "discipline",
+          "kind",
+          "level",
+          "notes",
+          "links",
+          "archived",
+          "id",
+          "position",
+          "practiced",
+          "last_practiced"
+        ],
+        "title": "TechniqueOut"
+      },
+      "TechniqueSession": {
+        "properties": {
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "warmup",
+              "drill",
+              "technique",
+              "positional",
+              "rolling",
+              "other"
+            ],
+            "title": "Block"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "date",
+          "title",
+          "block",
+          "notes"
+        ],
+        "title": "TechniqueSession"
+      },
+      "TechniqueUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "discipline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discipline"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "position",
+                  "submission",
+                  "sweep",
+                  "escape",
+                  "pass",
+                  "takedown",
+                  "transition",
+                  "control",
+                  "defense",
+                  "drill",
+                  "movement",
+                  "other"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "intermediate",
+                  "advanced"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "pattern": "^https?://\\S+$"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Links"
+          },
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
+          }
+        },
+        "type": "object",
+        "title": "TechniqueUpdate"
       },
       "TemplateIn": {
         "properties": {
