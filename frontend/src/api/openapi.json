@@ -17968,6 +17968,41 @@
           "onboarded": {
             "type": "boolean",
             "title": "Onboarded"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "vitae",
+              "ember",
+              "midnight",
+              "chalk"
+            ],
+            "title": "Theme"
+          },
+          "discipline_colors": {
+            "type": "boolean",
+            "title": "Discipline Colors"
+          },
+          "hidden_features": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "plan",
+                "running",
+                "races",
+                "martial_arts",
+                "gear",
+                "fuel",
+                "food",
+                "supplements",
+                "journal",
+                "goals",
+                "coach",
+                "garmin"
+              ]
+            },
+            "type": "array",
+            "title": "Hidden Features"
           }
         },
         "type": "object",
@@ -17987,7 +18022,10 @@
           "protein_target_g",
           "carbs_target_g",
           "fat_target_g",
-          "onboarded"
+          "onboarded",
+          "theme",
+          "discipline_colors",
+          "hidden_features"
         ],
         "title": "ProfileOut"
       },
@@ -18209,6 +18247,62 @@
               }
             ],
             "title": "Onboarded"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vitae",
+                  "ember",
+                  "midnight",
+                  "chalk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "discipline_colors": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discipline Colors"
+          },
+          "hidden_features": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "plan",
+                    "running",
+                    "races",
+                    "martial_arts",
+                    "gear",
+                    "fuel",
+                    "food",
+                    "supplements",
+                    "journal",
+                    "goals",
+                    "coach",
+                    "garmin"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Features"
           }
         },
         "type": "object",

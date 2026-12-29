@@ -16,7 +16,7 @@ from .test_strength import UPPER_A, log_workout, make_template, sets_from
 
 
 def seed_everything(client: TestClient) -> None:
-    client.patch("/api/v1/profile", json={"weight_unit": "lb", "height_m": 1.75})
+    client.patch("/api/v1/profile", json={"weight_unit": "lb", "height_m": 1.75, "theme": "ember"})
     shoes = {"name": "Daily Trainer 3", "default_for": ["run"], "aliases": ["Daily"]}
     shoes = client.post("/api/v1/gear", json=shoes).json()
     run = client.post(
@@ -225,7 +225,8 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     fresh_names = {e["id"]: e["name"] for e in fresh_client.get("/api/v1/exercises").json()}
     assert all(s["exercise_id"] in fresh_names for s in sets)
     assert all(s["template_item_id"] for s in sets)
-    assert fresh_client.get("/api/v1/profile").json()["weight_unit"] == "lb"
+    profile = fresh_client.get("/api/v1/profile").json()
+    assert profile["weight_unit"] == "lb" and profile["theme"] == "ember"
     run = next(a for a in fresh_client.get("/api/v1/activities").json() if a["type"] == "run")
     assert run["start_at"].startswith("2026-09-13T13:30:00")
     gear = fresh_client.get("/api/v1/gear").json()[0]

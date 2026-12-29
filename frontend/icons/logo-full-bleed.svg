@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- public/logo.svg filling the square, for icons the phone crops to its own shape (the iPhone
+       home screen, Android's maskable icon). The line is drawn smaller, so all of it stays inside
+       the circle every shape keeps (80% of the width). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#20c997"/>
+      <stop offset="1" stop-color="#087f5b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="translate(256 256) scale(0.86) translate(-256 -256)">
+    <polyline points="64,272 160,272 196,208 256,376 316,136 352,272 448,272"
+      fill="none" stroke="#ffffff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

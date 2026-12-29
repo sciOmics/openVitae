@@ -27,8 +27,10 @@ import { useStartWorkout } from "../hooks/useStartWorkout";
 import { useUnits } from "../hooks/useUnits";
 import { STARTED_AT } from "../lib/offlineCache";
 import { loadDraft } from "../lib/workoutDraft";
+import { useFeatures } from "../lib/features";
 
 export function HomePage({ user }: { user: User }) {
+  const { on } = useFeatures();
   const units = useUnits();
   const activities = useActivities();
   const types = useActivityTypes();
@@ -89,8 +91,8 @@ export function HomePage({ user }: { user: User }) {
           </Button>
         </SimpleGrid>
         <TodayCard />
-        <GearAlert />
-        <SupplementsTodayCard />
+        {on("gear") && <GearAlert />}
+        {on("supplements") && <SupplementsTodayCard />}
         <BodyTodayCard />
         <Card withBorder padding="sm">
           <Group justify="space-between" mb={4}>

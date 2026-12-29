@@ -18,7 +18,7 @@
 
 **After the server is updated,** the app switches to the new version by itself the next time you come back to it, or when you reload. A workout or anything else being logged is kept.
 
-**"Changes waiting to be sent" at the top:** they were made without a connection and are sent by themselves once the server can be reached; you don't have to do anything. See [Without a connection](getting-started.md#without-a-connection).
+**A cloud with a number in the header:** changes made without a connection. They are sent by themselves once the server can be reached; you don't have to do anything. See [Without a connection](getting-started.md#without-a-connection).
 
 **"Not saved: the server refused these":** a change made without a connection that the server didn't accept, for example a value it considers implausible. Its reason is shown next to it; **Discard** it and enter it again.
 

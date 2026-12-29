@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -b",
     "gen:api": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts",
-    "gen:icons": "pwa-assets-generator",
+    "gen:icons": "pwa-assets-generator && node scripts/full-bleed-icons.mjs",
     "test": "vitest run",
     "e2e": "playwright test"
   },

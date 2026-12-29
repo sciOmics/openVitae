@@ -1,6 +1,6 @@
 import { ActionIcon, Alert, Anchor, Card, Group, Loader, Stack, Text, UnstyledButton } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconBarcode, IconCheck } from "@tabler/icons-react";
+import { IconBarcode } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -10,6 +10,8 @@ import {
   useUndoIntake,
 } from "../../api/supplements";
 import { useAuthStatus } from "../../api/auth";
+import { Flame } from "../motion/Flame";
+import { Tick } from "../motion/Tick";
 import type { SupplementInput } from "../../api/client";
 import { useOutbox } from "../../hooks/useOutbox";
 import { canScan } from "../../lib/barcode";
@@ -36,7 +38,6 @@ function SupplementRow({ row, date }: { row: ChecklistRow; date: string }) {
   const details = [
     formatDose(supplement.dose, supplement.unit),
     supplement.schedule !== "daily" && scheduleLabel(supplement.schedule),
-    supplement.streak_days ? `${supplement.streak_days}-day streak` : null,
     intakeIds.length > 1 && `taken ${intakeIds.length}× today`,
   ].filter(Boolean);
 
@@ -49,24 +50,19 @@ function SupplementRow({ row, date }: { row: ChecklistRow; date: string }) {
       aria-label={`${supplement.name}: ${taken ? "taken today, tap to undo" : "tap to log"}`}
     >
       <Group wrap="nowrap" gap="sm">
-        <ActionIcon
-          component="span"
-          size={36}
-          radius="xl"
-          color="teal"
-          variant={taken ? "filled" : "default"}
-          loading={busy}
-          aria-hidden
-        >
-          {/* Faint until taken, so an open item doesn't read as done. */}
-          <IconCheck size={20} opacity={taken ? 1 : 0.3} />
-        </ActionIcon>
+        <Tick done={taken} size={36} />
         <Stack gap={0} style={{ minWidth: 0 }}>
           <Text fw={500} truncate>
             {supplement.name}
           </Text>
           <Text size="xs" c="dimmed">
             {details.join(" · ")}
+            {supplement.streak_days ? (
+              <>
+                {" · "}
+                <Flame days={supplement.streak_days} size={14} /> {supplement.streak_days}-day streak
+              </>
+            ) : null}
           </Text>
         </Stack>
       </Group>

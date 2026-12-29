@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import ForeignKey, String, false, true
+from sqlalchemy import JSON, ForeignKey, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from openvitae.models.base import Base, Timestamps
@@ -39,3 +39,11 @@ class Profile(Timestamps, Base):
     # Whether the welcome steps after setup are done (or skipped). Accounts from before them
     # count as done.
     onboarded: Mapped[bool] = mapped_column(default=False, server_default=true())
+    # The look that follows the person to every device (light or dark is kept per device):
+    # vitae | ember | midnight | chalk, and whether each discipline gets its own colour.
+    theme: Mapped[str] = mapped_column(String(16), default="vitae", server_default="vitae")
+    discipline_colors: Mapped[bool] = mapped_column(default=True, server_default=true())
+    # Parts of the app turned off (keys of openvitae.api.profile.Feature): their screens are
+    # left out and their background work stops; their data is kept. Hidden ones are listed, so
+    # a new part of the app shows by default.
+    hidden_features: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")

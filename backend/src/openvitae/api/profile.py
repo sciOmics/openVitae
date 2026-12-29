@@ -1,7 +1,8 @@
 """The signed-in user's profile: name, body facts and display preferences."""
 
 import datetime as dt
-from typing import Annotated, Literal
+import uuid
+from typing import Annotated, Literal, get_args
 
 import tzlocal
 from fastapi import APIRouter
@@ -19,6 +20,24 @@ DistanceUnit = Literal["km", "mi"]
 MassUnit = Literal["kg", "lb"]
 TemperatureUnit = Literal["c", "f"]
 WeekStart = Literal["monday", "sunday"]
+Theme = Literal["vitae", "ember", "midnight", "chalk"]
+# Parts of the app that can be hidden. Hiding one leaves its screens out and stops its
+# background work (Garmin sync, the coach's weekly review, gear alerts, journal lines in the
+# weekly summary, the assistant's view of it); its data is kept and still exported.
+Feature = Literal[
+    "plan",
+    "running",
+    "races",
+    "martial_arts",
+    "gear",
+    "fuel",
+    "food",
+    "supplements",
+    "journal",
+    "goals",
+    "coach",
+    "garmin",
+]
 Height = Annotated[float, Field(gt=0.5, lt=2.8, description="Metres")]
 MaxHeartRate = Annotated[int, Field(ge=100, le=250, description="Beats per minute")]
 DisplayName = Annotated[str, Field(min_length=1, max_length=128)]
@@ -48,6 +67,10 @@ class ProfileOut(BaseModel):
     fat_target_g: float | None
     # Whether the welcome steps after setup are done (or skipped).
     onboarded: bool
+    # The app's look on every device: the theme, and a colour per discipline.
+    theme: Theme
+    discipline_colors: bool
+    hidden_features: list[Feature]
 
 
 class ProfileUpdate(BaseModel):
@@ -67,6 +90,9 @@ class ProfileUpdate(BaseModel):
     carbs_target_g: GramsTarget | None = None
     fat_target_g: GramsTarget | None = None
     onboarded: bool | None = None
+    theme: Theme | None = None
+    discipline_colors: bool | None = None
+    hidden_features: list[Feature] | None = None
 
 
 def new_profile(user: User, timezone: str | None = None) -> Profile:
@@ -88,6 +114,17 @@ def get_profile(db: Session, user: User) -> Profile:
     return db.get(Profile, user.id)
 
 
+def hidden_of(profile: Profile | None) -> list[Feature]:
+    """The parts of the app turned off, leaving out any key this version doesn't know."""
+    known = get_args(Feature)
+    return [key for key in (profile.hidden_features if profile else None) or [] if key in known]
+
+
+def hidden_features(db: Session, user_id: uuid.UUID) -> frozenset[str]:
+    """For background work: what this person turned off (nothing, without a profile yet)."""
+    return frozenset(hidden_of(db.get(Profile, user_id)))
+
+
 def _out(user: User, profile: Profile) -> ProfileOut:
     return ProfileOut(
         display_name=user.display_name,
@@ -103,6 +140,9 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         weather_lookup=profile.weather_lookup,
         **{name: getattr(profile, name) for name in TARGETS},
         onboarded=profile.onboarded,
+        theme=profile.theme,
+        discipline_colors=profile.discipline_colors,
+        hidden_features=hidden_of(profile),
     )
 
 
@@ -117,6 +157,8 @@ def update_profile(body: ProfileUpdate, user: CurrentUser, db: DbSession) -> Pro
     updates = changed_fields(body, required=frozenset(ProfileUpdate.model_fields) - CLEARABLE)
     if "display_name" in updates:
         user.display_name = updates.pop("display_name").strip()
+    if "hidden_features" in updates:
+        updates["hidden_features"] = sorted(set(updates["hidden_features"]))
     for name, value in updates.items():
         setattr(profile, name, value)
     db.commit()

@@ -92,6 +92,20 @@ def test_profile_defaults_and_updates(owner_client: TestClient):
     assert owner_client.patch("/api/v1/profile", json={"max_hr": 186}).json()["max_hr"] == 186
     assert owner_client.patch("/api/v1/profile", json={"max_hr": None}).json()["max_hr"] is None
 
+    # The look starts as Vitae with a colour per discipline, and follows the person.
+    assert profile["theme"] == "vitae" and profile["discipline_colors"] is True
+    look = owner_client.patch(
+        "/api/v1/profile", json={"theme": "midnight", "discipline_colors": False}
+    ).json()
+    assert look["theme"] == "midnight" and look["discipline_colors"] is False
+
+    # Parts of the app turned off: kept once each, in order; none at first.
+    assert profile["hidden_features"] == []
+    hidden = owner_client.patch(
+        "/api/v1/profile", json={"hidden_features": ["garmin", "food", "food"]}
+    ).json()
+    assert hidden["hidden_features"] == ["food", "garmin"]
+
 
 @pytest.mark.parametrize(
     "fields",
@@ -102,6 +116,9 @@ def test_profile_defaults_and_updates(owner_client: TestClient):
         {"max_hr": 60},
         {"timezone": None},
         {"onboarded": None},
+        {"theme": "neon"},
+        {"theme": None},
+        {"hidden_features": ["home"]},
     ],
 )
 def test_profile_rejects_bad_values(owner_client: TestClient, fields):

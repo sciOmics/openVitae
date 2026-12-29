@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from openvitae.api.profile import get_profile
+from openvitae.api.profile import get_profile, hidden_features
 from openvitae.catalog import METRICS, bind_user_catalog
 from openvitae.config import Settings
 from openvitae.ids import uuid7
@@ -479,6 +479,8 @@ def run_sync(
         if user_id is not None:
             query = query.where(Connection.user_id == user_id)
         ids = [(c.id, c.user_id) for c in db.scalars(query)]
+        if user_id is None:  # the regular sync pauses for whoever turned Garmin off
+            ids = [(c, owner) for c, owner in ids if "garmin" not in hidden_features(db, owner)]
     if claimed and not ids and user_id is not None:
         _release(user_id)
     for connection_id, owner_id in ids:

@@ -11,7 +11,7 @@ import logging
 import re
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session, object_session, sessionmaker
 from openvitae import __version__
 from openvitae.api.gear import _usage as gear_usage
 from openvitae.api.insights import WeekReport, training_load, week_report
-from openvitae.api.profile import get_profile
+from openvitae.api.profile import get_profile, hidden_features, hidden_of
 from openvitae.catalog import bind_user_catalog
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
@@ -165,8 +165,9 @@ def _against(value: float, usual: float | None, show: Callable[[float], str]) ->
     return f"{show(value)}, {change:+d}% on your usual {show(usual)}"
 
 
-def summary_text(report: WeekReport, unit: str) -> tuple[str, str]:
-    """The title and body of a week's summary: a few short lines."""
+def summary_text(report: WeekReport, unit: str, hidden: Collection[str] = ()) -> tuple[str, str]:
+    """The title and body of a week's summary: a few short lines, leaving out the parts of the
+    app the person turned off."""
     first = report.start.strftime("%b %-d")
     last = report.end.strftime("%b %-d")
     lines = [f"{report.sessions} sessions · {_duration(report.duration_s)}"]
@@ -179,7 +180,7 @@ def summary_text(report: WeekReport, unit: str) -> tuple[str, str]:
         )
     if report.load:
         lines.append("Load " + _against(report.load, report.load_before, lambda v: f"{v:,.0f}"))
-    if report.planned:
+    if report.planned and "plan" not in hidden:
         lines.append(f"Plan: {report.planned_done} of {report.planned} done")
     if report.records:
         lines.append("New records: " + ", ".join(r.label for r in report.records))
@@ -195,7 +196,7 @@ def summary_text(report: WeekReport, unit: str) -> tuple[str, str]:
     ]
     if recovery:
         lines.append(" · ".join(recovery))
-    ongoing = [s for s in report.symptoms if s.resolved_on is None]
+    ongoing = [s for s in report.symptoms if s.resolved_on is None and "journal" not in hidden]
     if ongoing:
         lines.append("Ongoing: " + ", ".join(s.body_area or s.kind for s in ongoing))
     return f"Your week, {first} \u2013 {last}", "\n".join(lines)
@@ -257,7 +258,7 @@ def _weekly(
     if entry.last_summary_week == this_week:
         return
     report = week_report(user, db, this_week - dt.timedelta(days=7))
-    title, body = summary_text(report, profile.distance_unit)
+    title, body = summary_text(report, profile.distance_unit, hidden_of(profile))
     sender(destination_of(settings, entry), title, body)
     entry.last_summary_week = this_week
 
@@ -355,7 +356,7 @@ def run_notifications(
             try:
                 if entry.weekly_summary:
                     _weekly(db, user, entry, settings, now, sender)
-                if entry.gear_alerts:
+                if entry.gear_alerts and "gear" not in hidden_features(db, user.id):
                     _gear(db, user, entry, settings, sender)
                 local = now.astimezone(ZoneInfo(get_profile(db, user).timezone))
                 if entry.weigh_in_days:

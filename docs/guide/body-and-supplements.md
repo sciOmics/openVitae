@@ -34,7 +34,7 @@ Track something openVitae doesn't have, such as blood pressure, grip strength or
 - protein and calories per dose, for protein shakes and the like. These count toward your [food totals](food.md#targets-and-totals);
 - a barcode, optionally, so you can log it by scanning.
 
-Each card shows your streak (for daily supplements) and the last four weeks at a glance.
+Each card shows your streak (for daily supplements) with a flame that grows from amber to red as it passes a week and a month, and the last four weeks at a glance.
 
 ### Ticking them off
 

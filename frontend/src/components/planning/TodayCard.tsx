@@ -20,6 +20,7 @@ import { formatDistance } from "../../lib/units";
 import { PlannedFormModal } from "./PlannedFormModal";
 import { PlannedRow } from "./PlannedRow";
 import { ScheduledRow } from "./ScheduledRow";
+import { useFeatures } from "../../lib/features";
 
 /**
  * Today's planned and scheduled workouts, ready to start or log, and the countdown to the next
@@ -45,14 +46,16 @@ export function TodayCard() {
     types: new Map(types.data?.map((t) => [t.key, t])),
     templates: new Map(templates.data?.map((t) => [t.id, t])),
   };
-  const planned = week.data ?? [];
-  const slots = schedule.data ?? [];
+  const { on } = useFeatures();
+  // A hidden plan leaves only the race; hidden races, only the plan.
+  const planned = on("plan") ? (week.data ?? []) : [];
+  const slots = on("plan") ? (schedule.data ?? []) : [];
   const todays = planned.filter((p) => p.date === today);
   const linked = new Set(todays.map((p) => p.activity?.id));
   const unplanned = (logged.data ?? []).filter((a) => !linked.has(a.id));
   const scheduled = scheduledFor(today, slots, todays, unplanned);
   const next = planned.find((p) => p.date > today && p.status === "planned");
-  const race = races.data ? nextRace(races.data) : undefined;
+  const race = races.data && on("races") ? nextRace(races.data) : undefined;
   if (planned.length === 0 && slots.length === 0 && !race) return null;
 
   return (

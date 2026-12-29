@@ -29,14 +29,14 @@ Start a template from Home, where **Start** opens the next one of your rotation 
 
 <img src="images/workout-session.png" width="300" alt="A workout in progress: each set with its target, reps and weight">
 
-Each set shows its target. Enter what you did, then tap the check mark to mark the set done. The **⋯** menu on a set has **Add another set of this** and **Remove**. **Add exercise** at the bottom adds an exercise from the library.
+Each set shows its target. Enter what you did, then tap the check mark to mark the set done. A rest timer starts above the tab bar, its ring running down until the next set; **−** and **+** take off or add 15 seconds. The **⋯** menu on a set has **Add another set of this** and **Remove**. **Add exercise** at the bottom adds an exercise from the library.
 
 There are two ways to work through a workout:
 
 - **All sets:** every set on one screen, to fill in in any order.
 - **Follow along:** one set at a time, with a countdown for timed sets (left then right for sets done on each side) and an optional sound.
 
-When you're done, choose an effort from 1 (very easy) to 10 (all out), add a note if you like, and tap **Finish workout**. Sets you didn't mark done are left out; openVitae asks first. **Discard** throws the workout away.
+When you're done, choose an effort from 1 (very easy) to 10 (all out), add a note if you like, and tap **Finish workout**. Sets you didn't mark done are left out; openVitae asks first. **Discard** throws the workout away. If the workout beat any of your bests, its page says which, one per exercise.
 
 ### Without a connection
 

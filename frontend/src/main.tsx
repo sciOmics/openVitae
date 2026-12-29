@@ -2,7 +2,6 @@ import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
 import "./global.css";
 
-import { MantineProvider } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
@@ -10,9 +9,9 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Themed } from "./components/Themed";
 import { keepOnDevice } from "./lib/offlineCache";
 import { reloadForUpdate } from "./lib/reload";
-import { theme } from "./theme";
 
 // Queries refresh when the app comes back to the screen, so what it shows after a while in the
 // background (a phone's usual state) is current.
@@ -43,7 +42,7 @@ if ("serviceWorker" in navigator) {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <MantineProvider theme={theme} defaultColorScheme="auto">
+    <Themed>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           {/* Top of the screen, so messages never cover the phone tab bar; inside the router,
@@ -54,6 +53,6 @@ createRoot(document.getElementById("root")!).render(
           </ErrorBoundary>
         </BrowserRouter>
       </QueryClientProvider>
-    </MantineProvider>
+    </Themed>
   </StrictMode>,
 );

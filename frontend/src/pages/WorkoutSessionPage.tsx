@@ -14,7 +14,7 @@ import {
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconCheck, IconCopy, IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconCopy, IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
@@ -22,6 +22,7 @@ import { useReplaceSets, useSaveWorkout } from "../api/strength";
 import { RpePicker } from "../components/activities/RpePicker";
 import { ExercisePicker } from "../components/strength/ExercisePicker";
 import { FollowAlong } from "../components/strength/FollowAlong";
+import { Tick } from "../components/motion/Tick";
 import { RestTimer } from "../components/strength/RestTimer";
 import { SetFields } from "../components/strength/SetFields";
 import { useUnits } from "../hooks/useUnits";
@@ -100,13 +101,12 @@ function SetCard({
           <ActionIcon
             size={44}
             radius="xl"
-            color="teal"
-            variant={set.done ? "filled" : "default"}
+            variant="transparent"
             aria-pressed={set.done}
             aria-label={set.done ? `Set ${index + 1} done; tap to undo` : `Mark set ${index + 1} done`}
             onClick={onToggleDone}
           >
-            <IconCheck size={24} opacity={set.done ? 1 : 0.3} />
+            <Tick done={set.done} />
           </ActionIcon>
         </Group>
       </Group>

@@ -2,6 +2,7 @@ import {
   ActionIcon,
   AppShell,
   Avatar,
+  Box,
   Button,
   Center,
   Group,
@@ -19,20 +20,25 @@ import {
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconDots, IconLogout, IconSettings } from "@tabler/icons-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { useLogout } from "../api/auth";
 import type { User } from "../api/client";
+import { useProfile } from "../api/profile";
+import { setAppearance } from "../lib/appearance";
+import { SchemeControl } from "./SchemeControl";
+import { SyncStatus } from "./SyncStatus";
 import { useToday } from "../lib/useToday";
 import { useOutbox, useOutboxSender } from "../hooks/useOutbox";
 import { changes, isWaiting } from "../lib/outbox";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { KeepForOffline, OfflineBanner } from "./OfflineBanner";
-import { MORE_NAV, PRIMARY_NAV, type NavEntry } from "./navigation";
+import { MORE_NAV, PRIMARY_NAV, visibleNav, type NavEntry } from "./navigation";
+import { HiddenFeatureNotice } from "./HiddenFeatureNotice";
+import { useFeatures } from "../lib/features";
 import { activeEntry } from "../lib/navigation";
 
 // Wide screens list everything; the phone tab bar keeps four and puts the rest under More.
-const SIDEBAR_ITEMS: NavEntry[] = [...PRIMARY_NAV, ...MORE_NAV];
 const TAB_ITEMS: NavEntry[] = [
   ...PRIMARY_NAV,
   { to: "/more", label: "More", icon: IconDots, also: MORE_NAV.map((entry) => entry.to) },
@@ -67,7 +73,15 @@ export function AppLayout({ user }: { user: User }) {
   useOutboxSender(user.id);
   const unsent = useOutbox(user.id).filter(isWaiting).length;
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const sidebarActive = activeIndex(SIDEBAR_ITEMS, pathname);
+  // The look follows the person: whatever another device chose last.
+  const profile = useProfile().data;
+  useEffect(() => {
+    if (profile) setAppearance({ theme: profile.theme, disciplineColors: profile.discipline_colors });
+  }, [profile]);
+  const features = useFeatures();
+  // Only the parts of the app that are on.
+  const sidebarItems = visibleNav([...PRIMARY_NAV, ...MORE_NAV], features.on);
+  const sidebarActive = activeIndex(sidebarItems, pathname);
   const tabActive = activeIndex(TAB_ITEMS, pathname);
   const isPhone = useMediaQuery(`(max-width: ${em(767)})`, false, {
     getInitialValueInEffect: false,
@@ -89,34 +103,42 @@ export function AppLayout({ user }: { user: User }) {
               <Title order={4}>openVitae</Title>
             </Group>
           </UnstyledButton>
-          <Menu position="bottom-end" width={200}>
-            <Menu.Target>
-              <ActionIcon variant="subtle" radius="xl" size="lg" aria-label="Account menu">
-                <Avatar color="teal" radius="xl" size={32}>
-                  {initials(user.display_name)}
-                </Avatar>
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>
-                <Text size="sm" fw={500} c="bright">
-                  {user.display_name}
-                </Text>
-                <Text size="xs">@{user.username}</Text>
-              </Menu.Label>
-              <Menu.Divider />
-              <Menu.Item component={Link} to="/settings" leftSection={<IconSettings size={16} />}>
-                Settings
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<IconLogout size={16} />}
-                onClick={() => (unsent > 0 ? setConfirmingSignOut(true) : logout.mutate())}
-                disabled={logout.isPending}
-              >
-                Sign out
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <Group gap={6} wrap="nowrap">
+            <SyncStatus userId={user.id} />
+            <Menu position="bottom-end" width={240}>
+              <Menu.Target>
+                <ActionIcon variant="subtle" radius="xl" size="lg" aria-label="Account menu">
+                  <Avatar color="primary" radius="xl" size={32}>
+                    {initials(user.display_name)}
+                  </Avatar>
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>
+                  <Text size="sm" fw={500} c="bright">
+                    {user.display_name}
+                  </Text>
+                  <Text size="xs">@{user.username}</Text>
+                </Menu.Label>
+                <Menu.Divider />
+                <Menu.Label>Light or dark</Menu.Label>
+                <Box px={6} pb={6}>
+                  <SchemeControl size="xs" />
+                </Box>
+                <Menu.Divider />
+                <Menu.Item component={Link} to="/settings" leftSection={<IconSettings size={16} />}>
+                  Settings
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconLogout size={16} />}
+                  onClick={() => (unsent > 0 ? setConfirmingSignOut(true) : logout.mutate())}
+                  disabled={logout.isPending}
+                >
+                  Sign out
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
         </Group>
       </AppShell.Header>
 
@@ -126,7 +148,7 @@ export function AppLayout({ user }: { user: User }) {
         <AppShell.Navbar p="xs">
           {/* Scrolls when the window is too short for every screen. */}
           <AppShell.Section grow component={ScrollArea}>
-            {SIDEBAR_ITEMS.map((item, index) => (
+            {sidebarItems.map((item, index) => (
               <NavLink
                 key={item.to}
                 component={Link}
@@ -143,33 +165,47 @@ export function AppLayout({ user }: { user: User }) {
 
       {isPhone && (
         <AppShell.Footer>
-          <Group h="100%" grow gap={0}>
-            {TAB_ITEMS.map((item, index) => {
-              const active = index === tabActive;
-              return (
-                <UnstyledButton
-                  key={item.to}
-                  component={Link}
-                  to={item.to}
-                  h="100%"
-                  aria-current={active ? "page" : undefined}
-                >
-                  <Stack gap={2} align="center" c={active ? "teal" : "dimmed"}>
-                    <item.icon size={22} />
-                    <Text size="xs" fw={active ? 600 : 400}>
-                      {item.label}
-                    </Text>
-                  </Stack>
-                </UnstyledButton>
-              );
-            })}
-          </Group>
+          <Box h="100%" className="ov-tabs">
+            {/* Slides to the tab that's open. */}
+            {tabActive >= 0 && (
+              <span
+                className="ov-tab-pill"
+                aria-hidden
+                style={{
+                  width: `calc(100% / ${TAB_ITEMS.length} - 32px)`,
+                  transform: `translateX(calc(${tabActive} * (100% + 32px) + 16px))`,
+                }}
+              />
+            )}
+            <Group h="100%" grow gap={0}>
+              {TAB_ITEMS.map((item, index) => {
+                const active = index === tabActive;
+                return (
+                  <UnstyledButton
+                    key={item.to}
+                    component={Link}
+                    to={item.to}
+                    h="100%"
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <Stack gap={2} align="center" c={active ? "primary" : "dimmed"}>
+                      <item.icon size={22} className="ov-tab-icon" data-active={active || undefined} />
+                      <Text size="xs" fw={active ? 600 : 400}>
+                        {item.label}
+                      </Text>
+                    </Stack>
+                  </UnstyledButton>
+                );
+              })}
+            </Group>
+          </Box>
         </AppShell.Footer>
       )}
 
       <AppShell.Main>
         <KeepForOffline />
         <OfflineBanner userId={user.id} />
+        <HiddenFeatureNotice />
         {/* Screens that load on demand show a spinner here, inside the frame. A screen that
             breaks shows what happened here too, and going to another one starts afresh. So
             does a new day: forms and day views start from today, not the day the app opened. */}

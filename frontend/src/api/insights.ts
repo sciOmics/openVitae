@@ -32,11 +32,11 @@ export function useSymptomContext(id: string) {
   });
 }
 
-/** Sets per week by kind of exercise, consistency and new bests: the last 12 weeks. */
-export function useStrengthTrends() {
+/** Sets per week by kind of exercise, consistency and new bests: the last 12 weeks, or ``range``. */
+export function useStrengthTrends(range?: { start: string; end: string }) {
   return useQuery({
-    queryKey: ["activities", "insights", "strength"],
-    queryFn: () => unwrap(api.GET("/api/v1/insights/strength")),
+    queryKey: range ? ["activities", "insights", "strength", range] : ["activities", "insights", "strength"],
+    queryFn: () => unwrap(api.GET("/api/v1/insights/strength", { params: { query: range ?? {} } })),
   });
 }
 

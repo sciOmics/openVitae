@@ -18,6 +18,7 @@ import { useState } from "react";
 import type { Intake, Supplement } from "../api/client";
 import { useIntakes, useSupplements } from "../api/supplements";
 import { SupplementFormModal } from "../components/supplements/SupplementFormModal";
+import { Flame } from "../components/motion/Flame";
 import { useChartTheme } from "../hooks/useChartTheme";
 import { addDays, formatDayLabel, todayIso } from "../lib/dates";
 import { formatDose, scheduleLabel } from "../lib/supplements";
@@ -98,7 +99,10 @@ export function SupplementsPage() {
                     {supplement.archived && " (archived)"}
                   </Text>
                   {supplement.streak_days ? (
-                    <Text size="sm">{supplement.streak_days}-day streak</Text>
+                    <Group gap={4} wrap="nowrap">
+                      <Flame days={supplement.streak_days} />
+                      <Text size="sm">{supplement.streak_days}-day streak</Text>
+                    </Group>
                   ) : null}
                 </Group>
                 <Text size="sm" c="dimmed">
