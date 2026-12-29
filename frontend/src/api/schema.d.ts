@@ -1400,6 +1400,179 @@ export interface paths {
         patch: operations["update_symptom_api_v1_symptoms__symptom_id__patch"];
         trace?: never;
     };
+    "/api/v1/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Entries
+         * @description The newest first; a day's entries in the order they were written.
+         */
+        get: operations["list_entries_api_v1_journal_get"];
+        put?: never;
+        /** Create Entry */
+        post: operations["create_entry_api_v1_journal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Entry */
+        delete: operations["delete_entry_api_v1_journal__entry_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Entry */
+        patch: operations["update_entry_api_v1_journal__entry_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/techniques": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Techniques
+         * @description The whole library, archived entries too, each in order under its parent.
+         */
+        get: operations["list_techniques_api_v1_techniques_get"];
+        put?: never;
+        /** Create Technique */
+        post: operations["create_technique_api_v1_techniques_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/techniques/{technique_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Technique
+         * @description With the sessions that covered it, the newest first.
+         */
+        get: operations["read_technique_api_v1_techniques__technique_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Technique
+         * @description What sat under it moves up to its parent. Sessions keep what they covered, by name.
+         */
+        delete: operations["delete_technique_api_v1_techniques__technique_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Technique */
+        patch: operations["update_technique_api_v1_techniques__technique_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/techniques/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Outline
+         * @description Add a library written as an outline (pasted notes, read by the app): entries under their
+         *     parents. One already there, by name under the same parent, is kept as it was.
+         */
+        post: operations["add_outline_api_v1_techniques_outline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activity_id}/techniques": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Covered
+         * @description What a session covered, in order.
+         */
+        get: operations["list_covered_api_v1_activities__activity_id__techniques_get"];
+        /**
+         * Replace Covered
+         * @description Set what a session covered: the whole list, in order.
+         */
+        put: operations["replace_covered_api_v1_activities__activity_id__techniques_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/session-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Plans */
+        get: operations["list_plans_api_v1_session_plans_get"];
+        put?: never;
+        /** Create Plan */
+        post: operations["create_plan_api_v1_session_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/session-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Plan */
+        get: operations["read_plan_api_v1_session_plans__plan_id__get"];
+        /**
+         * Replace Plan
+         * @description Save the whole plan. Blocks sent with their id keep their history.
+         */
+        put: operations["replace_plan_api_v1_session_plans__plan_id__put"];
+        post?: never;
+        /**
+         * Delete Plan
+         * @description Sessions logged from it keep what they covered.
+         */
+        delete: operations["delete_plan_api_v1_session_plans__plan_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/races": {
         parameters: {
             query?: never;
@@ -2933,6 +3106,49 @@ export interface components {
             /** Values */
             values: components["schemas"]["ColumnValue"][];
         };
+        /** CoveredIn */
+        CoveredIn: {
+            /**
+             * Block
+             * @default technique
+             * @enum {string}
+             */
+            block: "warmup" | "drill" | "technique" | "positional" | "rolling" | "other";
+            /** Technique Id */
+            technique_id?: string | null;
+            /** Plan Item Id */
+            plan_item_id?: string | null;
+            /**
+             * Title
+             * @description Needed when it isn't from the library
+             */
+            title?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** CoveredOut */
+        CoveredOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /**
+             * Block
+             * @enum {string}
+             */
+            block: "warmup" | "drill" | "technique" | "positional" | "rolling" | "other";
+            /** Technique Id */
+            technique_id: string | null;
+            /** Plan Item Id */
+            plan_item_id: string | null;
+            /** Title */
+            title: string;
+            /** Notes */
+            notes: string | null;
+        };
         /** DataKindOut */
         DataKindOut: {
             /**
@@ -4136,6 +4352,38 @@ export interface components {
              */
             created_at: string;
         };
+        /** JournalEntryIn */
+        JournalEntryIn: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Text */
+            text: string;
+        };
+        /** JournalEntryOut */
+        JournalEntryOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Text */
+            text: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /** JournalEntryUpdate */
+        JournalEntryUpdate: {
+            /** Date */
+            date?: string | null;
+            /** Text */
+            text?: string | null;
+        };
         /** KeyOut */
         KeyOut: {
             /** Public Key */
@@ -4697,6 +4945,43 @@ export interface components {
             /** Fuel */
             fuel: components["schemas"]["FuelPart"][];
             total: components["schemas"]["Totals"];
+        };
+        /** Outline */
+        Outline: {
+            /**
+             * Discipline
+             * @default bjj
+             */
+            discipline: string;
+            /**
+             * Parent Id
+             * @description Where to add them
+             */
+            parent_id?: string | null;
+            /** Entries */
+            entries: components["schemas"]["OutlineEntry"][];
+        };
+        /** OutlineEntry */
+        OutlineEntry: {
+            /** Name */
+            name: string;
+            /** Kind */
+            kind?: ("position" | "submission" | "sweep" | "escape" | "pass" | "takedown" | "transition" | "control" | "defense" | "drill" | "movement" | "other") | null;
+            /** Level */
+            level?: ("basic" | "intermediate" | "advanced") | null;
+            /** Notes */
+            notes?: string | null;
+            /** Links */
+            links?: string[];
+            /** Children */
+            children?: components["schemas"]["OutlineEntry"][];
+        };
+        /** OutlineResult */
+        OutlineResult: {
+            /** Added */
+            added: number;
+            /** Existing */
+            existing: number;
         };
         /** PasswordAndCodeIn */
         PasswordAndCodeIn: {
@@ -5447,6 +5732,99 @@ export interface components {
             /** Trend */
             trend: number;
         };
+        /** SessionPlanIn */
+        SessionPlanIn: {
+            /** Name */
+            name: string;
+            /**
+             * Discipline
+             * @default bjj
+             */
+            discipline: string;
+            /** Notes */
+            notes?: string | null;
+            /** Links */
+            links?: string[];
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /** Items */
+            items?: components["schemas"]["SessionPlanItemIn"][];
+        };
+        /** SessionPlanItemIn */
+        SessionPlanItemIn: {
+            /**
+             * Id
+             * @description Keep a block's id to keep its history
+             */
+            id?: string | null;
+            /**
+             * Block
+             * @default technique
+             * @enum {string}
+             */
+            block: "warmup" | "drill" | "technique" | "positional" | "rolling" | "other";
+            /** Technique Id */
+            technique_id?: string | null;
+            /**
+             * Title
+             * @description Needed when it isn't from the library
+             */
+            title?: string | null;
+            /** Minutes */
+            minutes?: number | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** SessionPlanItemOut */
+        SessionPlanItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Block
+             * @enum {string}
+             */
+            block: "warmup" | "drill" | "technique" | "positional" | "rolling" | "other";
+            /** Technique Id */
+            technique_id: string | null;
+            /** Title */
+            title: string | null;
+            /** Minutes */
+            minutes: number | null;
+            /** Notes */
+            notes: string | null;
+        };
+        /** SessionPlanOut */
+        SessionPlanOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Discipline */
+            discipline: string;
+            /** Notes */
+            notes: string | null;
+            /** Links */
+            links: string[];
+            /** Archived */
+            archived: boolean;
+            /** Items */
+            items: components["schemas"]["SessionPlanItemOut"][];
+            /** Minutes */
+            minutes: number;
+            /** Times Used */
+            times_used: number;
+            /** Last Used */
+            last_used: string | null;
+        };
         /**
          * SessionSummary
          * @description What one workout did with the exercise. Loads are per implement, in kilograms.
@@ -6078,6 +6456,155 @@ export interface components {
             carbs_g: number | null;
             /** Fat G */
             fat_g: number | null;
+        };
+        /** TechniqueDetail */
+        TechniqueDetail: {
+            /** Name */
+            name: string;
+            /**
+             * Parent Id
+             * @description The entry it sits under
+             */
+            parent_id: string | null;
+            /**
+             * Discipline
+             * @default bjj
+             */
+            discipline: string;
+            /** Kind */
+            kind: ("position" | "submission" | "sweep" | "escape" | "pass" | "takedown" | "transition" | "control" | "defense" | "drill" | "movement" | "other") | null;
+            /** Level */
+            level: ("basic" | "intermediate" | "advanced") | null;
+            /** Notes */
+            notes: string | null;
+            /** Links */
+            links: string[];
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /** Practiced */
+            practiced: number;
+            /** Last Practiced */
+            last_practiced: string | null;
+            /** Sessions */
+            sessions: components["schemas"]["TechniqueSession"][];
+        };
+        /** TechniqueIn */
+        TechniqueIn: {
+            /** Name */
+            name: string;
+            /**
+             * Parent Id
+             * @description The entry it sits under
+             */
+            parent_id?: string | null;
+            /**
+             * Discipline
+             * @default bjj
+             */
+            discipline: string;
+            /** Kind */
+            kind?: ("position" | "submission" | "sweep" | "escape" | "pass" | "takedown" | "transition" | "control" | "defense" | "drill" | "movement" | "other") | null;
+            /** Level */
+            level?: ("basic" | "intermediate" | "advanced") | null;
+            /** Notes */
+            notes?: string | null;
+            /** Links */
+            links?: string[];
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+        };
+        /** TechniqueOut */
+        TechniqueOut: {
+            /** Name */
+            name: string;
+            /**
+             * Parent Id
+             * @description The entry it sits under
+             */
+            parent_id: string | null;
+            /**
+             * Discipline
+             * @default bjj
+             */
+            discipline: string;
+            /** Kind */
+            kind: ("position" | "submission" | "sweep" | "escape" | "pass" | "takedown" | "transition" | "control" | "defense" | "drill" | "movement" | "other") | null;
+            /** Level */
+            level: ("basic" | "intermediate" | "advanced") | null;
+            /** Notes */
+            notes: string | null;
+            /** Links */
+            links: string[];
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /** Practiced */
+            practiced: number;
+            /** Last Practiced */
+            last_practiced: string | null;
+        };
+        /** TechniqueSession */
+        TechniqueSession: {
+            /**
+             * Activity Id
+             * Format: uuid
+             */
+            activity_id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Title */
+            title: string;
+            /**
+             * Block
+             * @enum {string}
+             */
+            block: "warmup" | "drill" | "technique" | "positional" | "rolling" | "other";
+            /** Notes */
+            notes: string | null;
+        };
+        /** TechniqueUpdate */
+        TechniqueUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            /** Discipline */
+            discipline?: string | null;
+            /** Kind */
+            kind?: ("position" | "submission" | "sweep" | "escape" | "pass" | "takedown" | "transition" | "control" | "defense" | "drill" | "movement" | "other") | null;
+            /** Level */
+            level?: ("basic" | "intermediate" | "advanced") | null;
+            /** Notes */
+            notes?: string | null;
+            /** Links */
+            links?: string[] | null;
+            /** Archived */
+            archived?: boolean | null;
         };
         /** TemplateIn */
         TemplateIn: {
@@ -9637,6 +10164,544 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SymptomOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_entries_api_v1_journal_get: {
+        parameters: {
+            query?: {
+                /** @description From this day */
+                start?: string | null;
+                /** @description Up to this day */
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_entry_api_v1_journal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalEntryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_entry_api_v1_journal__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_entry_api_v1_journal__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JournalEntryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_techniques_api_v1_techniques_get: {
+        parameters: {
+            query?: {
+                /** @description Only this discipline */
+                discipline?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechniqueOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_technique_api_v1_techniques_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TechniqueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechniqueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_technique_api_v1_techniques__technique_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                technique_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechniqueDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_technique_api_v1_techniques__technique_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                technique_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_technique_api_v1_techniques__technique_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                technique_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TechniqueUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechniqueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_outline_api_v1_techniques_outline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Outline"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlineResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_covered_api_v1_activities__activity_id__techniques_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoveredOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_covered_api_v1_activities__activity_id__techniques_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoveredIn"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoveredOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plans_api_v1_session_plans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionPlanOut"][];
+                };
+            };
+        };
+    };
+    create_plan_api_v1_session_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_plan_api_v1_session_plans__plan_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_plan_api_v1_session_plans__plan_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionPlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionPlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_plan_api_v1_session_plans__plan_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

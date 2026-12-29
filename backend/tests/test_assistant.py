@@ -120,15 +120,18 @@ def test_tools_answer_from_your_data(owner_client: TestClient, token: str):
     assert mat["disciplines"][0]["discipline"] == "bjj" and mat["weeks"][0]["mat_s"] == 5400
 
 
-def test_symptom_context_over_mcp(owner_client: TestClient, token: str):
+def test_symptoms_and_the_journal_over_mcp(owner_client: TestClient, token: str):
     symptom = owner_client.post(
         "/api/v1/symptoms",
         json={"kind": "pain", "body_area": "Left heel", "severity": 2, "started_on": "2026-05-03"},
     ).json()
+    owner_client.post("/api/v1/journal", json={"date": "2026-05-04", "text": "Heel sore at dawn"})
     context = call(
         without_session(owner_client), token, "symptom_context", symptom_id=symptom["id"]
     )
     assert context["symptom"]["body_area"] == "Left heel" and "before" in context
+    (entry,) = call(without_session(owner_client), token, "list_journal")
+    assert entry["text"] == "Heel sore at dawn"
 
 
 def test_an_assistant_token_sees_only_the_kinds_of_data_given_to_it(owner_client: TestClient):

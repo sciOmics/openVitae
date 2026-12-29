@@ -42,6 +42,8 @@ from openvitae.services.recordings import import_summary, import_upload
 log = logging.getLogger(__name__)
 
 PROVIDER = "garmin"
+# How far behind the newest activity seen to look for ones that reached Garmin late.
+LATE_DAYS = 7
 FIRST_DAYS = 30  # how far back a new connection starts
 ACTIVITIES_PER_RUN = 25
 DAYS_PER_RUN = 14
@@ -233,21 +235,31 @@ def _sync_new_activities(
     files_dir: Path,
     report: SyncReport,
 ) -> None:
-    since = connection.activities_until or _now() - dt.timedelta(days=FIRST_DAYS)
+    cursor = connection.activities_until
+    # A watch can reach Garmin days after an activity that started later (it synced from
+    # another device first), so look back a little behind the newest seen; what was fetched
+    # already is skipped.
+    since = (
+        cursor - dt.timedelta(days=LATE_DAYS) if cursor else _now() - dt.timedelta(days=FIRST_DAYS)
+    )
     waiting: list[tuple[dt.datetime, dict[str, Any]]] = []
     start = 0
     while start < 20 * PAGE:
         page = session.activities(start, PAGE)
         newer = [(t, item) for item in page if (t := _parse_time(item.get("startTimeGMT")))]
-        waiting.extend((t, item) for t, item in newer if t > since)
+        waiting.extend(
+            (t, item)
+            for t, item in newer
+            if t > since and not _fetched(db, user.id, str(item.get("activityId")))
+        )
         if len(page) < PAGE or any(t <= since for t, _ in newer):
             break
         start += PAGE
-    waiting.sort(key=lambda pair: pair[0])  # oldest first, so the cursor only moves forward
+    waiting.sort(key=lambda pair: pair[0])  # oldest first
     for started, item in waiting[:ACTIVITIES_PER_RUN]:
-        if not _fetched(db, user.id, str(item.get("activityId"))):
-            report.activities[_import_activity(db, user, session, item, files_dir)] += 1
-        connection.activities_until = started
+        report.activities[_import_activity(db, user, session, item, files_dir)] += 1
+        if cursor is None or started > cursor:
+            cursor = connection.activities_until = started
         db.commit()
 
 

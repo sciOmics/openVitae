@@ -32,6 +32,7 @@ import { RouteMap } from "../components/activities/RouteMap";
 import { StreamCharts } from "../components/activities/StreamCharts";
 import { WorkoutSetsCard } from "../components/strength/WorkoutSetsCard";
 import { ActivitySymptomsCard } from "../components/symptoms/ActivitySymptomsCard";
+import { CoveredCard } from "../components/techniques/CoveredCard";
 import { useUnits } from "../hooks/useUnits";
 import { activityStats } from "../lib/activityStats";
 import { formatDayLabel, todayIso } from "../lib/dates";
@@ -200,6 +201,7 @@ function ActivityView({
         )}
 
         {type?.category === "endurance" && <FuelTakenCard activity={activity} />}
+        {type?.category === "martial_arts" && <CoveredCard activity={activity} />}
         {strength && <WorkoutSetsCard activity={activity} profileUnit={units.lifting} />}
         {activity.notes && (
           <Card withBorder padding="sm">

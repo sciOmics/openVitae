@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
+from openvitae.api.common import same_host
 from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
 from openvitae.config import Settings
 from openvitae.crypto import decrypt, encrypt
@@ -132,6 +133,9 @@ def save_notifications(
         db.add(entry)
     entry.channel = body.channel
     if body.channel == "ntfy":
+        # The token is for one server: another one gets it only when it's given again.
+        if same_host(entry.url or None, body.url) is False and body.token is None:
+            entry.token_encrypted = None
         entry.url = body.url or ""
         entry.apprise_encrypted = None
         if body.token is not None:

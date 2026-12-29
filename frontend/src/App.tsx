@@ -38,7 +38,13 @@ const SupplementsPage = lazy(() =>
   import("./pages/SupplementsPage").then((m) => ({ default: m.SupplementsPage })),
 );
 const SymptomPage = lazy(() => import("./pages/SymptomPage").then((m) => ({ default: m.SymptomPage })));
-const SymptomsPage = lazy(() => import("./pages/SymptomsPage").then((m) => ({ default: m.SymptomsPage })));
+const TechniquesPage = lazy(() => import("./pages/TechniquesPage").then((m) => ({ default: m.TechniquesPage })));
+const TechniquePage = lazy(() => import("./pages/TechniquePage").then((m) => ({ default: m.TechniquePage })));
+const SessionPlanPage = lazy(() => import("./pages/SessionPlanPage").then((m) => ({ default: m.SessionPlanPage })));
+const SessionPlanEditorPage = lazy(() =>
+  import("./pages/SessionPlanEditorPage").then((m) => ({ default: m.SessionPlanEditorPage })),
+);
+const JournalPage = lazy(() => import("./pages/JournalPage").then((m) => ({ default: m.JournalPage })));
 const TemplateEditorPage = lazy(() =>
   import("./pages/TemplateEditorPage").then((m) => ({ default: m.TemplateEditorPage })),
 );
@@ -147,7 +153,13 @@ export function App() {
         <Route path="body" element={<BodyPage />} />
         <Route path="more" element={<MorePage />} />
         <Route path="supplements" element={<SupplementsPage />} />
-        <Route path="symptoms" element={<SymptomsPage />} />
+        <Route path="martial-arts/techniques" element={<TechniquesPage />} />
+        <Route path="martial-arts/techniques/:techniqueId" element={<TechniquePage />} />
+        <Route path="martial-arts/plans/new" element={<SessionPlanEditorPage />} />
+        <Route path="martial-arts/plans/:planId" element={<SessionPlanPage />} />
+        <Route path="martial-arts/plans/:planId/edit" element={<SessionPlanEditorPage />} />
+        <Route path="journal" element={<JournalPage />} />
+        <Route path="symptoms" element={<Navigate to="/journal" replace />} />
         <Route path="symptoms/:symptomId" element={<SymptomPage />} />
         <Route path="gear" element={<GearPage />} />
         <Route path="fuel" element={<FuelPage />} />

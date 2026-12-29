@@ -85,7 +85,15 @@ test("supplements: scanning one you have logs it, and a new barcode starts a new
         return [{ rawValue: held.heldBarcode }];
       }
     };
-    navigator.mediaDevices.getUserMedia = async () => document.createElement("canvas").captureStream();
+    // WebKit doesn't keep a replaced navigator.mediaDevices.getUserMedia, and may have no
+    // mediaDevices at all: put the fake where it looks.
+    const camera = async () => document.createElement("canvas").captureStream();
+    if (navigator.mediaDevices) {
+      MediaDevices.prototype.getUserMedia = camera;
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: camera, configurable: true });
+    } else {
+      Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: camera }, configurable: true });
+    }
     HTMLMediaElement.prototype.play = () => Promise.resolve();
   });
   await page.goto("/");

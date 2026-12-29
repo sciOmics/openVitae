@@ -35,8 +35,20 @@ export default defineConfig({
       workbox: {
         // Shows the app's own notifications (public/push.js).
         importScripts: ["push.js"],
-        // The barcode reader's WebAssembly (1 MB) is fetched when it's first needed instead.
+        // The barcode reader's WebAssembly (1 MB) is fetched when it's first needed instead, and
+        // kept from then on, so scanning works offline too.
         globIgnores: ["**/zxing_reader*.wasm"],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith("/assets/") && url.pathname.endsWith(".wasm"),
+            handler: "CacheFirst",
+            options: { cacheName: "barcode-reader", expiration: { maxEntries: 2 } },
+          },
+        ],
+        // A new version takes over at once, so Reload (or the next start) gets it, rather than
+        // waiting until every window of the app has closed.
+        skipWaiting: true,
+        clientsClaim: true,
         navigateFallback: "/index.html",
         // Never answer API requests (or the API docs) from the offline cache.
         navigateFallbackDenylist: [/^\/api\//],

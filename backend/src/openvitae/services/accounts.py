@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from openvitae.config import Settings
@@ -49,22 +49,31 @@ def verify_second_factor(db: Session, user: User, code: str, settings: Settings)
         counter = match_totp(secret, compact, user.totp_last_counter)
         if counter is None:
             return False
-        user.totp_last_counter = counter
+        # Consumed in one step, so two requests with the same code can't both get in: only the
+        # one that moves the counter on succeeds.
+        last = User.totp_last_counter
+        moved = db.execute(
+            update(User)
+            .where(User.id == user.id, or_(last.is_(None), last < counter))
+            .values(totp_last_counter=counter)
+            .execution_options(synchronize_session=False)
+        )
         db.commit()
-        return True
+        db.refresh(user)
+        return moved.rowcount == 1
 
-    recovery = db.scalar(
-        select(RecoveryCode).where(
+    used = db.execute(
+        update(RecoveryCode)
+        .where(
             RecoveryCode.user_id == user.id,
             RecoveryCode.code_hash == hash_recovery_code(code),
             RecoveryCode.used_at.is_(None),
         )
+        .values(used_at=utcnow())
+        .execution_options(synchronize_session=False)
     )
-    if recovery is None:
-        return False
-    recovery.used_at = utcnow()
     db.commit()
-    return True
+    return used.rowcount == 1
 
 
 def replace_recovery_codes(db: Session, user: User) -> list[str]:

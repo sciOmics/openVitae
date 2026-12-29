@@ -9,6 +9,7 @@ from openvitae.models.connection import Connection, ConnectorItem
 from openvitae.models.food import Food, FoodEntry, RecipeIngredient
 from openvitae.models.fuel import FuelProduct, FuelTaken
 from openvitae.models.goals import Goal, Milestone
+from openvitae.models.journal import JournalEntry
 from openvitae.models.measurement import Measurement
 from openvitae.models.notification import NotificationSettings, PushDevice
 from openvitae.models.planning import PlannedWorkout, Race, ScheduleSlot, TrainingPlan
@@ -17,6 +18,12 @@ from openvitae.models.recording import ActivityFile, ActivityLap, ActivityStream
 from openvitae.models.strength import Exercise, StrengthSet, TemplateItem, WorkoutTemplate
 from openvitae.models.supplement import Supplement, SupplementIntake
 from openvitae.models.symptom import Symptom
+from openvitae.models.technique import (
+    ActivityTechnique,
+    SessionPlan,
+    SessionPlanItem,
+    Technique,
+)
 from openvitae.models.user import AccessToken, AuthSession, RecoveryCode, User
 
 __all__ = [
@@ -25,6 +32,7 @@ __all__ = [
     "ActivityFile",
     "ActivityLap",
     "ActivityStream",
+    "ActivityTechnique",
     "AuthSession",
     "Base",
     "BestEffort",
@@ -41,6 +49,7 @@ __all__ = [
     "FuelTaken",
     "Gear",
     "Goal",
+    "JournalEntry",
     "Measurement",
     "Milestone",
     "NotificationSettings",
@@ -52,10 +61,13 @@ __all__ = [
     "RecoveryCode",
     "SavedChart",
     "ScheduleSlot",
+    "SessionPlan",
+    "SessionPlanItem",
     "StrengthSet",
     "Supplement",
     "SupplementIntake",
     "Symptom",
+    "Technique",
     "TemplateItem",
     "TrainingPlan",
     "User",

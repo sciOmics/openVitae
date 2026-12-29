@@ -35,18 +35,22 @@ from openvitae.api.fuel_taken import AMOUNTS as FUEL_AMOUNTS
 from openvitae.api.fuel_taken import TakenIn
 from openvitae.api.gear import GearIn
 from openvitae.api.goals import ALL_KIND_FIELDS, KIND_FIELDS, GoalIn, MilestoneIn
+from openvitae.api.journal import JournalEntryIn
 from openvitae.api.measurements import MeasurementIn
 from openvitae.api.planning import PlanIn, PlannedIn, RaceIn, SlotIn
 from openvitae.api.profile import ProfileUpdate, get_profile
 from openvitae.api.recipes import IngredientIn, Makes
+from openvitae.api.session_plans import SessionPlanIn, SessionPlanItemIn
 from openvitae.api.supplements import IntakeIn, SupplementIn
 from openvitae.api.symptoms import SymptomIn
+from openvitae.api.techniques import CoveredIn, TechniqueIn
 from openvitae.api.templates import TemplateIn, TemplateItemIn
 from openvitae.api.workouts import SetIn
 from openvitae.catalog import CUSTOM_PREFIX, custom_key, remember_user_metric, remember_user_type
 from openvitae.ids import uuid7
 from openvitae.models import (
     Activity,
+    ActivityTechnique,
     CustomActivityType,
     CustomMetric,
     Exercise,
@@ -56,6 +60,7 @@ from openvitae.models import (
     FuelTaken,
     Gear,
     Goal,
+    JournalEntry,
     Measurement,
     Milestone,
     PlannedWorkout,
@@ -63,10 +68,13 @@ from openvitae.models import (
     RecipeIngredient,
     SavedChart,
     ScheduleSlot,
+    SessionPlan,
+    SessionPlanItem,
     StrengthSet,
     Supplement,
     SupplementIntake,
     Symptom,
+    Technique,
     TemplateItem,
     TrainingPlan,
     User,
@@ -93,7 +101,8 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
   (sleep_score, training_readiness, body_battery, stress) are out of 100.
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
 - List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles,
-  spec, fuel_plan) hold JSON.
+  spec, fuel_plan, links) hold JSON.
+- techniques.csv lists each entry after the one it sits under (parent_id).
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
 - Recipes are foods with "makes" (how many servings); recipe_ingredients.csv lists what goes
   in them, with the numbers for the amount used.
@@ -905,6 +914,179 @@ def _symptom_load(ctx: Context, row: dict[str, Any]) -> str:
     return _upsert(ctx, Symptom, row_id, values)
 
 
+def _journal_rows(db: Session, user: User):
+    entries = db.scalars(
+        select(JournalEntry)
+        .where(JournalEntry.user_id == user.id)
+        .order_by(JournalEntry.date, JournalEntry.created_at)
+    )
+    for entry in entries:
+        yield {"id": entry.id, "date": entry.date, "text": entry.text}
+
+
+def _journal_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    return _upsert(ctx, JournalEntry, row_id, _validated(JournalEntryIn, row).model_dump())
+
+
+TECHNIQUE_FIELDS = ["discipline", "name", "kind", "level", "notes", "links", "archived"]
+
+
+def _technique_rows(db: Session, user: User):
+    techniques = list(
+        db.scalars(
+            select(Technique).where(Technique.user_id == user.id).order_by(Technique.position)
+        )
+    )
+    # Parents before what's under them, so an import finds them.
+    children: dict[uuid.UUID | None, list[Technique]] = {}
+    for technique in techniques:
+        children.setdefault(technique.parent_id, []).append(technique)
+    known = {t.id for t in techniques}
+    queue = [t for t in techniques if t.parent_id is None or t.parent_id not in known]
+    while queue:
+        technique = queue.pop(0)
+        yield {
+            "id": technique.id,
+            "parent_id": technique.parent_id,
+            "position": technique.position,
+            **{f: getattr(technique, f) for f in TECHNIQUE_FIELDS},
+        }
+        queue.extend(children.get(technique.id, []))
+
+
+def _technique_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(TechniqueIn, {**row, "parent_id": None})
+    values = {
+        **body.model_dump(include=set(TECHNIQUE_FIELDS)),
+        "parent_id": _owned(ctx, Technique, _uuid(row.get("parent_id"), "parent_id"), "parent"),
+        "position": int(row.get("position") or 0),
+    }
+    return _upsert(ctx, Technique, row_id, values)
+
+
+SESSION_PLAN_FIELDS = ["name", "discipline", "notes", "links", "archived"]
+
+
+def _session_plan_rows(db: Session, user: User):
+    plans = db.scalars(
+        select(SessionPlan).where(SessionPlan.user_id == user.id).order_by(SessionPlan.name)
+    )
+    for plan in plans:
+        yield {"id": plan.id, **{f: getattr(plan, f) for f in SESSION_PLAN_FIELDS}}
+
+
+def _session_plan_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SessionPlanIn, {**row, "items": []})
+    return _upsert(ctx, SessionPlan, row_id, body.model_dump(include=set(SESSION_PLAN_FIELDS)))
+
+
+BLOCK_VALUES = ["block", "title", "minutes", "notes"]
+
+
+def _session_item_rows(db: Session, user: User):
+    items = db.scalars(
+        select(SessionPlanItem)
+        .join(SessionPlan, SessionPlan.id == SessionPlanItem.plan_id)
+        .where(SessionPlan.user_id == user.id)
+        .order_by(SessionPlanItem.plan_id, SessionPlanItem.position)
+    )
+    for item in items:
+        yield {
+            "id": item.id,
+            "plan_id": item.plan_id,
+            "position": item.position,
+            "technique_id": item.technique_id,
+            **{f: getattr(item, f) for f in BLOCK_VALUES},
+        }
+
+
+def _session_item_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SessionPlanItemIn, {**row, "id": None})
+    plan_id = _owned(ctx, SessionPlan, _uuid(row.get("plan_id"), "plan_id"), "plan")
+    if plan_id is None:
+        raise RowError("plan_id is required")
+    values = {
+        "plan_id": plan_id,
+        "position": int(row.get("position") or 0),
+        "technique_id": _owned(ctx, Technique, body.technique_id, "technique"),
+        **body.model_dump(include=set(BLOCK_VALUES)),
+    }
+    return _upsert(
+        ctx,
+        SessionPlanItem,
+        row_id,
+        values,
+        owner=lambda item: ctx.db.get(SessionPlan, item.plan_id).user_id,
+    )
+
+
+COVERED_COLUMNS = [
+    "id",
+    "activity_id",
+    "position",
+    "block",
+    "technique_id",
+    "plan_item_id",
+    "title",
+    "notes",
+]
+
+
+def _covered_rows(db: Session, user: User):
+    rows = db.scalars(
+        select(ActivityTechnique)
+        .join(Activity, Activity.id == ActivityTechnique.activity_id)
+        .where(Activity.user_id == user.id)
+        .order_by(Activity.local_date, ActivityTechnique.activity_id, ActivityTechnique.position)
+    )
+    for row in rows:
+        yield {
+            "id": row.id,
+            "activity_id": row.activity_id,
+            "position": row.position,
+            "block": row.block,
+            "technique_id": row.technique_id,
+            "plan_item_id": row.plan_item_id,
+            "title": row.title,
+            "notes": row.notes,
+        }
+
+
+def _covered_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(CoveredIn, row)
+    activity_id = _owned(ctx, Activity, _uuid(row.get("activity_id"), "activity_id"), "activity")
+    if activity_id is None:
+        raise RowError("activity_id is required")
+    technique_id = _owned(ctx, Technique, body.technique_id, "technique")
+    title = (body.title or "").strip()
+    if not title and technique_id:
+        title = ctx.db.get(Technique, technique_id).name
+    item_id = ctx.id_map.get(body.plan_item_id, body.plan_item_id) if body.plan_item_id else None
+    if item_id is not None and ctx.db.get(SessionPlanItem, item_id) is None:
+        raise RowError(f"unknown plan block {body.plan_item_id}")
+    values = {
+        "activity_id": activity_id,
+        "position": int(row.get("position") or 0),
+        "block": body.block,
+        "technique_id": technique_id,
+        "plan_item_id": item_id,
+        "title": title,
+        "notes": body.notes,
+    }
+    return _upsert(
+        ctx,
+        ActivityTechnique,
+        row_id,
+        values,
+        owner=lambda covered: ctx.db.get(Activity, covered.activity_id).user_id,
+    )
+
+
 TAKEN_COLUMNS = ["id", "activity_id", "fuel_id", "name", "servings", "minute", *FUEL_AMOUNTS]
 
 
@@ -1140,6 +1322,37 @@ TABLES = [
     Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
     Table("fuel_taken.csv", TAKEN_COLUMNS, _taken_rows, _taken_load),
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
+    Table("journal.csv", ["id", "date", "text"], _journal_rows, _journal_load),
+    Table(
+        "techniques.csv",
+        ["id", "parent_id", "position", *TECHNIQUE_FIELDS],
+        _technique_rows,
+        _technique_load,
+    ),
+    Table(
+        "session_plans.csv", ["id", *SESSION_PLAN_FIELDS], _session_plan_rows, _session_plan_load
+    ),
+    Table(
+        "session_plan_items.csv",
+        ["id", "plan_id", "position", "technique_id", *BLOCK_VALUES],
+        _session_item_rows,
+        _session_item_load,
+    ),
+    Table(
+        "activity_techniques.csv",
+        [
+            "id",
+            "activity_id",
+            "position",
+            "block",
+            "technique_id",
+            "plan_item_id",
+            "title",
+            "notes",
+        ],
+        _covered_rows,
+        _covered_load,
+    ),
     Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
     Table("foods.csv", ["id", *FOOD_FIELDS, "external_id"], _food_rows, _food_load),
     Table("recipe_ingredients.csv", INGREDIENT_COLUMNS, _ingredient_rows, _ingredient_load),
@@ -1147,6 +1360,7 @@ TABLES = [
 ]
 TABLE_FILES = {table.file: table for table in TABLES}
 JSON_COLUMNS = {
+    "links",
     "default_for",
     "aliases",
     "extra",

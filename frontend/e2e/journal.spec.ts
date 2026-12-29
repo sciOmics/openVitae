@@ -26,7 +26,7 @@ test("logging a symptom from the run it came from, then marking it over", async 
   await expectNoModal(page);
   await expect(card.getByText(/^Left knee pain · Day 4 · 4 of 10$/)).toBeVisible();
 
-  await openMore(page, "Symptoms");
+  await openMore(page, "Journal");
   const ongoing = page.locator(".mantine-Card-root", { hasText: "Ongoing" });
   // A symptom opens on what came before it; Edit opens its form.
   await ongoing.getByRole("link", { name: /Left knee pain/ }).click();
@@ -40,8 +40,8 @@ test("logging a symptom from the run it came from, then marking it over", async 
   await expectNoModal(page);
   await expect(page.getByText(/ · 3 days$/)).toBeVisible();
 
-  await openMore(page, "Symptoms");
-  const past = page.locator(".mantine-Card-root", { hasText: "Past" });
+  await openMore(page, "Journal");
+  const past = page.locator(".mantine-Card-root", { hasText: "Past symptoms" });
   await expect(past.getByText(/· 3 days$/)).toBeVisible();
   await expect(page.getByText("Ongoing", { exact: true })).toHaveCount(0);
 
@@ -50,4 +50,23 @@ test("logging a symptom from the run it came from, then marking it over", async 
   const another = page.getByRole("dialog", { name: "Log a symptom" });
   await chooseSegment(another, "What", "Illness");
   await expect(another.getByRole("combobox", { name: "Where" })).toHaveCount(0);
+});
+
+test("writing in the journal, then correcting an entry", async ({ page }) => {
+  await page.goto("/symptoms"); // the old address leads to the journal
+  await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
+  await page.getByRole("button", { name: "Write" }).click();
+  const form = page.getByRole("dialog", { name: "New journal entry" });
+  await expect(form.getByLabel("Day")).toHaveValue(localDate(0));
+  await form.getByLabel("Entry").fill("Light-headed when turning quickly; 3 of 10");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expectNoModal(page);
+
+  const entries = page.getByRole("region", { name: "Entries" });
+  await entries.getByText(/^Light-headed when turning quickly/).click();
+  const edit = page.getByRole("dialog", { name: "Journal entry" });
+  await edit.getByLabel("Entry").fill("Light-headed when turning quickly; 2 of 10");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expectNoModal(page);
+  await expect(entries.getByText("Light-headed when turning quickly; 2 of 10")).toBeVisible();
 });

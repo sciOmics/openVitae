@@ -292,7 +292,8 @@ def test_the_command_line_writes_an_import_zip(tmp_path, capsys):
 
 
 def test_a_side_table_beside_the_runs_is_left_out():
-    """Shoe mileage kept to the right of the runs, after a blank column, has its own "Notes"."""
+    """Shoe mileage kept to the right of the runs, after a blank column, has its own "Notes".
+    A journal sheet goes to the journal; a sheet the importer doesn't know is named."""
     book = openpyxl.Workbook()
     runs = book.active
     runs.title = "Runs"
@@ -303,6 +304,8 @@ def test_a_side_table_beside_the_runs_is_left_out():
     journal = book.create_sheet("Journal")
     journal.append(["Date", "Entry"])
     journal.append([D(2026, 5, 4), "Slept badly"])
+    journal.append([D(2026, 5, 5), None])
+    book.create_sheet("Scratch").append(["Anything"])
     content = io.BytesIO()
     book.save(content)
 
@@ -310,4 +313,7 @@ def test_a_side_table_beside_the_runs_is_left_out():
     notes = [r["notes"] for r in converted.rows["activities.csv"]]
     assert notes == ["Speed intervals", None, "Hills"]
     assert "gear.csv" not in converted.rows
-    assert "Journal: not a sheet this importer reads, so it was skipped." in converted.notes
+    assert converted.rows["journal.csv"] == [
+        {"id": converted.rows["journal.csv"][0]["id"], "date": "2026-05-04", "text": "Slept badly"}
+    ]
+    assert "Scratch: not a sheet this importer reads, so it was skipped." in converted.notes

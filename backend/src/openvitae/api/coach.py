@@ -9,6 +9,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, s
 from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import delete, select
 
+from openvitae.api.common import same_host
 from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
 from openvitae.api.food import Calories, FoodIn, Grams, Name
 from openvitae.api.planning import _today
@@ -179,8 +180,11 @@ def save_coach_settings(
     if entry is None:
         entry = CoachSettings(user_id=user.id, provider=body.provider, model=body.model, shared=[])
         db.add(entry)
-    if entry.provider != body.provider and body.api_key is None:
-        entry.api_key_encrypted = None  # a key is for one provider
+    # A key is for one provider and one server: changing either without giving a key forgets
+    # it, so a stolen session can't point the coach somewhere else and have the key sent there.
+    moved = entry.provider != body.provider or same_host(entry.base_url, body.base_url) is False
+    if moved and body.api_key is None:
+        entry.api_key_encrypted = None
     entry.provider = body.provider
     entry.base_url = body.base_url
     entry.model = body.model.strip()

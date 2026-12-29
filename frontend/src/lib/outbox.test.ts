@@ -16,8 +16,11 @@ function memoryStorage(): Storage {
 }
 
 let online = true;
-// The server's answers, in order: a status, or "down" for no answer at all.
-let answers: (number | "down")[] = [];
+// The server's answers, in order: a status, "down" for no answer at all, or "portal" for a
+// page from something in between (a captive portal) answering 200.
+let answers: (number | "down" | "portal")[] = [];
+// While set, the next request waits for it to be called before answering.
+let hold: Promise<void> | null = null;
 let sent: string[] = [];
 
 /** The outbox as a newly opened app sees it. */
@@ -43,6 +46,7 @@ beforeEach(() => {
   online = true;
   answers = [];
   sent = [];
+  hold = null;
   vi.stubGlobal("localStorage", memoryStorage());
   vi.stubGlobal("navigator", {
     get onLine() {
@@ -55,8 +59,14 @@ beforeEach(() => {
       const answer = answers.shift() ?? 201;
       if (answer === "down") throw new TypeError("Failed to fetch");
       sent.push(`${init.method} ${path}`);
+      if (hold) {
+        const waitFor = hold;
+        hold = null;
+        await waitFor;
+      }
+      if (answer === "portal") return new Response("<html>Sign in to the Wi-Fi</html>", { status: 200, headers: { "Content-Type": "text/html" } });
       const body = answer >= 400 ? { detail: "Value out of range" } : {};
-      return new Response(JSON.stringify(body), { status: answer });
+      return new Response(JSON.stringify(body), { status: answer, headers: { "Content-Type": "application/json" } });
     }),
   );
 });
@@ -150,6 +160,31 @@ describe("the outbox", () => {
     // Undoing it now has to go to the server: it's there already.
     expect(outbox.discard("a")).toBe(false);
     expect(outbox.snapshot()).toEqual([]);
+  });
+
+  it("keeps a change a captive portal answered for", async () => {
+    const outbox = await openApp();
+    answers = ["portal"];
+    expect(await outbox.sendOrKeep(entry("a"))).toEqual({ kept: true });
+    expect(outbox.waiting("u1").map((e) => e.id)).toEqual(["a"]);
+  });
+
+  it("sends the undo of a change that was on its way, after it", async () => {
+    online = false;
+    const outbox = await openApp();
+    await outbox.sendOrKeep(entry("i1", { path: "/api/v1/supplements/intakes" }));
+    online = true;
+    let arrive!: () => void;
+    hold = new Promise((resolve) => (arrive = resolve));
+    const flushing = outbox.flush("u1");
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    // Undone while it's on its way: forgetting it isn't enough.
+    expect(outbox.discard("i1")).toBe(false);
+    const undo = entry("i1:undo", { method: "DELETE", path: "/api/v1/supplements/intakes/i1" });
+    expect(await outbox.sendOrKeep(undo)).toEqual({ kept: true });
+    arrive();
+    await flushing;
+    expect(sent).toEqual(["POST /api/v1/supplements/intakes", "DELETE /api/v1/supplements/intakes/i1"]);
   });
 
   it("only sends a person's own changes", async () => {

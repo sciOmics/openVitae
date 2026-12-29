@@ -152,7 +152,18 @@ def create_workout(
     if (existing := db.get(Activity, body.id)) is not None:
         if existing.user_id != user.id:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Id already in use")
-        response.status_code = status.HTTP_200_OK  # a retried save
+        # A retried save: the first may have arrived with its reply lost, and the workout went
+        # on since. The phone always sends the whole workout, so this one is the latest.
+        _check_sets(db, user, body.sets)
+        existing.duration_s = body.duration_s
+        existing.rpe = body.rpe
+        existing.notes = body.notes
+        if body.title is not None:
+            existing.title = body.title
+        db.execute(delete(StrengthSet).where(StrengthSet.activity_id == existing.id))
+        _store_sets(db, existing, body.sets)
+        db.commit()
+        response.status_code = status.HTTP_200_OK
         return _workout_out(db, existing)
     if body.template_id is not None:
         template = db.get(WorkoutTemplate, body.template_id)

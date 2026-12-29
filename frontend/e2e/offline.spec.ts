@@ -40,24 +40,30 @@ async function savedDuration(page: Page): Promise<number> {
   return workout.duration_s;
 }
 
-test("a workout that couldn't be saved keeps its end when Finish is tapped again", async ({
-  page,
-}) => {
-  await startWorkout(page, "2026-10-09T06:30:00Z");
-  // Fifty minutes later, with the server out of reach.
-  await page.clock.fastForward("50:00");
-  await page.route("**/api/v1/workouts", (route) => route.abort("internetdisconnected"));
-  await page.getByRole("button", { name: "Finish workout" }).click();
-  await expect(page.getByText(/^Couldn't reach the server/)).toBeVisible();
-  await expect(page.getByText(/^Started .* · 50:0\d$/)).toBeVisible(); // the clock stopped
+test.describe("with the server out of reach", () => {
+  // Stands in for the server with page.route, which can't see requests that pass through the
+  // service worker in WebKit (it controls the page from its first load).
+  test.use({ serviceWorkers: "block" });
 
-  // Two hours after that, it can be reached again.
-  await page.clock.fastForward("02:00:00");
-  await page.unroute("**/api/v1/workouts");
-  await page.getByRole("button", { name: "Finish workout" }).click();
-  await expectToast(page, "Workout saved");
-  expect(await savedDuration(page)).toBeGreaterThanOrEqual(50 * 60);
-  expect(await savedDuration(page)).toBeLessThan(55 * 60);
+  test("a workout that couldn't be saved keeps its end when Finish is tapped again", async ({
+    page,
+  }) => {
+    await startWorkout(page, "2026-10-09T06:30:00Z");
+    // Fifty minutes later, with the server out of reach.
+    await page.clock.fastForward("50:00");
+    await page.route("**/api/v1/workouts", (route) => route.abort("internetdisconnected"));
+    await page.getByRole("button", { name: "Finish workout" }).click();
+    await expect(page.getByText(/^Couldn't reach the server/)).toBeVisible();
+    await expect(page.getByText(/^Started .* · 50:0\d$/)).toBeVisible(); // the clock stopped
+
+    // Two hours after that, it can be reached again.
+    await page.clock.fastForward("02:00:00");
+    await page.unroute("**/api/v1/workouts");
+    await page.getByRole("button", { name: "Finish workout" }).click();
+    await expectToast(page, "Workout saved");
+    expect(await savedDuration(page)).toBeGreaterThanOrEqual(50 * 60);
+    expect(await savedDuration(page)).toBeLessThan(55 * 60);
+  });
 });
 
 test("offline, a finished workout is saved by itself once the phone is back online", async ({
@@ -79,7 +85,10 @@ test("offline, a finished workout is saved by itself once the phone is back onli
 test("without a connection, the app opens from what's kept on the phone, workout included", async ({
   page,
   context,
+  browserName,
 }) => {
+  // Playwright's setOffline in WebKit cuts off the service worker too, which a phone doesn't.
+  test.skip(browserName === "webkit", "WebKit's setOffline stops the service worker");
   await page.goto("/");
   await waitForServiceWorker(page);
   await openTab(page, "Workouts");
@@ -106,7 +115,10 @@ test("without a connection, the app opens from what's kept on the phone, workout
 test("ticks and weigh-ins without a connection are kept, and sent once back online", async ({
   page,
   context,
+  browserName,
 }) => {
+  // Playwright's setOffline in WebKit cuts off the service worker too, which a phone doesn't.
+  test.skip(browserName === "webkit", "WebKit's setOffline stops the service worker");
   await createSupplement(page.request, { name: "Magnesium", dose: 200, unit: "mg" });
   await page.goto("/");
   await waitForServiceWorker(page);
@@ -136,7 +148,9 @@ test("ticks and weigh-ins without a connection are kept, and sent once back onli
   expect(weights.map((reading) => reading.value)).toEqual([81.3]);
 });
 
-test("a change the server refuses once back online is shown, to discard", async ({ page, context }) => {
+test("a change the server refuses once back online is shown, to discard", async ({ page, context, browserName }) => {
+  // Playwright's setOffline in WebKit cuts off the service worker too, which a phone doesn't.
+  test.skip(browserName === "webkit", "WebKit's setOffline stops the service worker");
   await page.goto("/");
   await waitForServiceWorker(page);
   await openTab(page, "Body");
@@ -157,9 +171,12 @@ test("a change the server refuses once back online is shown, to discard", async 
   await expect(refused).toHaveCount(0);
 });
 
-test("with a connection but no answer from the server, the kept copy is shown too", async ({ page }) => {
+test.describe(() => {
+  // With a service worker, WebKit's requests skip page.route; the kept copy is the app's own,
+  // in localStorage, so the page can come from the server.
+  test.use({ serviceWorkers: "block" });
+  test("with a connection but no answer from the server, the kept copy is shown too", async ({ page }) => {
   await page.goto("/");
-  await waitForServiceWorker(page);
   await expect(page.getByRole("heading", { name: /^Hello/ })).toBeVisible();
   await waitForKeptCopy(page, "auth", "profile");
 
@@ -168,6 +185,7 @@ test("with a connection but no answer from the server, the kept copy is shown to
   await page.reload();
   await expect(page.getByText(/^Can't reach the openVitae server: you're seeing what's kept/)).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Hello/ })).toBeVisible();
+  });
 });
 
 test("signing out with changes still waiting asks first", async ({ page, context }) => {

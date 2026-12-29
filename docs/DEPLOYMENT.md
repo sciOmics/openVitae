@@ -52,6 +52,8 @@ Then edit three values:
 
 Finish the wizard, and Container Manager pulls the image and starts the container. Your data lives in `/volume1/docker/openvitae/data`.
 
+The compose file also limits what the container may do (`security_opt` and `cap_drop`): it keeps only what it needs to start. If you set the project up before these lines were added, paste them into your `docker-compose.yml` (Project → openvitae → YAML configurations), then build the project again.
+
 ## 4. Add a reverse-proxy rule
 
 In Control Panel → Login Portal → Advanced → Reverse Proxy → Create:
@@ -168,7 +170,17 @@ Then carry on from section 5. Updating, backups and the maintenance commands bel
 
 ## Updating
 
-Over SSH:
+The NAS doesn't build openVitae: it pulls the image that GitHub builds each time `main` changes. Wait until that build (the "Docker image" check) has finished, then pull it.
+
+**Without SSH,** use a scheduled task: Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script. Name it "Update openVitae", set **User** to `root`, untick **Enabled** so it only runs when you ask, and under Task Settings → Run command enter:
+
+```sh
+cd /volume1/docker/openvitae && docker compose pull && docker compose up -d
+```
+
+To update, select the task and press **Run**. Tick "Send run details by email" in its settings if you want to see its output.
+
+**Over SSH:**
 
 ```sh
 cd /volume1/docker/openvitae

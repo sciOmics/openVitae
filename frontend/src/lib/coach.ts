@@ -12,11 +12,13 @@ const TOOL_LABELS: Record<string, string> = {
   running_records: "running records",
   goals_and_milestones: "goals and milestones",
   plan: "the plan",
+  list_journal: "the journal",
   list_symptoms: "symptoms",
   symptom_context: "what came before a symptom",
   running: "running",
   series: "a chart's values",
   martial_arts: "martial arts",
+  list_techniques: "the technique library",
   strength_trends: "strength trends",
   strength_progress: "an exercise's progress",
 };

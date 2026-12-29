@@ -38,12 +38,14 @@ from openvitae.api import (
     fuel_taken,
     goals,
     insights,
+    journal,
     measurements,
     planning,
     profile,
     recordings,
     records,
     symptoms,
+    techniques,
     workouts,
 )
 from openvitae.catalog import bind_user_catalog, metrics
@@ -91,6 +93,7 @@ CATEGORIES: dict[str, Category] = {
             "strength_trends",
             "strength_progress",
             "martial_arts",
+            "list_techniques",
         ),
     ),
     "body": Category(
@@ -100,9 +103,9 @@ CATEGORIES: dict[str, Category] = {
         ("measurement_series", "latest_measurements", "recovery", "series"),
     ),
     "symptoms": Category(
-        "Symptoms",
-        "Pain, injuries and illness, and what came before them",
-        ("list_symptoms", "symptom_context"),
+        "Journal and symptoms",
+        "Your journal, and pain, injuries and illness with what came before them",
+        ("list_journal", "list_symptoms", "symptom_context"),
     ),
     "plans": Category(
         "Plans and goals",
@@ -416,6 +419,23 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
             }
 
         return await run(ctx, work)
+
+    @shared_tool
+    async def list_techniques(ctx: Context, discipline: str | None = None) -> list[dict[str, Any]]:
+        """The person's martial-arts library: positions, techniques and drills, each under its
+        parent (parent_id), with a level, notes and links, and how many sessions covered it and
+        when last. discipline is an activity type such as bjj."""
+        return await run(
+            ctx, lambda db, user: _dump(techniques.list_techniques(user, db, discipline))
+        )
+
+    @shared_tool
+    async def list_journal(
+        ctx: Context, start: dt.date | None = None, end: dt.date | None = None
+    ) -> list[dict[str, Any]]:
+        """The person's journal: dated notes in their own words on how things are going, such as
+        a recovery, sleep or mood. The newest first."""
+        return await run(ctx, lambda db, user: _dump(journal.list_entries(user, db, start, end)))
 
     @shared_tool
     async def list_symptoms(ctx: Context) -> list[dict[str, Any]]:

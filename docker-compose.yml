@@ -17,3 +17,15 @@ services:
       OPENVITAE_FORWARDED_ALLOW_IPS: "172.16.0.0/12"
     volumes:
       - ./data:/data
+    # Hardening: no privileges can be gained inside, and only what the start-up needs (giving
+    # the data folder to PUID:PGID, then switching to that user) is kept of root's powers.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID

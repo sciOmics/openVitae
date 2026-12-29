@@ -173,3 +173,14 @@ def test_idle_session_is_rejected(owner_client: TestClient):
         db.execute(update(AuthSession).values(last_seen_at=utcnow() - timedelta(days=31)))
         db.commit()
     assert owner_client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_attempts_at_the_same_moment_count_before_the_check():
+    from openvitae.security import LoginThrottle
+
+    throttle = LoginThrottle(max_failures=3, window_seconds=60)
+    # Three begin at once, before any is checked: a fourth has to wait.
+    assert [throttle.begin("ip") for _ in range(3)] == [None, None, None]
+    assert throttle.begin("ip") is not None
+    throttle.forgive("ip")  # one was right after all
+    assert throttle.begin("ip") is None

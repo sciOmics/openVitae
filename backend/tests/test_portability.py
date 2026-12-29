@@ -70,6 +70,7 @@ def seed_everything(client: TestClient) -> None:
         "/api/v1/symptoms",
         json={"kind": "pain", "body_area": "Left knee", "severity": 3, "started_on": "2026-09-14"},
     )
+    client.post("/api/v1/journal", json={"date": "2026-09-14", "text": "Knee stiff on the stairs"})
     gel = client.post(
         "/api/v1/fuel",
         json={"category": "gel", "brand": "Trailfuel", "name": "Energy gel", "carbs_g": 25},
@@ -78,6 +79,27 @@ def seed_everything(client: TestClient) -> None:
     client.post(
         "/api/v1/milestones",
         json={"date": "2026-03-01", "kind": "rank", "title": "Blue belt", "activity_type": "bjj"},
+    )
+    mount = client.post("/api/v1/techniques", json={"name": "Mount top"}).json()
+    armbar = client.post(
+        "/api/v1/techniques",
+        json={
+            "name": "Armbar",
+            "parent_id": mount["id"],
+            "level": "basic",
+            "links": ["https://example.com/armbar"],
+        },
+    ).json()
+    plan = client.post(
+        "/api/v1/session-plans",
+        json={"name": "Mount", "items": [{"technique_id": armbar["id"], "minutes": 20}]},
+    ).json()
+    bjj = client.post(
+        "/api/v1/activities", json={"type": "bjj", "date": "2026-09-15", "extra": {}}
+    ).json()
+    client.put(
+        f"/api/v1/activities/{bjj['id']}/techniques",
+        json=[{"technique_id": armbar["id"], "plan_item_id": plan["items"][0]["id"]}],
     )
     client.post(
         "/api/v1/measurements",
@@ -224,9 +246,16 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     assert goals["Bench 30 kg"]["exercise_id"] in fresh_names
     assert goals["Bench 30 kg"]["current"] is not None
     assert fresh_client.get("/api/v1/milestones").json()[0]["title"] == "Blue belt"
+    library = {t["name"]: t for t in fresh_client.get("/api/v1/techniques").json()}
+    assert library["Armbar"]["parent_id"] == library["Mount top"]["id"]
+    assert library["Armbar"]["links"] == ["https://example.com/armbar"]
+    assert library["Armbar"]["practiced"] == 1
+    (restored_plan,) = fresh_client.get("/api/v1/session-plans").json()
+    assert restored_plan["times_used"] == 1
     fuel = {f["name"]: f for f in fresh_client.get("/api/v1/fuel").json()}
     assert fuel["Energy gel"]["carbs_g"] == 25
     assert fresh_client.get("/api/v1/symptoms").json()[0]["body_area"] == "Left knee"
+    assert fresh_client.get("/api/v1/journal").json()[0]["text"] == "Knee stiff on the stairs"
     (chart,) = fresh_client.get("/api/v1/charts").json()
     assert chart["spec"]["series"][1] == "training:distance:type:run"
     fuel = fresh_client.get(f"/api/v1/activities/{run['id']}/fuel").json()

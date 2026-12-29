@@ -14,7 +14,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { IconBook2, IconClipboardList, IconPlus } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useActivityTypes } from "../api/activities";
@@ -216,7 +216,17 @@ export function MartialArtsPage() {
   return (
     <Container size="sm" p={0}>
       <Stack>
-        <Title order={2}>Martial arts</Title>
+        <Group justify="space-between">
+          <Title order={2}>Martial arts</Title>
+          <Group gap="xs">
+            <Button component={Link} to="/martial-arts/techniques" variant="default" size="xs" leftSection={<IconBook2 size={14} />}>
+              Techniques
+            </Button>
+            <Button component={Link} to="/martial-arts/techniques?tab=plans" variant="default" size="xs" leftSection={<IconClipboardList size={14} />}>
+              Class plans
+            </Button>
+          </Group>
+        </Group>
         <SegmentedControl data={RANGES} value={days} onChange={setDays} size="xs" />
         {insights.isError && <Alert color="red">{insights.error.message}</Alert>}
         {!insights.data ? (
