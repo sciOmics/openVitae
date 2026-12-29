@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from openvitae.api.profile import get_profile, hidden_features
@@ -338,6 +338,19 @@ def day_values(session: GarminSession, day: dt.date) -> dict[str, float]:
     }
 
 
+def drop_watch_readings(db: Session, user_id: uuid.UUID, metric: str, day: dt.date) -> None:
+    """Remove the watch's reading of a metric for a day, which one of your own replaces
+    (rather than being averaged with it)."""
+    db.execute(
+        delete(Measurement).where(
+            Measurement.user_id == user_id,
+            Measurement.metric == metric,
+            Measurement.local_date == day,
+            Measurement.source == PROVIDER,
+        )
+    )
+
+
 def _save_day(db: Session, user: User, day: dt.date, values: dict[str, float]) -> None:
     for metric, value in values.items():
         # A reading you entered yourself that day wins over the watch.
@@ -350,6 +363,7 @@ def _save_day(db: Session, user: User, day: dt.date, values: dict[str, float]) -
             )
         )
         if by_hand is not None:
+            drop_watch_readings(db, user.id, metric, day)
             continue
         external_id = f"{metric}:{day.isoformat()}"
         existing = db.scalar(

@@ -173,7 +173,7 @@ def test_streams_already_kept_get_their_heart_rate_summary(tmp_path: Path):
     settings.data_dir.mkdir()
     engine = create_db_engine(settings.db_path)
     command.upgrade(alembic_config(engine), "2834ed2b3938")  # before streams kept heart rates
-    user, run, walk = uuid7().hex, uuid7().hex, uuid7().hex
+    user, run, walk, lean = uuid7().hex, uuid7().hex, uuid7().hex, uuid7().hex
     with_hr = {"t": [0, 1, 2, 3, 5, 65], "hr": [118, 121, 121, None, 140, 150]}
     without_hr = {"t": [0, 1, 2], "dist": [0.0, 1.5, 3.1]}
     with engine.begin() as db:
@@ -185,7 +185,8 @@ def test_streams_already_kept_get_their_heart_rate_summary(tmp_path: Path):
             ),
             {"id": user, "t": stamp},
         )
-        for activity, samples in ((run, with_hr), (walk, without_hr)):
+        # The last as restored from a lean backup: its samples are rebuilt from the file later.
+        for activity, samples in ((run, with_hr), (walk, without_hr), (lean, None)):
             db.execute(
                 text(
                     "INSERT INTO activities (id, user_id, type, local_date, extra, source,"
@@ -201,9 +202,9 @@ def test_streams_already_kept_get_their_heart_rate_summary(tmp_path: Path):
                 ),
                 {
                     "id": activity,
-                    "n": len(samples["t"]),
-                    "channels": json.dumps(list(samples)),
-                    "data": streams.encode(samples),
+                    "n": len(samples["t"]) if samples else 2,
+                    "channels": json.dumps(list(samples or with_hr)),
+                    "data": streams.encode(samples) if samples else b"",
                     "t": stamp,
                 },
             )
@@ -220,7 +221,7 @@ def test_streams_already_kept_get_their_heart_rate_summary(tmp_path: Path):
             "140": float(MAX_SAMPLE_SPAN_S),  # a longer gap counts as a pause
         }
     )
-    assert rows[walk] is None
+    assert rows[walk] is None and rows[lean] is None
     engine.dispose()
 
 

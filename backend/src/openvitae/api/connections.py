@@ -2,6 +2,7 @@
 
 import datetime as dt
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -132,15 +133,16 @@ def _connected(request: Request, db: Session, user: User) -> GarminStatus:
     connection = _connection(db, user)
     if connection is None:
         # New activities from the last 30 days come first; daily data from the last few days
-        # first, then the rest of the 30 days as history.
+        # first, then the rest of the 30 days as history. History takes in the whole of the
+        # day the new ones start on (what's fetched already is skipped), and days are yours.
         start = utcnow() - dt.timedelta(days=FIRST_DAYS)
-        today = dt.datetime.now(dt.UTC).date()
+        today = dt.datetime.now(ZoneInfo(get_profile(db, user).timezone)).date()
         connection = Connection(
             id=uuid7(),
             user_id=user.id,
             provider=PROVIDER,
             activities_until=start,
-            activities_history_to=start.date(),
+            activities_history_to=start.date() + dt.timedelta(days=1),
             history_from=today - dt.timedelta(days=FIRST_DAYS - 1),
             wellness_history_to=today - dt.timedelta(days=RECENT_DAYS - 1),
         )
@@ -223,7 +225,8 @@ def update_garmin(
             setattr(connection, name, changes[name])
     if "history_from" in changes:
         start = changes["history_from"]
-        if start is not None and not dt.date(2000, 1, 1) <= start <= dt.date.today():
+        today = dt.datetime.now(ZoneInfo(get_profile(db, user).timezone)).date()
+        if start is not None and not dt.date(2000, 1, 1) <= start <= today:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Pick a day in the past"
             )

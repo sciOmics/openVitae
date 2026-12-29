@@ -45,11 +45,11 @@ def link_activity(db: Session, activity: Activity) -> None:
     """Link an activity to an open planned workout of the same kind on the same day.
 
     Called after an activity is created or edited; an existing link is dropped if the activity
-    no longer fits it (its date or type changed).
+    no longer fits it (its date or type changed), unless it was made by hand.
     """
     current = db.scalar(select(PlannedWorkout).where(PlannedWorkout.activity_id == activity.id))
     if current is not None:
-        if fulfils(activity, current):
+        if current.linked_by_hand or fulfils(activity, current):
             return
         current.activity_id = None
         db.flush()
@@ -77,16 +77,19 @@ def link_activity(db: Session, activity: Activity) -> None:
         )
     )
     candidates[0].activity_id = activity.id
+    candidates[0].linked_by_hand = False
     db.flush()
 
 
 def link_planned(db: Session, planned: PlannedWorkout) -> None:
-    """Link a planned workout to an already-logged activity that fulfils it, if there is one."""
+    """Link a planned workout to an already-logged activity that fulfils it, if there is one.
+    A link made by hand stays."""
     if planned.activity_id is not None:
         activity = db.get(Activity, planned.activity_id)
-        if activity is not None and fulfils(activity, planned):
+        if activity is not None and (planned.linked_by_hand or fulfils(activity, planned)):
             return
         planned.activity_id = None
+    planned.linked_by_hand = False
     if planned.manual_status == "skipped":
         return
     taken = select(PlannedWorkout.activity_id).where(

@@ -30,10 +30,10 @@ from openvitae.models import (
 from openvitae.services.goals import (
     MilestoneSpan,
     Progress,
+    best_effort_progress,
     milestone_windows,
     projected_date,
     projected_time,
-    running_best,
     series_progress,
 )
 from openvitae.services.planning import RUN_TYPES
@@ -177,7 +177,7 @@ def _run_progress(db: Session, user: User, goal: Goal) -> Progress:
             if time is not None:
                 efforts.append((race.date, time))
     efforts.sort()
-    return series_progress(running_best(efforts, True), goal.target_value, True, goal.start_date)
+    return best_effort_progress(efforts, goal.target_value, True, goal.start_date)
 
 
 def _lift_progress(db: Session, user: User, goal: Goal) -> Progress:
@@ -192,7 +192,7 @@ def _lift_progress(db: Session, user: User, goal: Goal) -> Progress:
         for day, load, reps in rows
         if load and reps and (estimate := estimated_1rm(load, reps)) is not None
     ]
-    return series_progress(running_best(efforts, False), goal.target_value, False, goal.start_date)
+    return best_effort_progress(efforts, goal.target_value, False, goal.start_date)
 
 
 def _completion_progress(db: Session, goal: Goal) -> Progress:

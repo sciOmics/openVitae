@@ -22,6 +22,7 @@ from openvitae.api.profile import get_profile
 from openvitae.catalog import Metric, metrics
 from openvitae.ids import uuid7
 from openvitae.models import Measurement
+from openvitae.services.garmin_sync import PROVIDER, drop_watch_readings
 
 router = APIRouter(tags=["measurements"], dependencies=[UserCatalog])
 
@@ -202,6 +203,7 @@ def create_measurements(
             note=item.note,
         )
         db.add(measurement)
+        drop_watch_readings(db, user.id, item.metric, item.date)
         saved.append(measurement)
     db.commit()
     return [_out(m) for m in saved]
@@ -289,6 +291,8 @@ def update_measurement(
         measurement.local_date = date
         measurement.timezone = timezone
         measurement.measured_at = local_to_utc(date, time, timezone)
+        if measurement.source != PROVIDER:
+            drop_watch_readings(db, user.id, measurement.metric, date)
     if "note" in updates:
         measurement.note = updates["note"]
     db.commit()

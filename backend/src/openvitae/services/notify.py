@@ -350,19 +350,26 @@ def run_notifications(
     alerts. Runs every hour."""
     now = now or dt.datetime.now(dt.UTC)
     with session_factory() as db:
+
+        def deliver(destination: Destination, title: str, message: str) -> None:
+            # Whatever was noted so far is saved first: a send can take seconds, and it mustn't
+            # hold the database's write lock meanwhile.
+            db.commit()
+            sender(destination, title, message)
+
         for entry in list(db.scalars(select(NotificationSettings))):
             user = db.get(User, entry.user_id)
             bind_user_catalog(*load_user_catalog(db, user.id))
             try:
                 if entry.weekly_summary:
-                    _weekly(db, user, entry, settings, now, sender)
+                    _weekly(db, user, entry, settings, now, deliver)
                 if entry.gear_alerts and "gear" not in hidden_features(db, user.id):
-                    _gear(db, user, entry, settings, sender)
+                    _gear(db, user, entry, settings, deliver)
                 local = now.astimezone(ZoneInfo(get_profile(db, user).timezone))
                 if entry.weigh_in_days:
-                    _weigh_in(db, user, entry, settings, local, sender)
+                    _weigh_in(db, user, entry, settings, local, deliver)
                 if entry.load_alerts:
-                    _load(db, user, entry, settings, local, sender)
+                    _load(db, user, entry, settings, local, deliver)
             except NotifyFailed as error:
                 log.warning("Notification for %s not sent: %s", user.username, error)
             db.commit()

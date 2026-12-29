@@ -15,7 +15,8 @@ The preset follows a common hand-kept layout, one sheet per kind of record, foun
 
 Columns are found by their headers, so their order doesn't matter, and columns the app derives
 (rolling averages, BMI, pace) are skipped. The output is the CSV files of an export, with ids
-derived from the rows, so importing the same workbook again changes nothing.
+derived from what each row is about (see _Ids), so importing the same workbook again changes
+nothing, and importing it after editing it updates what changed.
 """
 
 import ast
@@ -26,6 +27,7 @@ import json
 import operator
 import re
 import uuid
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -55,6 +57,20 @@ class Conversion:
 
 def _id(*parts: object) -> str:
     return str(uuid.uuid5(NAMESPACE, "|".join(str(p) for p in parts)))
+
+
+class _Ids:
+    """Ids for one sheet's rows from what they're about and their place among the rows about
+    the same thing (the first run on a day, the second…), not from their place in the sheet:
+    adding, removing or sorting rows elsewhere leaves them be, and editing a row keeps its id."""
+
+    def __init__(self, sheet: str) -> None:
+        self.sheet = sheet
+        self.seen: Counter[tuple[object, ...]] = Counter()
+
+    def __call__(self, *about: object) -> str:
+        self.seen[about] += 1
+        return _id(self.sheet, *about, self.seen[about])
 
 
 # --- Reading cells ---------------------------------------------------------------------------
@@ -255,7 +271,8 @@ def _runs(sheet: Sheet, out: Conversion) -> dict[dt.date, list[str]]:
         return {}
     shoes: dict[str, str] = {}
     by_date: dict[dt.date, list[str]] = {}
-    for index, row in enumerate(sheet.rows):
+    ids = _Ids("runs")
+    for row in sheet.rows:
         date = date_of(_get(row, col["date"])[0])
         if date is None:
             continue
@@ -264,7 +281,7 @@ def _runs(sheet: Sheet, out: Conversion) -> dict[dt.date, list[str]]:
         shoe = text(_get(row, col["shoes"])[0])
         if shoe and shoe.lower() not in shoes:
             shoes[shoe.lower()] = shoe
-        run_id = _id("runs", date, index)
+        run_id = ids(date)
         by_date.setdefault(date, []).append(run_id)
         out.add(
             "activities.csv",
@@ -345,7 +362,8 @@ def _exercise(sheet: Sheet, out: Conversion) -> None:
         out.notes.append(f"{sheet.title}: needs Date and Activity columns, so it was skipped.")
         return
     seen: dict[str, str] = {}
-    for index, row in enumerate(sheet.rows):
+    ids = _Ids("exercise")
+    for row in sheet.rows:
         date, name = date_of(_get(row, date_col)[0]), text(_get(row, what_col)[0])
         if date is None or name is None:
             continue
@@ -355,7 +373,7 @@ def _exercise(sheet: Sheet, out: Conversion) -> None:
         out.add(
             "activities.csv",
             {
-                "id": _id("exercise", date, index),
+                "id": ids(date),
                 "date": date.isoformat(),
                 "type": kind,
                 "title": name[:200],
@@ -377,7 +395,8 @@ def _body(sheet: Sheet, out: Conversion) -> list[tuple[dt.date, float, float | N
     fat_col = sheet.column("body fat", "fat")
     readings: list[tuple[dt.date, float, float | None]] = []
     in_pounds = 0
-    for index, row in enumerate(sheet.rows):
+    ids = _Ids("body")
+    for row in sheet.rows:
         date = date_of(_get(row, date_col)[0])
         if date is None:
             continue
@@ -393,7 +412,7 @@ def _body(sheet: Sheet, out: Conversion) -> list[tuple[dt.date, float, float | N
             out.add(
                 "measurements.csv",
                 {
-                    "id": _id("body", "weight", date, index),
+                    "id": ids("weight", date),
                     "metric": "body_weight",
                     "value": round(kg, 3),
                     "date": date.isoformat(),
@@ -404,7 +423,7 @@ def _body(sheet: Sheet, out: Conversion) -> list[tuple[dt.date, float, float | N
             out.add(
                 "measurements.csv",
                 {
-                    "id": _id("body", "fat", date, index),
+                    "id": ids("fat", date),
                     "metric": "body_fat",
                     "value": fat,
                     "date": date.isoformat(),
@@ -425,7 +444,8 @@ def _body(sheet: Sheet, out: Conversion) -> list[tuple[dt.date, float, float | N
 def _heart(sheet: Sheet, out: Conversion) -> None:
     date_col = sheet.column("date")
     columns = {"resting_hr": sheet.column("resting"), "hrv": sheet.column("hrv")}
-    for index, row in enumerate(sheet.rows):
+    ids = _Ids("heart")
+    for row in sheet.rows:
         date = date_of(_get(row, date_col)[0])
         if date is None:
             continue
@@ -435,7 +455,7 @@ def _heart(sheet: Sheet, out: Conversion) -> None:
                 out.add(
                     "measurements.csv",
                     {
-                        "id": _id("heart", metric, date, index),
+                        "id": ids(metric, date),
                         "metric": metric,
                         "value": value,
                         "date": date.isoformat(),
@@ -450,7 +470,8 @@ def _plan(sheet: Sheet, out: Conversion, runs: dict[dt.date, list[str]]) -> None
     done_col = sheet.column("completed", "done")
     notes_col = sheet.column("notes")
     linked = 0
-    for index, row in enumerate(sheet.rows):
+    ids = _Ids("plan")
+    for row in sheet.rows:
         date = date_of(_get(row, date_col)[0])
         if date is None:
             continue
@@ -463,7 +484,7 @@ def _plan(sheet: Sheet, out: Conversion, runs: dict[dt.date, list[str]]) -> None
             if part.strip() and part.strip().lower() != "missed"
         ]
         values: dict[str, Any] = {
-            "id": _id("plan", date, index),
+            "id": ids(date),
             "date": date.isoformat(),
             "time_of_day": "any",
             "type": "run",
@@ -495,14 +516,15 @@ def _journal(sheet: Sheet, out: Conversion) -> None:
     if date_col is None or text_col is None:
         out.notes.append(f"{sheet.title}: no Date or Entry column, so it was skipped.")
         return
-    for index, row in enumerate(sheet.rows):
+    ids = _Ids("journal")
+    for row in sheet.rows:
         date = date_of(_get(row, date_col)[0])
         entry = text(_get(row, text_col)[0])
         if date is None or not entry:
             continue
         out.add(
             "journal.csv",
-            {"id": _id("journal", date, index), "date": date.isoformat(), "text": entry},
+            {"id": ids(date), "date": date.isoformat(), "text": entry},
         )
 
 
@@ -536,7 +558,8 @@ def _nutrition(sheet: Sheet, out: Conversion) -> None:
         "buy": sheet.column("buy again"),
         "notes": sheet.column("notes"),
     }
-    for index, row in enumerate(sheet.rows):
+    ids = _Ids("fuel")
+    for row in sheet.rows:
         name = text(_get(row, col["name"])[0])
         if name is None:
             continue
@@ -551,7 +574,7 @@ def _nutrition(sheet: Sheet, out: Conversion) -> None:
         out.add(
             "fuel.csv",
             {
-                "id": _id("fuel", index, name),
+                "id": ids(name.lower()),
                 "category": FUEL_CATEGORIES.get(category, "other"),
                 "name": name[:200],
                 "flavor": text(_get(row, col["flavor"])[0]),

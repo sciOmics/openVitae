@@ -18,6 +18,7 @@ import zlib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
@@ -81,6 +82,7 @@ from openvitae.models import (
     WorkoutTemplate,
 )
 from openvitae.services.catalog import as_activity_type, as_metric
+from openvitae.services.planning import link_activity
 
 FORMAT = "openvitae-export"
 FORMAT_VERSION = 1
@@ -93,7 +95,8 @@ README = """openVitae export
 
 Each .csv file holds one kind of record, with a header row. Open them in any spreadsheet app.
 
-- Dates are YYYY-MM-DD and times HH:MM:SS, local to the row's time zone.
+- Dates are YYYY-MM-DD and times HH:MM:SS, local to the row's time zone. In the hour repeated
+  when clocks go back, the second time round also gives its UTC offset (01:30:00-05:00).
 - Measured values are in SI units, named in the column: _m (metres), _s (seconds),
   _kg (kilograms, per implement for strength sets), _c (degrees Celsius).
   measurements.csv values are in each metric's unit: body_weight kg, body_fat %, waist cm,
@@ -104,6 +107,8 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
   spec, fuel_plan, links) hold JSON.
 - techniques.csv lists each entry after the one it sits under (parent_id).
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
+- planned_workouts.csv linked_by_hand is true for a link to an activity made by hand, which
+  stays when the activity's day or kind changes.
 - Recipes are foods with "makes" (how many servings); recipe_ingredients.csv lists what goes
   in them, with the numbers for the amount used.
 - Text starting with =, +, -, @ or ' then one of those has a ' in front, so a spreadsheet app
@@ -146,6 +151,8 @@ class Context:
     user: User
     # Imported id -> the id of the matching record here (for rows matched by name or source).
     id_map: dict[uuid.UUID, uuid.UUID] = field(default_factory=dict)
+    # Activities added or updated, to link to the plan once everything is in.
+    activities: list[uuid.UUID] = field(default_factory=list)
 
 
 # --- Writing -------------------------------------------------------------------------------
@@ -172,8 +179,15 @@ def _cell(value: Any) -> str:
 
 
 def _local(instant: dt.datetime | None, timezone: str | None) -> str | None:
+    """The local time of day; with its UTC offset in the hour repeated when clocks go back,
+    where the time alone could be either."""
     time = utc_to_local_time(instant, timezone)
-    return time.isoformat() if time else None
+    if time is None or instant is None:
+        return None
+    if time.fold:
+        local = instant.astimezone(ZoneInfo(timezone or "UTC"))
+        return local.timetz().replace(tzinfo=dt.timezone(local.utcoffset())).isoformat()
+    return time.isoformat()
 
 
 # --- Reading -------------------------------------------------------------------------------
@@ -549,9 +563,28 @@ def _activity_load(ctx: Context, row: dict[str, Any]) -> str:
         "source": source,
         "external_id": row.get("external_id"),
     }
-    return _upsert(
+    row_id = row_id or uuid7()
+    outcome = _upsert(
         ctx, Activity, row_id, values, match=_by_source(Activity, source, row.get("external_id"))
     )
+    ctx.activities.append(ctx.id_map.get(row_id, row_id))
+    return outcome
+
+
+def _link_to_plan(ctx: Context) -> None:
+    """Link the activities brought in to planned workouts they fulfil, as logging them would.
+    One the import linked already (its planned_workouts.csv) keeps that link."""
+    linked = set(
+        ctx.db.scalars(
+            select(PlannedWorkout.activity_id).where(
+                PlannedWorkout.user_id == ctx.user.id, PlannedWorkout.activity_id.is_not(None)
+            )
+        )
+    )
+    for activity_id in dict.fromkeys(ctx.activities):
+        activity = ctx.db.get(Activity, activity_id)
+        if activity is not None and activity_id not in linked:
+            link_activity(ctx.db, activity)
 
 
 SET_VALUES = [
@@ -781,6 +814,7 @@ def _planned_rows(db: Session, user: User):
             **{f: getattr(p, f) for f in PLANNED_VALUES},
             "template_id": p.template_id,
             "activity_id": p.activity_id,
+            "linked_by_hand": p.linked_by_hand,
         }
 
 
@@ -799,6 +833,7 @@ def _planned_load(ctx: Context, row: dict[str, Any]) -> str:
         "plan_id": _owned(ctx, TrainingPlan, body.plan_id, "plan"),
         "template_id": _owned(ctx, WorkoutTemplate, body.template_id, "template"),
         "activity_id": activity_id,
+        "linked_by_hand": activity_id is not None and _flag(row.get("linked_by_hand")),
     }
     return _upsert(ctx, PlannedWorkout, row_id, values)
 
@@ -1315,7 +1350,7 @@ TABLES = [
     Table("training_plans.csv", ["id", *PLAN_FIELDS, "goal_race_id"], _plan_rows, _plan_load),
     Table(
         "planned_workouts.csv",
-        ["id", "plan_id", *PLANNED_VALUES, "template_id", "activity_id"],
+        ["id", "plan_id", *PLANNED_VALUES, "template_id", "activity_id", "linked_by_hand"],
         _planned_rows,
         _planned_load,
     ),
@@ -1434,9 +1469,69 @@ def _check_unpacked(content: bytes) -> None:
         raise RowError(f"That file unpacks to more than {MAX_UNPACKED_BYTES // 2**20} MB")
 
 
-def read_upload(filename: str, content: bytes) -> Upload:
+# What a workbook's rows are about, per import file, for finding the record an earlier import
+# made of one: the model, whether it keeps a source, and the row's key and the record's.
+WORKBOOK_RECORDS: dict[
+    str, tuple[type, bool, Callable[[dict], object], Callable[[Any], object]]
+] = {
+    "activities.csv": (Activity, True, lambda r: r["date"], lambda a: a.local_date.isoformat()),
+    "measurements.csv": (
+        Measurement,
+        True,
+        lambda r: (r["date"], r["metric"]),
+        lambda m: (m.local_date.isoformat(), m.metric),
+    ),
+    "planned_workouts.csv": (
+        PlannedWorkout,
+        False,
+        lambda r: r["date"],
+        lambda p: p.date.isoformat(),
+    ),
+    "journal.csv": (JournalEntry, False, lambda r: r["date"], lambda e: e.date.isoformat()),
+    "fuel.csv": (FuelProduct, False, lambda r: r["name"].lower(), lambda f: f.name.lower()),
+}
+
+
+def _keep_workbook_ids(db: Session, user: User, rows: dict[str, list[dict[str, Any]]]) -> None:
+    """Give a workbook's rows the ids of the records an earlier import of it made, where the
+    ids it derives now differ: a row moved among those about the same thing, or the import was
+    made when ids came from a row's place in the sheet. A row takes a record about the same
+    thing (the same day; for a reading, the same metric) that no row of the workbook claims."""
+    renamed: dict[str, str] = {}
+    for file, (model, has_source, row_key, record_key) in WORKBOOK_RECORDS.items():
+        wanted = rows.get(file)
+        if not wanted:
+            continue
+        query = select(model).where(model.user_id == user.id)
+        if has_source:
+            query = query.where(model.source == "workbook")
+        # Workbook rows are the only ones with name-based (version 5) ids.
+        made = [r for r in db.scalars(query.order_by(model.created_at)) if r.id.version == 5]
+        present = {str(r.id) for r in made}
+        claimed = {row["id"] for row in wanted}
+        free: dict[object, list[Any]] = {}
+        for record in made:
+            if str(record.id) not in claimed:
+                free.setdefault(record_key(record), []).append(record)
+        for row in wanted:
+            if row["id"] in present or not (choices := free.get(row_key(row))):
+                continue
+            # Of a day's activities, one of the same kind first.
+            pick = next((r for r in choices if getattr(r, "type", None) == row.get("type")), None)
+            pick = pick or choices[0]
+            choices.remove(pick)
+            renamed[row["id"]] = row["id"] = str(pick.id)
+    for row in rows.get("planned_workouts.csv", []):
+        if row.get("activity_id") in renamed:
+            row["activity_id"] = renamed[row["activity_id"]]
+
+
+def read_upload(
+    filename: str, content: bytes, db: Session | None = None, user: User | None = None
+) -> Upload:
     """The CSV files in an upload: every known file in a zip, a single CSV named like one, or
-    a training spreadsheet (.xlsx) converted to them."""
+    a training spreadsheet (.xlsx) converted to them. Given the account it goes to, a
+    spreadsheet's rows keep the ids an earlier import of it gave them."""
     name = filename.rsplit("/", 1)[-1].lower()
     if name.endswith((".xlsx", ".zip")):
         _check_unpacked(content)
@@ -1448,6 +1543,8 @@ def read_upload(filename: str, content: bytes) -> Upload:
             conversion = convert(content)
         except WorkbookError as error:
             raise RowError(str(error)) from None
+        if db is not None and user is not None:
+            _keep_workbook_ids(db, user, conversion.rows)
         columns = {table.file: table.columns for table in TABLES}
         return Upload(to_csv_files(conversion, columns), conversion.notes)
     if name.endswith(".zip"):
@@ -1520,5 +1617,6 @@ def import_files(
     if dry_run or report.error_count:
         db.rollback()
     else:
+        _link_to_plan(ctx)
         db.commit()
     return report

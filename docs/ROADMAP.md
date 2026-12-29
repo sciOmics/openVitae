@@ -67,7 +67,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 
 ### 1b. History import
 
-- [x] A spreadsheet importer with a preset for the original workbook layout (sheets found by name, columns by header). It covers runs and their shoes, other activities, body, heart, the plan (done runs linked to the run logged that day), the fuel list, and height and goals from the notes. Upload the .xlsx in Settings → Your data for the usual preview, or convert it on the command line (`openvitae convert-workbook`). Ids are derived from the rows, so importing the same workbook again changes nothing.
+- [x] A spreadsheet importer with a preset for the original workbook layout (sheets found by name, columns by header). It covers runs and their shoes, other activities, body, heart, the plan (done runs linked to the run logged that day), the fuel list, and height and goals from the notes. Upload the .xlsx in Settings → Your data for the usual preview, or convert it on the command line (`openvitae convert-workbook`). Ids are derived from what each row is about, so importing the same workbook again changes nothing, and importing it after editing it updates what changed.
 - [x] Data clean-up during import:
   - original units are recovered exactly (weights typed as `=lb/2.2`, times as `=min+sec/60`);
   - dates win over weekday labels;

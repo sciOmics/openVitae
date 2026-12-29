@@ -104,6 +104,18 @@ def test_a_spreadsheet_with_dates_in_its_cells(owner_client: TestClient):
     assert readings(c, "waist") == [("2026-03-14", "07:30:00", 88.4)]
 
 
+def test_two_readings_on_a_day_without_times_are_both_kept(owner_client: TestClient):
+    c = owner_client
+    two = b"Date,Weight (kg)\n2026-03-14,82.4\n2026-03-14,81.2\n2026-03-15,81.9\n"
+    preview = send(c, two).json()
+    mapping = {k: preview[k] for k in ("date_column", "time_column", "date_order", "metrics")}
+    assert send(c, two, mapping, dry_run=False).json()["added"] == 3
+    assert [r[2] for r in readings(c, "body_weight")] == [81.2, 82.4, 81.9]
+    # Importing it again changes nothing.
+    again = send(c, two, mapping, dry_run=False).json()
+    assert (again["added"], again["unchanged"]) == (0, 3)
+
+
 def test_mappings_and_files_are_checked(owner_client: TestClient):
     c = owner_client
     base = {"date_column": 0, "date_order": "mdy"}
@@ -223,3 +235,17 @@ def test_activity_problems_are_given_by_line(owner_client: TestClient):
     assert checked["errors"][1].startswith("Line 3: avg_hr")
     unknown = {**activity_mapping(preview), "types": {"Running": "parkour"}}
     assert send_activities(c, bad, unknown).status_code == 422
+
+
+def test_a_row_that_changed_updates_its_activity(owner_client: TestClient):
+    c = owner_client
+    c.patch("/api/v1/profile", json={"timezone": "UTC"})
+    mapping = activity_mapping(send(c, LOG).json())
+    assert send_activities(c, LOG, mapping, dry_run=False).json()["added"] == 3
+
+    # The same export a week later: the run was renamed in the other app.
+    later = LOG.replace(b"Lakeside loop", b"Lakeside loop (PB!)")
+    again = send_activities(c, later, mapping, dry_run=False).json()
+    assert (again["added"], again["updated"], again["unchanged"]) == (0, 1, 2)
+    runs = [a for a in c.get("/api/v1/activities").json() if a["type"] == "run"]
+    assert [r["title"] for r in runs] == ["Lakeside loop (PB!)"]

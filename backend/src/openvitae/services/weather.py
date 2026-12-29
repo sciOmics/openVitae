@@ -153,6 +153,8 @@ def waiting(db: Session, limit: int) -> list[tuple[Activity, ActivityStream]]:
         .where(
             Profile.weather_lookup.is_(True),
             ActivityStream.has_route.is_(True),
+            # Not until samples a lean backup left out are rebuilt from the original file.
+            func.length(ActivityStream.data) > 0,
             Activity.start_at.is_not(None),
             func.json_extract(Activity.extra, "$.weather").is_(None),
         )

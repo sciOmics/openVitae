@@ -150,6 +150,27 @@ def test_skipped_plans_are_not_filled_but_can_be_linked_by_hand(owner_client: Te
     assert unlinked.json()["status"] == "missed" and unlinked.json()["activity"] is None
 
 
+def test_a_link_made_by_hand_stays_with_the_activity(owner_client: TestClient):
+    c = owner_client
+    [planned] = plan(c, {"date": days(c, -1), "type": "run"})
+    run = log(c, days(c, 0))  # done a day late
+    linked = c.patch(f"/api/v1/planned-workouts/{planned['id']}", json={"activity_id": run["id"]})
+    assert linked.json()["status"] == "completed"
+
+    # Neither another kind nor another day undoes it.
+    c.patch(f"/api/v1/activities/{run['id']}", json={"type": "bike"})
+    c.patch(f"/api/v1/activities/{run['id']}", json={"date": days(c, 1)})
+    c.patch(f"/api/v1/planned-workouts/{planned['id']}", json={"type": "trail_run"})
+    assert one(c, planned)["activity"]["id"] == run["id"]
+
+    # Once unlinked, links are made by the day and kind again.
+    c.patch(f"/api/v1/planned-workouts/{planned['id']}", json={"activity_id": None})
+    c.patch(f"/api/v1/activities/{run['id']}", json={"type": "run", "date": days(c, -1)})
+    assert one(c, planned)["activity"]["id"] == run["id"]
+    c.patch(f"/api/v1/activities/{run['id']}", json={"date": days(c, 0)})
+    assert one(c, planned)["activity"] is None
+
+
 def test_a_template_workout_fills_the_plan_for_that_template(owner_client: TestClient):
     c = owner_client
     upper = make_template(c, "Upper A", UPPER_A)
