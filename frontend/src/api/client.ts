@@ -60,6 +60,7 @@ export type ChartUpdate = components["schemas"]["ChartUpdate"];
 export type CoachSettings = components["schemas"]["CoachSettingsOut"];
 export type CoachSettingsInput = components["schemas"]["CoachSettingsIn"];
 export type CoachMessage = components["schemas"]["CoachMessageOut"];
+export type CoachPending = components["schemas"]["PendingOut"];
 export type LogProposal = components["schemas"]["LogProposal"];
 export type ProposedSet = components["schemas"]["ProposedSet"];
 export type ProposedActivity = components["schemas"]["ProposedActivity"];

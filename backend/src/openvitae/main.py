@@ -99,6 +99,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.notify_sender = send_notification
     # How the coach reaches its model (tests swap in a fake).
     app.state.coach_post = coach_post
+    # Questions stopped to ask the person about a kind of data (see api.coach).
+    app.state.coach_paused = {}
     # How barcodes are looked up (tests swap in a fake).
     app.state.food_lookup_get = food_lookup_get
 

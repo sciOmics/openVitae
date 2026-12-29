@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 
 from openvitae.api.profile import get_profile, hidden_features, hidden_of
 from openvitae.assistant import visible_kinds
-from openvitae.coach import CoachFailed, Post, ask, instructions, model_of
+from openvitae.coach import CoachFailed, Post, Reply, ask, instructions, model_of
 from openvitae.config import Settings
 from openvitae.models import CoachMessage, CoachSettings, NotificationSettings, User
 from openvitae.services.notify import SUMMARY_HOUR, NotifyFailed, Sender, destination_of, send
@@ -90,6 +90,7 @@ def _review(
     except CoachFailed as error:
         log.warning("Weekly review for %s not written yet: %s", user_id, error)
         return
+    assert isinstance(reply, Reply)  # only kinds it may always see: nothing to ask
     text = reply.text.strip()
     if not text:
         log.warning("Weekly review for %s came back empty", user_id)

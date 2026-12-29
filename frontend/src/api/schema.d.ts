@@ -2194,12 +2194,35 @@ export interface paths {
         put?: never;
         /**
          * Ask Coach
-         * @description Ask the coach. It looks things up with the tools for the kinds of data shared with it;
-         *     the question and answer are kept only once it has answered.
+         * @description Ask the coach. It looks things up with the tools for the kinds of data shared with it,
+         *     and stops to ask before looking at a kind the person wants to be asked about (answer with
+         *     POST /coach/pending/{id}). The question and answer are kept only once it has answered.
          */
         post: operations["ask_coach_api_v1_coach_messages_post"];
         /** Clear Messages */
         delete: operations["clear_messages_api_v1_coach_messages_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/coach/pending/{pending_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose
+         * @description Whether the coach may look at what it asked for: this once, always (kept in the
+         *     settings), or not, when it answers with what it has. It then goes on, and may stop again
+         *     for another kind.
+         */
+        post: operations["choose_api_v1_coach_pending__pending_id__post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2882,8 +2905,9 @@ export interface components {
         };
         /** AskOut */
         AskOut: {
-            question: components["schemas"]["CoachMessageOut"];
-            answer: components["schemas"]["CoachMessageOut"];
+            question?: components["schemas"]["CoachMessageOut"] | null;
+            answer?: components["schemas"]["CoachMessageOut"] | null;
+            pending?: components["schemas"]["PendingOut"] | null;
         };
         /** AuthStatus */
         AuthStatus: {
@@ -3113,6 +3137,14 @@ export interface components {
             name?: string | null;
             spec?: components["schemas"]["ChartSpec"] | null;
         };
+        /** ChoiceIn */
+        ChoiceIn: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "once" | "always" | "deny";
+        };
         /** CoachMessageOut */
         CoachMessageOut: {
             /**
@@ -3159,6 +3191,11 @@ export interface components {
              */
             shared: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[];
             /**
+             * Ask
+             * @default []
+             */
+            ask: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[];
+            /**
              * Weekly Review
              * @default false
              */
@@ -3178,6 +3215,8 @@ export interface components {
             has_key: boolean;
             /** Shared */
             shared: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[];
+            /** Ask */
+            ask: ("profile" | "training" | "body" | "symptoms" | "plans" | "food")[];
             /** Weekly Review */
             weekly_review: boolean;
             /** Categories */
@@ -5163,6 +5202,34 @@ export interface components {
         PasswordIn: {
             /** Password */
             password: string;
+        };
+        /**
+         * PendingOut
+         * @description A question stopped until the person says whether the coach may look at a kind of data.
+         */
+        PendingOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question */
+            question: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "profile" | "training" | "body" | "symptoms" | "plans" | "food";
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Tool */
+            tool: string;
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
         };
         /** PersonalRecord */
         PersonalRecord: {
@@ -12519,6 +12586,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    choose_api_v1_coach_pending__pending_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pending_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

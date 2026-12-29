@@ -23,6 +23,7 @@ import {
   useUpdateGarmin,
 } from "../../api/garmin";
 import { formatAgo, formatDayLabel } from "../../lib/dates";
+import { CardTitle } from "./CardTitle";
 
 /** Sign in to Garmin Connect: email and password, sent to Garmin and not kept. */
 function SignInForm({ again }: { again: boolean }) {
@@ -229,7 +230,7 @@ export function GarminCard() {
   return (
     <Card withBorder>
       <Stack gap="sm">
-        <Text fw={500}>Garmin Connect</Text>
+        <CardTitle>Garmin Connect</CardTitle>
         {status.state === "not_connected" && (
           <>
             <Text size="sm" c="dimmed">

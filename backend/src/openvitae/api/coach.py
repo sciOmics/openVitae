@@ -1,7 +1,9 @@
 """The coach: its model and what it may look at, and the conversation with it."""
 
 import datetime as dt
+import time
 import uuid
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 import anyio
@@ -18,8 +20,12 @@ from openvitae.api.supplements import SupplementIn
 from openvitae.assistant import CATEGORIES, SHARED_AT_FIRST, DataKind, visible_kinds
 from openvitae.catalog import bind_user_catalog
 from openvitae.coach import (
+    Access,
     CoachFailed,
     Image,
+    Paused,
+    Reply,
+    Talk,
     ask,
     fill_in,
     instructions,
@@ -78,7 +84,10 @@ class CoachSettingsOut(BaseModel):
     base_url: str | None
     model: str | None
     has_key: bool
+    # Kinds it may always look at, and kinds it asks about each time it wants them; the rest
+    # it never sees.
     shared: list[CategoryKey]
+    ask: list[CategoryKey]
     # A review of each week, on the first morning of the next.
     weekly_review: bool
     # Every kind of data the coach could be given, to choose from.
@@ -93,6 +102,7 @@ class CoachSettingsIn(BaseModel):
     # Leave out (or null) to keep the saved key; an empty string removes it.
     api_key: Annotated[str, Field(max_length=500)] | None = None
     shared: list[CategoryKey] = list(SHARED_AT_FIRST)
+    ask: list[CategoryKey] = []
     weekly_review: bool = False
 
     @model_validator(mode="after")
@@ -121,9 +131,29 @@ class AskIn(BaseModel):
     text: Annotated[str, Field(min_length=1, max_length=4000)]
 
 
+class PendingOut(BaseModel):
+    """A question stopped until the person says whether the coach may look at a kind of data."""
+
+    id: uuid.UUID
+    question: str
+    kind: CategoryKey
+    label: str
+    description: str
+    # The lookup it wants to make.
+    tool: str
+    arguments: dict[str, Any]
+
+
 class AskOut(BaseModel):
-    question: CoachMessageOut
-    answer: CoachMessageOut
+    # The question and its answer, once answered; or what it's waiting for.
+    question: CoachMessageOut | None = None
+    answer: CoachMessageOut | None = None
+    pending: PendingOut | None = None
+
+
+class ChoiceIn(BaseModel):
+    # Allow it for this question, always (it's kept in the settings), or answer without it.
+    choice: Literal["once", "always", "deny"]
 
 
 def _categories() -> list[CategoryOut]:
@@ -142,6 +172,7 @@ def _settings_out(entry: CoachSettings | None) -> CoachSettingsOut:
             model=None,
             has_key=False,
             shared=[],
+            ask=[],
             weekly_review=False,
             categories=_categories(),
         )
@@ -152,6 +183,7 @@ def _settings_out(entry: CoachSettings | None) -> CoachSettingsOut:
         model=entry.model,
         has_key=entry.api_key_encrypted is not None,
         shared=[key for key in entry.shared if key in CATEGORIES],
+        ask=[key for key in entry.ask or [] if key in CATEGORIES and key not in entry.shared],
         weekly_review=entry.weekly_review,
         categories=_categories(),
     )
@@ -190,6 +222,7 @@ def save_coach_settings(
     entry.base_url = body.base_url
     entry.model = body.model.strip()
     entry.shared = list(dict.fromkeys(body.shared))
+    entry.ask = [key for key in dict.fromkeys(body.ask) if key not in entry.shared]
     entry.weekly_review = body.weekly_review
     if body.api_key is not None:
         key = body.api_key.strip()
@@ -229,6 +262,7 @@ async def test_coach(request: Request, user: CurrentUser, settings: AppSettings)
         )
     except CoachFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"No answer: {error}") from None
+    assert isinstance(reply, Reply)  # nothing to ask about: no data is shared
     return TestOut(reply=reply.text.strip() or "(an empty answer)")
 
 
@@ -267,7 +301,9 @@ def _context(request: Request, user_id: uuid.UUID) -> tuple[CoachSettings | None
             db.expunge(entry)
             # Not what the coach may see of the parts of the app turned off (kept as chosen,
             # since this copy isn't saved).
-            entry.shared = visible_kinds(entry.shared, hidden_features(db, user_id))
+            hidden = hidden_features(db, user_id)
+            entry.shared = visible_kinds(entry.shared, hidden)
+            entry.ask = visible_kinds(entry.ask or [], hidden)
         system = instructions(db, user)
         latest = db.scalars(
             select(CoachMessage)
@@ -299,30 +335,121 @@ def _save(request: Request, user_id: uuid.UUID, question: str, reply: Any) -> As
         return AskOut(question=_message_out(asked), answer=_message_out(answer))
 
 
-@router.post("/messages")
-async def ask_coach(
-    body: AskIn, request: Request, user: CurrentUser, settings: AppSettings
+# How long a question waits for the person to say whether the coach may look at something.
+PAUSE_S = 15 * 60
+
+
+@dataclass
+class _Waiting:
+    user_id: uuid.UUID
+    question: str
+    paused: Paused
+    until: float
+
+
+def _waiting(request: Request) -> dict[uuid.UUID, _Waiting]:
+    return request.app.state.coach_paused
+
+
+def _pause(request: Request, user_id: uuid.UUID, question: str, paused: Paused) -> AskOut:
+    """Keep the question, in memory, until the person chooses; one at a time per person."""
+    waiting = _waiting(request)
+    now = time.monotonic()
+    for key, held in list(waiting.items()):
+        if held.user_id == user_id or held.until < now:
+            del waiting[key]
+    key = uuid.uuid4()
+    waiting[key] = _Waiting(user_id, question, paused, now + PAUSE_S)
+    category = CATEGORIES[paused.kind]
+    return AskOut(
+        pending=PendingOut(
+            id=key,
+            question=question,
+            kind=paused.kind,
+            label=category.label,
+            description=category.description,
+            tool=paused.name,
+            arguments=paused.arguments,
+        )
+    )
+
+
+async def _answer(
+    request: Request,
+    user_id: uuid.UUID,
+    settings: Settings,
+    question: str,
+    talk: Talk | None = None,
 ) -> AskOut:
-    """Ask the coach. It looks things up with the tools for the kinds of data shared with it;
-    the question and answer are kept only once it has answered."""
-    entry, system, history = await anyio.to_thread.run_sync(_context, request, user.id)
+    if talk is None:  # a new question: one still waiting is dropped
+        waiting = _waiting(request)
+        for key in [k for k, held in waiting.items() if held.user_id == user_id]:
+            del waiting[key]
+    entry, system, history = await anyio.to_thread.run_sync(_context, request, user_id)
     if entry is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Set up the coach in Settings first")
-    question = body.text.strip()
     state = request.app.state
     try:
         reply = await ask(
             model_of(entry, settings),
             state.coach_post,
             state.assistant,
-            user.id,
+            user_id,
             system,
             [*history, {"role": "user", "content": question}],
-            entry.shared,
+            Access(frozenset(entry.shared), frozenset(entry.ask)),
+            talk,
         )
     except CoachFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"No answer: {error}") from None
-    return await anyio.to_thread.run_sync(_save, request, user.id, question, reply)
+    if isinstance(reply, Paused):
+        return _pause(request, user_id, question, reply)
+    return await anyio.to_thread.run_sync(_save, request, user_id, question, reply)
+
+
+@router.post("/messages")
+async def ask_coach(
+    body: AskIn, request: Request, user: CurrentUser, settings: AppSettings
+) -> AskOut:
+    """Ask the coach. It looks things up with the tools for the kinds of data shared with it,
+    and stops to ask before looking at a kind the person wants to be asked about (answer with
+    POST /coach/pending/{id}). The question and answer are kept only once it has answered."""
+    return await _answer(request, user.id, settings, body.text.strip())
+
+
+def _always(request: Request, user_id: uuid.UUID, kind: str) -> None:
+    with request.app.state.session_factory() as db:
+        entry = db.get(CoachSettings, user_id)
+        if entry is not None:
+            entry.shared = [*entry.shared, kind] if kind not in entry.shared else entry.shared
+            entry.ask = [k for k in entry.ask or [] if k != kind]
+            db.commit()
+
+
+@router.post("/pending/{pending_id}")
+async def choose(
+    pending_id: uuid.UUID,
+    body: ChoiceIn,
+    request: Request,
+    user: CurrentUser,
+    settings: AppSettings,
+) -> AskOut:
+    """Whether the coach may look at what it asked for: this once, always (kept in the
+    settings), or not, when it answers with what it has. It then goes on, and may stop again
+    for another kind."""
+    held = _waiting(request).pop(pending_id, None)
+    if held is None or held.user_id != user.id or held.until < time.monotonic():
+        raise HTTPException(
+            status.HTTP_410_GONE, detail="That question waited too long: ask it again"
+        )
+    talk, kind = held.paused.talk, held.paused.kind
+    if body.choice == "deny":
+        talk.declined.add(kind)
+    else:
+        talk.allowed.add(kind)
+    if body.choice == "always":
+        await anyio.to_thread.run_sync(_always, request, user.id, kind)
+    return await _answer(request, user.id, settings, held.question, talk)
 
 
 class NoteIn(BaseModel):
@@ -342,7 +469,9 @@ def _note_context(
             db.expunge(entry)
         today = _today(db, user)
         day = day or today
-        shared = entry is not None and bool({"profile", "training"} & set(entry.shared))
+        # Reading a note is asked for there and then: kinds to ask about count as allowed.
+        seen = set(entry.shared) | set(entry.ask or []) if entry is not None else set()
+        shared = bool({"profile", "training"} & seen)
         system, schema = reader_instructions(db, user, day, today, shared)
         return entry, system, schema, day
 
@@ -421,10 +550,11 @@ async def draft_plan(
     )
     if entry is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Set up the coach in Settings first")
-    if not {"training", "plans"} <= set(entry.shared):
+    # Asking for a draft is the OK for these two, when they're kinds to ask about.
+    if not {"training", "plans"} <= set(entry.shared) | set(entry.ask or []):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            detail="Share training and plans with the coach (Settings) for it to draft a plan",
+            detail="Let the coach see training and plans (Settings) for it to draft a plan",
         )
     try:
         form = await fill_in(

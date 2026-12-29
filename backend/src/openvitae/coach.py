@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from openvitae import __version__
 from openvitae.api.planning import _today
 from openvitae.api.profile import get_profile
-from openvitae.assistant import ACTING_SHARED, ACTING_USER, shared_tools
+from openvitae.assistant import ACTING_SHARED, ACTING_USER, CATEGORIES, TOOL_KINDS, shared_tools
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
 from openvitae.models import CoachSettings, User
@@ -130,6 +130,16 @@ class Reply:
 RunTool = Callable[[str, dict[str, Any]], Awaitable[str]]
 
 
+class NeedsApproval(Exception):
+    """A tool would look at a kind of data the person wants to be asked about first."""
+
+    def __init__(self, kind: str, name: str, arguments: dict[str, Any]) -> None:
+        super().__init__(kind)
+        self.kind = kind
+        self.name = name
+        self.arguments = arguments
+
+
 def _as_text(result: Any) -> str:
     structured = getattr(result, "structured_content", None)
     if structured is not None:
@@ -143,14 +153,62 @@ def _as_text(result: Any) -> str:
     return text
 
 
-def _tool_runner(server: MCPServer, allowed: set[str]) -> RunTool:
+@dataclass
+class Call:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass
+class Talk:
+    """A conversation with the model in progress, in its provider's own message format. It can
+    stop part-way through a round of lookups, to ask the person, and go on from there."""
+
+    provider: str
+    messages: list[dict[str, Any]]
+    used: list[ToolUse] = field(default_factory=list)
+    round: int = 0
+    # The model's calls this round, and the answers to them so far.
+    calls: list[Call] = field(default_factory=list)
+    results: list[str] = field(default_factory=list)
+    # Kinds of data the person was asked about: allowed for this question, or declined.
+    allowed: set[str] = field(default_factory=set)
+    declined: set[str] = field(default_factory=set)
+
+
+@dataclass(frozen=True)
+class Access:
+    """What the coach may look at: kinds it may always see, and kinds to ask about first."""
+
+    always: frozenset[str]
+    ask: frozenset[str] = frozenset()
+
+    def visible(self, talk: Talk) -> frozenset[str]:
+        """The kinds tools may show now: tools that mix kinds leave out the rest."""
+        return self.always | (self.ask & talk.allowed)
+
+
+def _tool_runner(server: MCPServer, access: Access, talk: Talk) -> RunTool:
+    offered = shared_tools(access.always | access.ask)
+
     async def run(name: str, arguments: dict[str, Any]) -> str:
-        if name not in allowed:
+        if name not in offered:
             return json.dumps({"error": f"{name} isn't shared with the coach"})
+        kind = TOOL_KINDS.get(name, "")
+        if kind in access.ask - access.always:
+            if kind in talk.declined:
+                label = CATEGORIES[kind].label.lower()
+                return json.dumps({"error": f"The person chose not to share their {label} now"})
+            if kind not in talk.allowed:
+                raise NeedsApproval(kind, name, arguments)
+        token = ACTING_SHARED.set(access.visible(talk))
         try:
             result = await server.call_tool(name, arguments)
         except Exception as error:  # a tool's error goes back to the model, not to the person
             return json.dumps({"error": str(error)})
+        finally:
+            ACTING_SHARED.reset(token)
         return _as_text(result)
 
     return run
@@ -161,106 +219,138 @@ async def _post(post: Post, url: str, headers: dict[str, str], body: dict[str, A
     return await anyio.to_thread.run_sync(post, url, headers, body, abandon_on_cancel=True)
 
 
-async def _openai(
-    model: Model,
-    post: Post,
-    system: str,
-    history: list[dict[str, str]],
-    tools: list[Any],
-    run_tool: RunTool,
-) -> Reply:
-    url = f"{(model.base_url or '').rstrip('/')}/chat/completions"
-    headers = {"Authorization": f"Bearer {model.api_key}"} if model.api_key else {}
-    messages: list[dict[str, Any]] = [{"role": "system", "content": system}, *history]
-    specs = [
-        {
-            "type": "function",
-            "function": {
-                "name": t.name,
-                "description": t.description or "",
-                "parameters": t.input_schema,
-            },
-        }
-        for t in tools
-    ]
-    used: list[ToolUse] = []
-    for round_ in range(MAX_ROUNDS + 1):
-        body: dict[str, Any] = {"model": model.model, "messages": messages}
-        if specs:
-            body["tools"] = specs
+class _OpenAI:
+    """Any OpenAI-compatible endpoint's chat completions."""
+
+    def __init__(self, model: Model, system: str, tools: list[Any]) -> None:
+        self.model = model
+        self.url = f"{(model.base_url or '').rstrip('/')}/chat/completions"
+        self.headers = {"Authorization": f"Bearer {model.api_key}"} if model.api_key else {}
+        self.system = system
+        self.specs = [
+            {
+                "type": "function",
+                "function": {
+                    "name": t.name,
+                    "description": t.description or "",
+                    "parameters": t.input_schema,
+                },
+            }
+            for t in tools
+        ]
+
+    def start(self, history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [{"role": "system", "content": self.system}, *history]
+
+    def body(self, talk: Talk, last: bool) -> dict[str, Any]:
+        body: dict[str, Any] = {"model": self.model.model, "messages": talk.messages}
+        if self.specs:
+            body["tools"] = self.specs
             # The last round has to answer with what it has.
-            body["tool_choice"] = "none" if round_ == MAX_ROUNDS else "auto"
-        data = await _post(post, url, headers, body)
+            body["tool_choice"] = "none" if last else "auto"
+        return body
+
+    def read(self, data: Any) -> tuple[str, list[Call], dict[str, Any]]:
         try:
             message = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as error:
             raise CoachFailed("the model's answer wasn't understood") from error
         if not isinstance(message, dict):
             raise CoachFailed("the model's answer wasn't understood")
-        calls = [call for call in message.get("tool_calls") or [] if isinstance(call, dict)]
-        if not calls or round_ == MAX_ROUNDS:
-            return Reply(str(message.get("content") or ""), used)
-        messages.append(
-            {"role": "assistant", "content": message.get("content"), "tool_calls": calls}
-        )
-        for call in calls:
+        raw = [call for call in message.get("tool_calls") or [] if isinstance(call, dict)]
+        calls = []
+        for call in raw:
             function = call.get("function") or {}
             arguments = _arguments(function.get("arguments") or "{}") or {}
-            name = str(function.get("name", ""))
-            result = await run_tool(name, arguments)
-            used.append(ToolUse(name, arguments, result))
-            messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": result})
-    raise AssertionError("unreachable")
+            calls.append(Call(str(call.get("id", "")), str(function.get("name", "")), arguments))
+        turn = {"role": "assistant", "content": message.get("content"), "tool_calls": raw}
+        return str(message.get("content") or ""), calls, turn
+
+    def answer(self, talk: Talk) -> None:
+        for call, result in zip(talk.calls, talk.results, strict=True):
+            talk.messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
 
 
-async def _anthropic(
-    model: Model,
-    post: Post,
-    system: str,
-    history: list[dict[str, str]],
-    tools: list[Any],
-    run_tool: RunTool,
-) -> Reply:
-    url = f"{(model.base_url or ANTHROPIC_URL).rstrip('/')}/messages"
-    headers = {"x-api-key": model.api_key or "", "anthropic-version": ANTHROPIC_VERSION}
-    messages: list[dict[str, Any]] = list(history)
-    specs = [
-        {"name": t.name, "description": t.description or "", "input_schema": t.input_schema}
-        for t in tools
-    ]
-    used: list[ToolUse] = []
-    for round_ in range(MAX_ROUNDS + 1):
+class _Anthropic:
+    """Anthropic's Messages API."""
+
+    def __init__(self, model: Model, system: str, tools: list[Any]) -> None:
+        self.model = model
+        self.url = f"{(model.base_url or ANTHROPIC_URL).rstrip('/')}/messages"
+        self.headers = {"x-api-key": model.api_key or "", "anthropic-version": ANTHROPIC_VERSION}
+        self.system = system
+        self.specs = [
+            {"name": t.name, "description": t.description or "", "input_schema": t.input_schema}
+            for t in tools
+        ]
+
+    def start(self, history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return list(history)
+
+    def body(self, talk: Talk, last: bool) -> dict[str, Any]:
         body: dict[str, Any] = {
-            "model": model.model,
+            "model": self.model.model,
             "max_tokens": 2048,
-            "system": system,
-            "messages": messages,
+            "system": self.system,
+            "messages": talk.messages,
         }
-        if specs:
-            body["tools"] = specs
-            if round_ == MAX_ROUNDS:
+        if self.specs:
+            body["tools"] = self.specs
+            if last:
                 body["tool_choice"] = {"type": "none"}
-        data = await _post(post, url, headers, body)
+        return body
+
+    def read(self, data: Any) -> tuple[str, list[Call], dict[str, Any]]:
         content = data.get("content") if isinstance(data, dict) else None
         if not isinstance(content, list):
             raise CoachFailed("the model's answer wasn't understood")
         blocks = [block for block in content if isinstance(block, dict)]
         text = "".join(str(b.get("text", "")) for b in blocks if b.get("type") == "text")
-        calls = [block for block in blocks if block.get("type") == "tool_use"]
-        if not calls or round_ == MAX_ROUNDS:
-            return Reply(text, used)
-        messages.append({"role": "assistant", "content": content})
-        results = []
-        for call in calls:
-            arguments = _arguments(call.get("input")) or {}
-            name = str(call.get("name", ""))
-            result = await run_tool(name, arguments)
-            used.append(ToolUse(name, arguments, result))
-            results.append(
-                {"type": "tool_result", "tool_use_id": call.get("id", ""), "content": result}
-            )
-        messages.append({"role": "user", "content": results})
-    raise AssertionError("unreachable")
+        calls = [
+            Call(str(b.get("id", "")), str(b.get("name", "")), _arguments(b.get("input")) or {})
+            for b in blocks
+            if b.get("type") == "tool_use"
+        ]
+        return text, calls, {"role": "assistant", "content": content}
+
+    def answer(self, talk: Talk) -> None:
+        results = [
+            {"type": "tool_result", "tool_use_id": call.id, "content": result}
+            for call, result in zip(talk.calls, talk.results, strict=True)
+        ]
+        talk.messages.append({"role": "user", "content": results})
+
+
+async def _go_on(provider: Any, post: Post, talk: Talk, run_tool: RunTool) -> Reply:
+    """Talk until the model answers: look up what it asks for (finishing a round stopped
+    part-way first), and send the results back. Raises NeedsApproval to stop and ask."""
+    while True:
+        while len(talk.results) < len(talk.calls):
+            call = talk.calls[len(talk.results)]
+            result = await run_tool(call.name, call.arguments)
+            talk.used.append(ToolUse(call.name, call.arguments, result))
+            talk.results.append(result)
+        if talk.calls:
+            provider.answer(talk)
+            talk.calls, talk.results = [], []
+            talk.round += 1
+        last = talk.round == MAX_ROUNDS
+        data = await _post(post, provider.url, provider.headers, provider.body(talk, last))
+        text, calls, turn = provider.read(data)
+        if not calls or last:
+            return Reply(text, talk.used)
+        talk.messages.append(turn)
+        talk.calls = calls
+
+
+@dataclass
+class Paused:
+    """A question stopped to ask the person about a kind of data, to go on once they choose."""
+
+    talk: Talk
+    kind: str
+    name: str
+    arguments: dict[str, Any]
 
 
 async def ask(
@@ -270,23 +360,32 @@ async def ask(
     user_id: uuid.UUID,
     system: str,
     history: list[dict[str, str]],
-    shared: Collection[str],
-) -> Reply:
+    shared: Collection[str] | Access,
+    talk: Talk | None = None,
+) -> Reply | Paused:
     """The model's answer to the last message of ``history`` (alternating user and assistant
     messages, starting and ending with the person's), looking things up as it goes with the
-    tools for the ``shared`` kinds of data."""
-    allowed = shared_tools(shared)
-    tools = [t for t in await server.list_tools() if t.name in allowed]
+    tools for the kinds of data it may see. When it wants a kind the person wants to be asked
+    about, it stops with Paused; ``talk`` (the paused one, with the person's choice in it) goes
+    on from there."""
+    access = shared if isinstance(shared, Access) else Access(frozenset(shared))
+    offered = shared_tools(access.always | access.ask)
+    tools = [t for t in await server.list_tools() if t.name in offered]
+    provider_class = _Anthropic if model.provider == "anthropic" else _OpenAI
+    provider = provider_class(model, system, tools)
+    if talk is None:
+        talk = Talk(model.provider, provider.start(history))
+    elif talk.provider != model.provider:
+        raise CoachFailed("the coach's model changed meanwhile: ask again")
     user_token = ACTING_USER.set(user_id)
-    shared_token = ACTING_SHARED.set(frozenset(shared))
     try:
-        talk = _anthropic if model.provider == "anthropic" else _openai
         with anyio.fail_after(DEADLINE_S):
-            return await talk(model, post, system, history, tools, _tool_runner(server, allowed))
+            return await _go_on(provider, post, talk, _tool_runner(server, access, talk))
+    except NeedsApproval as pause:
+        return Paused(talk, pause.kind, pause.name, pause.arguments)
     except TimeoutError as error:
         raise CoachFailed(f"no answer within {DEADLINE_S // 60} minutes") from error
     finally:
-        ACTING_SHARED.reset(shared_token)
         ACTING_USER.reset(user_token)
 
 
