@@ -81,6 +81,13 @@ test("strength trends: sets per week by kind, weeks in a row and new bests", asy
   const bests = page.locator(".mantine-Card-root", { hasText: "New bests" });
   await expect(bests.getByText("Heaviest 50 lb (was 45 lb)")).toBeVisible();
   await expect(bests.getByText("Longest hold 0:50 (was 0:40)")).toBeVisible();
+
+  // The workout's own page says what it beat, one best per exercise.
+  const [latest] = await (await page.request.get("/api/v1/activities")).json();
+  await page.goto(`/activities/${latest.id}`);
+  const beaten = page.locator(".mantine-Card-root", { hasText: "New bests in 2 exercises" });
+  await expect(beaten.getByText(/^Dumbbell bench press: Estimated 1RM/)).toBeVisible();
+  await expect(beaten.getByText("Plank: Longest hold 0:50 (was 0:40)")).toBeVisible();
 });
 
 

@@ -9,7 +9,6 @@ import {
   Skeleton,
   Stack,
   Text,
-  ThemeIcon,
   Title,
 } from "@mantine/core";
 import { IconPencil } from "@tabler/icons-react";
@@ -20,7 +19,7 @@ import { useGear } from "../api/gear";
 import { useProfile } from "../api/profile";
 import { useActivityAnalysis } from "../api/insights";
 import { useActivityLaps, useActivityStream } from "../api/recordings";
-import { ActivityIcon } from "../components/activities/ActivityIcon";
+import { ActivityTile } from "../components/activities/ActivityIcon";
 import { BackLink } from "../components/BackLink";
 import { ActivityStats } from "../components/activities/ActivityStats";
 import { BestEffortsCard } from "../components/activities/BestEffortsCard";
@@ -30,6 +29,7 @@ import { LapsAndSplits } from "../components/activities/LapsAndSplits";
 import { RecordingFilesCard } from "../components/activities/RecordingFilesCard";
 import { RouteMap } from "../components/activities/RouteMap";
 import { StreamCharts } from "../components/activities/StreamCharts";
+import { NewBestsCard } from "../components/strength/NewBestsCard";
 import { WorkoutSetsCard } from "../components/strength/WorkoutSetsCard";
 import { ActivitySymptomsCard } from "../components/symptoms/ActivitySymptomsCard";
 import { CoveredCard } from "../components/techniques/CoveredCard";
@@ -65,9 +65,7 @@ function Heading({ activity, type }: { activity: Activity; type: ActivityType | 
   return (
     <Group justify="space-between" align="flex-start" wrap="nowrap">
       <Group gap="sm" wrap="nowrap" align="flex-start" style={{ minWidth: 0 }}>
-        <ThemeIcon variant="light" size="xl" radius="md">
-          <ActivityIcon type={activity.type} size={24} />
-        </ThemeIcon>
+        <ActivityTile type={activity.type} size={44} />
         <Stack gap={0} style={{ minWidth: 0 }}>
           <Title order={2} style={{ overflowWrap: "anywhere" }}>
             {activity.title || typeName}
@@ -202,6 +200,7 @@ function ActivityView({
 
         {type?.category === "endurance" && <FuelTakenCard activity={activity} />}
         {type?.category === "martial_arts" && <CoveredCard activity={activity} />}
+        {strength && <NewBestsCard activity={activity} unit={units.lifting} />}
         {strength && <WorkoutSetsCard activity={activity} profileUnit={units.lifting} />}
         {activity.notes && (
           <Card withBorder padding="sm">

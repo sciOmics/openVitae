@@ -1,7 +1,7 @@
-import { Badge, Group, Stack, Text, ThemeIcon, UnstyledButton } from "@mantine/core";
+import { Badge, Group, Stack, Text, UnstyledButton } from "@mantine/core";
 import { Link } from "react-router";
 import type { Activity, ActivityType } from "../../api/client";
-import { ActivityIcon } from "./ActivityIcon";
+import { ActivityTile } from "./ActivityIcon";
 import { formatDayLabel } from "../../lib/dates";
 import { formatDistance, formatDuration, formatPace, type DistanceUnit } from "../../lib/units";
 
@@ -28,9 +28,7 @@ export function ActivityRow({
   return (
     <UnstyledButton component={Link} to={`/activities/${activity.id}`} display="block" py="xs">
       <Group wrap="nowrap" gap="sm" align="flex-start">
-        <ThemeIcon variant="light" size="lg" radius="md">
-          <ActivityIcon type={activity.type} />
-        </ThemeIcon>
+        <ActivityTile type={activity.type} />
         <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
           <Group justify="space-between" wrap="nowrap" gap="xs">
             <Text fw={500} truncate>

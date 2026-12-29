@@ -5315,6 +5315,13 @@ export interface components {
             fat_target_g: number | null;
             /** Onboarded */
             onboarded: boolean;
+            /**
+             * Theme
+             * @enum {string}
+             */
+            theme: "vitae" | "ember" | "midnight" | "chalk";
+            /** Discipline Colors */
+            discipline_colors: boolean;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -5350,6 +5357,10 @@ export interface components {
             fat_target_g?: number | null;
             /** Onboarded */
             onboarded?: boolean | null;
+            /** Theme */
+            theme?: ("vitae" | "ember" | "midnight" | "chalk") | null;
+            /** Discipline Colors */
+            discipline_colors?: boolean | null;
         };
         /** ProposedActivity */
         ProposedActivity: {

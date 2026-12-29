@@ -7,6 +7,7 @@ import {
 } from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
+import { useReducedMotion } from "@mantine/hooks";
 import { useEffect, useRef } from "react";
 
 // Register only the pieces we use, which keeps the bundle small.
@@ -56,9 +57,11 @@ export function EChartCanvas({
     };
   }, [group]);
 
+  // Bars and lines grow into place, unless the device asks for less motion.
+  const still = useReducedMotion();
   useEffect(() => {
-    chart.current?.setOption(option, { notMerge: true });
-  }, [option]);
+    chart.current?.setOption(still ? { ...option, animation: false } : option, { notMerge: true });
+  }, [option, still]);
 
   return <div ref={container} role="img" aria-label={label} style={{ width: "100%", height }} />;
 }

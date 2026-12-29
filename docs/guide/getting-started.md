@@ -10,7 +10,7 @@ Right after you create your account, a few short steps help you set things up. E
 
 <img src="images/welcome.png" width="300" alt="The first welcome step: time zone and units">
 
-1. **How you measure:** your time zone (which decides when a day starts), and whether you use kilometres or miles, kilograms or pounds (separately for your body and for lifting), Celsius or Fahrenheit, and whether weeks start on Monday or Sunday.
+1. **How you measure:** your time zone (which decides when a day starts), and whether you use kilometres or miles, kilograms or pounds (separately for your body and for lifting), Celsius or Fahrenheit, and whether weeks start on Monday or Sunday. Also whether the app is light, dark or follows your phone.
 2. **About you:** your birth date, height, maximum heart rate if you know it, and today's weight. They're all optional. They make heart-rate zones, BMI and your weight trend work from the start; without a maximum heart rate, it's estimated from your age.
 3. **A goal:** a body weight to reach, if you like. Goals for a race time, a distance or a lift are on the Goals page.
 4. **Where your data comes from:** shortcuts to linking Garmin Connect, turning on two-factor sign-in and importing files.
@@ -26,7 +26,7 @@ Once installed, it opens full screen from its icon. It starts quickly even on a 
 
 ### Without a connection
 
-The app keeps a copy of what it needs on your phone: your profile, templates and exercises, supplements, recent foods and what Home shows. When it can't reach the server, because you have no signal or the server is down, it opens from that copy and says so at the top. As soon as the server can be reached again, it fetches everything afresh.
+The app keeps a copy of what it needs on your phone: your profile, templates and exercises, supplements, recent foods and what Home shows. When it can't reach the server, because you have no signal or the server is down, it opens from that copy, and a cloud with a line through it shows in the header; tap it to see what that means. As soon as the server can be reached again, it fetches everything afresh.
 
 Meanwhile you can still:
 
@@ -35,7 +35,7 @@ Meanwhile you can still:
 - tick off supplements on Home;
 - log food you've had before, or a quick entry.
 
-These changes wait on the phone, listed at the top of the screen, and are sent in order once there's a connection, even if the app was closed in between. Nothing is sent twice. Anything else, such as charts, editing or new foods, needs a connection.
+These changes wait on the phone, counted on the cloud in the header (tap it for the list), and are sent in order once there's a connection, even if the app was closed in between. The cloud shows a check for a moment once they're all sent. Nothing is sent twice. Anything else, such as charts, editing or new foods, needs a connection.
 
 Signing out clears the copy. Changes that are still waiting stay on the phone and are sent when you next sign in, and openVitae asks first.
 

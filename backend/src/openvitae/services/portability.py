@@ -303,6 +303,8 @@ def _profile_rows(db: Session, user: User):
         "carbs_target_g": p.carbs_target_g,
         "fat_target_g": p.fat_target_g,
         "onboarded": p.onboarded,
+        "theme": p.theme,
+        "discipline_colors": p.discipline_colors,
     }
 
 

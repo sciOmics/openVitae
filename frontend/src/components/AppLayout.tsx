@@ -2,6 +2,7 @@ import {
   ActionIcon,
   AppShell,
   Avatar,
+  Box,
   Button,
   Center,
   Group,
@@ -19,10 +20,14 @@ import {
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconDots, IconLogout, IconSettings } from "@tabler/icons-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { useLogout } from "../api/auth";
 import type { User } from "../api/client";
+import { useProfile } from "../api/profile";
+import { setAppearance } from "../lib/appearance";
+import { SchemeControl } from "./SchemeControl";
+import { SyncStatus } from "./SyncStatus";
 import { useToday } from "../lib/useToday";
 import { useOutbox, useOutboxSender } from "../hooks/useOutbox";
 import { changes, isWaiting } from "../lib/outbox";
@@ -67,6 +72,11 @@ export function AppLayout({ user }: { user: User }) {
   useOutboxSender(user.id);
   const unsent = useOutbox(user.id).filter(isWaiting).length;
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  // The look follows the person: whatever another device chose last.
+  const profile = useProfile().data;
+  useEffect(() => {
+    if (profile) setAppearance({ theme: profile.theme, disciplineColors: profile.discipline_colors });
+  }, [profile]);
   const sidebarActive = activeIndex(SIDEBAR_ITEMS, pathname);
   const tabActive = activeIndex(TAB_ITEMS, pathname);
   const isPhone = useMediaQuery(`(max-width: ${em(767)})`, false, {
@@ -89,34 +99,42 @@ export function AppLayout({ user }: { user: User }) {
               <Title order={4}>openVitae</Title>
             </Group>
           </UnstyledButton>
-          <Menu position="bottom-end" width={200}>
-            <Menu.Target>
-              <ActionIcon variant="subtle" radius="xl" size="lg" aria-label="Account menu">
-                <Avatar color="teal" radius="xl" size={32}>
-                  {initials(user.display_name)}
-                </Avatar>
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Label>
-                <Text size="sm" fw={500} c="bright">
-                  {user.display_name}
-                </Text>
-                <Text size="xs">@{user.username}</Text>
-              </Menu.Label>
-              <Menu.Divider />
-              <Menu.Item component={Link} to="/settings" leftSection={<IconSettings size={16} />}>
-                Settings
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<IconLogout size={16} />}
-                onClick={() => (unsent > 0 ? setConfirmingSignOut(true) : logout.mutate())}
-                disabled={logout.isPending}
-              >
-                Sign out
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <Group gap={6} wrap="nowrap">
+            <SyncStatus userId={user.id} />
+            <Menu position="bottom-end" width={240}>
+              <Menu.Target>
+                <ActionIcon variant="subtle" radius="xl" size="lg" aria-label="Account menu">
+                  <Avatar color="primary" radius="xl" size={32}>
+                    {initials(user.display_name)}
+                  </Avatar>
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>
+                  <Text size="sm" fw={500} c="bright">
+                    {user.display_name}
+                  </Text>
+                  <Text size="xs">@{user.username}</Text>
+                </Menu.Label>
+                <Menu.Divider />
+                <Menu.Label>Light or dark</Menu.Label>
+                <Box px={6} pb={6}>
+                  <SchemeControl size="xs" />
+                </Box>
+                <Menu.Divider />
+                <Menu.Item component={Link} to="/settings" leftSection={<IconSettings size={16} />}>
+                  Settings
+                </Menu.Item>
+                <Menu.Item
+                  leftSection={<IconLogout size={16} />}
+                  onClick={() => (unsent > 0 ? setConfirmingSignOut(true) : logout.mutate())}
+                  disabled={logout.isPending}
+                >
+                  Sign out
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
         </Group>
       </AppShell.Header>
 
@@ -143,27 +161,40 @@ export function AppLayout({ user }: { user: User }) {
 
       {isPhone && (
         <AppShell.Footer>
-          <Group h="100%" grow gap={0}>
-            {TAB_ITEMS.map((item, index) => {
-              const active = index === tabActive;
-              return (
-                <UnstyledButton
-                  key={item.to}
-                  component={Link}
-                  to={item.to}
-                  h="100%"
-                  aria-current={active ? "page" : undefined}
-                >
-                  <Stack gap={2} align="center" c={active ? "teal" : "dimmed"}>
-                    <item.icon size={22} />
-                    <Text size="xs" fw={active ? 600 : 400}>
-                      {item.label}
-                    </Text>
-                  </Stack>
-                </UnstyledButton>
-              );
-            })}
-          </Group>
+          <Box h="100%" className="ov-tabs">
+            {/* Slides to the tab that's open. */}
+            {tabActive >= 0 && (
+              <span
+                className="ov-tab-pill"
+                aria-hidden
+                style={{
+                  width: `calc(100% / ${TAB_ITEMS.length} - 32px)`,
+                  transform: `translateX(calc(${tabActive} * (100% + 32px) + 16px))`,
+                }}
+              />
+            )}
+            <Group h="100%" grow gap={0}>
+              {TAB_ITEMS.map((item, index) => {
+                const active = index === tabActive;
+                return (
+                  <UnstyledButton
+                    key={item.to}
+                    component={Link}
+                    to={item.to}
+                    h="100%"
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <Stack gap={2} align="center" c={active ? "primary" : "dimmed"}>
+                      <item.icon size={22} className="ov-tab-icon" data-active={active || undefined} />
+                      <Text size="xs" fw={active ? 600 : 400}>
+                        {item.label}
+                      </Text>
+                    </Stack>
+                  </UnstyledButton>
+                );
+              })}
+            </Group>
+          </Box>
         </AppShell.Footer>
       )}
 
