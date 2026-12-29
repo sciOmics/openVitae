@@ -78,6 +78,11 @@ export function clearDraft(mode: WorkoutDraft["mode"]): void {
   }
 }
 
+/** Clear the draft once it's saved, unless another workout has been started since. */
+export function clearSavedDraft(mode: WorkoutDraft["mode"], id: string): void {
+  if (loadDraft(mode)?.id === id) clearDraft(mode);
+}
+
 const exerciseOf = (e: Exercise): DraftExercise => ({
   id: e.id,
   name: e.name,

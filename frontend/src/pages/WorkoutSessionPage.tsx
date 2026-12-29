@@ -15,7 +15,7 @@ import {
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconCheck, IconCopy, IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
 import { useReplaceSets, useSaveWorkout } from "../api/strength";
@@ -31,6 +31,7 @@ import { formatDuration } from "../lib/units";
 import {
   blankSet,
   clearDraft,
+  clearSavedDraft,
   draftView,
   loadDraft,
   saveDraft,
@@ -131,6 +132,13 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState<"finish" | "discard" | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (mode !== "new") return;
@@ -201,21 +209,23 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
       setConfirming("finish");
       return;
     }
+    if (saving) return; // a second tap while the first save is under way
+    const id = draft!.id;
+    // The draft is cleared when the save lands, even if this screen was left meanwhile (a
+    // save waiting for a connection); the screen moves on only if it's still open.
     const goTo = (activityId: string) => {
-      clearDraft(mode);
+      clearSavedDraft(mode, id);
       notifications.show({ message: mode === "new" ? "Workout saved" : "Sets updated" });
-      navigate(`/activities/${activityId}`);
+      if (mounted.current) navigate(`/activities/${activityId}`);
     };
+    const failed = () => undefined; // shown from the mutation's error
     if (mode === "new") {
       // It ended at the first tap: trying again later, once there's a connection, keeps that.
       const finished = draft!.finishedAt ? draft! : { ...draft!, finishedAt: new Date().toISOString() };
       if (finished !== draft) update(finished);
-      saveWorkout.mutate(workoutPayload(finished), { onSuccess: (w) => goTo(w.activity.id) });
+      saveWorkout.mutateAsync(workoutPayload(finished)).then((w) => goTo(w.activity.id), failed);
     } else {
-      replaceSets.mutate(
-        { activityId: draft!.id, sets: setsPayload(draft!) },
-        { onSuccess: () => goTo(draft!.id) },
-      );
+      replaceSets.mutateAsync({ activityId: id, sets: setsPayload(draft!) }).then(() => goTo(id), failed);
     }
   }
 

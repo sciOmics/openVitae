@@ -102,7 +102,8 @@ export function discard(id: string): boolean {
   const entry = entries.find((e) => e.id === id);
   if (!entry) return false;
   write(entries.filter((e) => e.id !== id));
-  return !entry.sent;
+  // On its way to the server right now: it may well arrive, so the undo has to follow it.
+  return !entry.sent && entry.id !== inFlight;
 }
 
 /** Let go of this person's sent entries, once the screens show what the server has. */
@@ -113,6 +114,12 @@ export function forgetSent(userId: string): void {
 
 function keep(entry: NewEntry): void {
   write([...entries.filter((e) => e.id !== entry.id), { ...entry, createdAt: new Date().toISOString() }]);
+}
+
+/** Whether a 2xx answer came from the server: JSON, or nothing at all. */
+function answeredByServer(response: Response): boolean {
+  if (response.status === 204) return true;
+  return (response.headers.get("content-type") ?? "").includes("application/json");
 }
 
 type Result = { kind: "sent" } | { kind: "later" } | { kind: "refused"; error: ApiError };
@@ -131,7 +138,9 @@ async function send(entry: NewEntry): Promise<Result> {
     return { kind: "later" }; // no connection, or no answer in time
   }
   // An undo of something already gone has nothing left to do.
-  if (response.ok || (entry.method === "DELETE" && response.status === 404)) return { kind: "sent" };
+  if (entry.method === "DELETE" && response.status === 404) return { kind: "sent" };
+  // Saved means the app's own answer: a captive portal or a proxy's page can answer 200 too.
+  if (response.ok) return answeredByServer(response) ? { kind: "sent" } : { kind: "later" };
   // Signed out, busy or briefly unavailable: try again later.
   if ([401, 408, 429].includes(response.status) || response.status >= 500) return { kind: "later" };
   const detail: unknown = await response.json().catch(() => undefined);
@@ -143,7 +152,7 @@ async function send(entry: NewEntry): Promise<Result> {
  * are still waiting (they go first). Throws when the server refuses it, as a normal save would.
  */
 export async function sendOrKeep(entry: NewEntry): Promise<{ kept: boolean }> {
-  if (!navigator.onLine || waiting(entry.userId).length > 0) {
+  if (!navigator.onLine || sending !== null || waiting(entry.userId).length > 0) {
     keep(entry);
     return { kept: true };
   }
@@ -153,10 +162,21 @@ export async function sendOrKeep(entry: NewEntry): Promise<{ kept: boolean }> {
   return { kept: result.kind === "later" };
 }
 
+// The entry being sent at this moment, if any.
+let inFlight: string | null = null;
+
 async function sendWaiting(userId: string): Promise<string[][]> {
   const refresh: string[][] = [];
-  for (const entry of waiting(userId)) {
-    const result = await send(entry);
+  const tried = new Set<string>();
+  // Changes kept while this runs (an undo of the one in flight) are sent in the same run.
+  for (;;) {
+    const entry = waiting(userId).find((e) => !tried.has(e.id));
+    if (!entry) break;
+    tried.add(entry.id);
+    inFlight = entry.id;
+    const result = await send(entry).finally(() => {
+      inFlight = null;
+    });
     if (result.kind === "later") break;
     if (result.kind === "refused") {
       write(entries.map((e) => (e.id === entry.id ? { ...e, refused: result.error.message } : e)));

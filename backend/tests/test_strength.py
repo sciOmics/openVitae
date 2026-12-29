@@ -202,6 +202,12 @@ def test_saving_a_workout_is_idempotent_and_validated(owner_client: TestClient):
     retry = owner_client.post("/api/v1/workouts", json=body)
     assert retry.status_code == 200
     assert len(owner_client.get("/api/v1/activities").json()) == 1
+    # The reply to the first save was lost and a set was added since: the retry keeps it.
+    longer = owner_client.post(
+        "/api/v1/workouts", json={**body, "sets": [*body["sets"], body["sets"][0]], "rpe": 7}
+    )
+    assert longer.json()["activity"]["set_count"] == 4 and longer.json()["activity"]["rpe"] == 7
+    retry = owner_client.post("/api/v1/workouts", json=body)
 
     activity = retry.json()["activity"]
     assert (activity["type"], activity["template_id"], activity["set_count"]) == (
