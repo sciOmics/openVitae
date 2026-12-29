@@ -2,12 +2,16 @@
 files, with the columns chosen by the person."""
 
 import datetime as dt
-from typing import Annotated, Literal
+import os
+import tempfile
+from typing import IO, Annotated, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError
+from starlette.background import BackgroundTask
 
-from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
+from openvitae.api.deps import AppSettings, CurrentUser, DbSession, UserCatalog
 from openvitae.api.profile import get_profile
 from openvitae.services.portability import RowError, export_zip, import_files, read_upload
 from openvitae.services.sheet_import import (
@@ -52,16 +56,34 @@ class ImportResult(BaseModel):
 
 
 @router.get("/export", response_class=Response)
-def export_data(user: CurrentUser, db: DbSession) -> Response:
-    """Everything, as CSV files in a .zip (with a README explaining the columns)."""
+def export_data(
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+    photos: Annotated[bool, Query(description="Include the meal photos (larger)")] = False,
+) -> Response:
+    """Everything, as CSV files in a .zip (with a README explaining the columns), and the meal
+    photos when asked for."""
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    return Response(
-        export_zip(db, user),
+    headers = {
+        "Content-Disposition": f'attachment; filename="openvitae-export-{stamp}.zip"',
+        "Cache-Control": "no-store",
+    }
+    if not photos:
+        return Response(export_zip(db, user), media_type="application/zip", headers=headers)
+    # With photos it can run to hundreds of MB: written to a file, sent, then removed.
+    handle, path = tempfile.mkstemp(suffix=".zip", dir=settings.data_dir)
+    try:
+        with os.fdopen(handle, "wb") as out:
+            export_zip(db, user, settings.files_dir, out)
+    except BaseException:
+        os.unlink(path)
+        raise
+    return FileResponse(
+        path,
         media_type="application/zip",
-        headers={
-            "Content-Disposition": f'attachment; filename="openvitae-export-{stamp}.zip"',
-            "Cache-Control": "no-store",
-        },
+        headers=headers,
+        background=BackgroundTask(os.unlink, path),
     )
 
 
@@ -73,19 +95,33 @@ def import_data(
     ],
     user: CurrentUser,
     db: DbSession,
+    settings: AppSettings,
     dry_run: Annotated[
         bool, Query(description="Only report what would change (the default)")
     ] = True,
 ) -> ImportResult:
-    """Add and update records from an export. Nothing is saved unless every row is valid."""
-    content = file.file.read(MAX_UPLOAD_BYTES + 1)
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail="File larger than 50 MB")
+    """Add and update records from an export (with its meal photos, if it has them). Nothing
+    is saved unless every row is valid."""
+    name = file.filename or ""
+    if name.lower().endswith(".zip"):
+        # An export with its meal photos can be large: read from the spooled file as needed.
+        content: bytes | IO[bytes] = file.file
+    else:
+        content = file.file.read(MAX_UPLOAD_BYTES + 1)
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail="File larger than 50 MB")
     try:
-        upload = read_upload(file.filename or "", content, db, user)
+        upload = read_upload(name, content, db, user)
     except RowError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from None
-    report = import_files(db, user, upload.files, dry_run=dry_run)
+    report = import_files(
+        db,
+        user,
+        upload.files,
+        dry_run=dry_run,
+        photos=upload.photos,
+        files_dir=settings.files_dir,
+    )
     return ImportResult(
         applied=not dry_run and report.error_count == 0,
         tables={name: TableCounts(**vars(counts)) for name, counts in report.tables.items()},

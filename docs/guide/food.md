@@ -36,6 +36,12 @@ With the [coach](coach.md) set up with a model that takes images, two more butto
 
 The photo is shrunk on your phone and sent only to your coach's model, and it isn't kept. Nothing is saved until you check the numbers and tap Save or Add.
 
+## Photos of your meals
+
+The camera button beside each meal adds a photo of it: take one, or choose one from your library. Its photos show in a row under the meal; tap one to see it large, move it to another meal, or delete it.
+
+Each photo is made smaller on your phone (1600 pixels on its longer side) before it's sent, and the server keeps it without the details a camera writes into a photo, such as where it was taken. Photos need a connection to be saved. They aren't sent to the coach; to have the coach estimate a meal from a photo, use **Estimate from a photo** above.
+
 ## Recipes
 
 <img src="images/recipe.png" width="300" alt="A recipe: its servings, ingredients and what one serving comes to">

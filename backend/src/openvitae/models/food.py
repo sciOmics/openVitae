@@ -82,3 +82,21 @@ class FoodEntry(UUIDPrimaryKey, Timestamps, Base):
     fat_g: Mapped[float | None]
     fiber_g: Mapped[float | None]
     note: Mapped[str | None] = mapped_column(String(500))
+
+
+class MealPhoto(UUIDPrimaryKey, Timestamps, Base):
+    """A photo of a meal: a resized JPEG, without its location or camera details, kept under
+    the files folder (see services.photos)."""
+
+    __tablename__ = "meal_photos"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    local_date: Mapped[date] = mapped_column(index=True)
+    meal: Mapped[str] = mapped_column(String(10))  # breakfast | lunch | dinner | snack
+    # Under the files folder, e.g. photos/<user id>/2026/<id>.jpg
+    path: Mapped[str] = mapped_column(String(200))
+    width: Mapped[int]
+    height: Mapped[int]
+    size: Mapped[int]
