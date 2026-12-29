@@ -270,6 +270,17 @@ def test_deleted_activities_stay_deleted(client: TestClient, fake):
     assert client.get("/api/v1/activities").json() == []
 
 
+def test_a_run_that_reaches_garmin_late_is_still_fetched(client: TestClient, fake):
+    fake.add_run(901, NOW - dt.timedelta(hours=6))
+    link(client)
+    # A watch synced yesterday's run only now, after today's was fetched.
+    fake.add_run(902, NOW - dt.timedelta(days=1))
+    sync(client)
+    assert len(client.get("/api/v1/activities").json()) == 2
+    sync(client)  # and only once
+    assert len(client.get("/api/v1/activities").json()) == 2
+
+
 def test_a_synced_run_completes_the_one_logged_by_hand(client: TestClient, fake):
     # Mid-morning: the recordings are in the Alps, a day ahead of UTC in the last hours of it.
     start = (NOW - dt.timedelta(days=1)).replace(hour=10)
