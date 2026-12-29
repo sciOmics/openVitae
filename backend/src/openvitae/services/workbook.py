@@ -172,14 +172,20 @@ def _read_sheets(content: bytes) -> dict[str, Sheet]:
         if not value_rows:
             continue
         headers = [_normal(h) for h in value_rows[0]]
+        # The table ends at the first column without a header: anything to its right is a side
+        # table (shoe mileage beside the runs, say), whose "Notes" must not stand in for the runs'.
+        start = next((i for i, header in enumerate(headers) if header), 0)
+        width = headers.index("", start) if "" in headers[start:] else len(headers)
+        headers = headers[:width]
+        first = {header: i for i, header in reversed(list(enumerate(headers)))}
         rows = []
         for value_row, formula_row in zip(value_rows[1:], formula_rows[1:], strict=False):
-            if all(v is None for v in value_row):
+            if all(v is None for v in value_row[:width]):
                 continue
             rows.append(
                 {
                     header: (value_row[i], formula_row[i] if i < len(formula_row) else None)
-                    for i, header in enumerate(headers)
+                    for header, i in first.items()
                     if header and i < len(value_row)
                 }
             )
@@ -598,6 +604,9 @@ def _goal(subject: str, metric: str, direction: str, target: float, shown: str, 
 # --- Output ----------------------------------------------------------------------------------
 
 
+KNOWN_SHEETS = ("runs", "exercise", "body", "heart", "plan", "nutrition", "notes")
+
+
 def convert(content: bytes) -> Conversion:
     """The import rows a workbook holds, by import file name."""
     sheets = _read_sheets(content)
@@ -614,6 +623,9 @@ def convert(content: bytes) -> Conversion:
         _nutrition(sheets["nutrition"], out)
     if "notes" in sheets:
         _notes(sheets["notes"], out, readings)
+    for key, sheet in sheets.items():
+        if key not in KNOWN_SHEETS:
+            out.notes.append(f"{sheet.title}: not a sheet this importer reads, so it was skipped.")
     if not out.rows:
         raise WorkbookError(
             "No sheets this importer knows were found (Runs, Exercise, Body, Heart, Plan, "

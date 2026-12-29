@@ -289,3 +289,25 @@ def test_the_command_line_writes_an_import_zip(tmp_path, capsys):
         assert archive.read("activities.csv").startswith(b"\xef\xbb\xbf")
     assert "Wrote" in capsys.readouterr().out
     assert main(["convert-workbook", str(tmp_path / "missing.xlsx")]) == 1
+
+
+def test_a_side_table_beside_the_runs_is_left_out():
+    """Shoe mileage kept to the right of the runs, after a blank column, has its own "Notes"."""
+    book = openpyxl.Workbook()
+    runs = book.active
+    runs.title = "Runs"
+    runs.append(["Date", "Time (minutes)", "Distance (km)", "Notes", None, "Shoe", "Notes"])
+    runs.append([D(2026, 5, 3), 30, 5, "Speed intervals", None, "Old pair", "Too tight"])
+    runs.append([D(2026, 5, 5), 40, 7, None, None, "New pair", None])
+    runs.append([D(2026, 5, 7), 35, 6, "Hills", None, None, None])
+    journal = book.create_sheet("Journal")
+    journal.append(["Date", "Entry"])
+    journal.append([D(2026, 5, 4), "Slept badly"])
+    content = io.BytesIO()
+    book.save(content)
+
+    converted = convert(content.getvalue())
+    notes = [r["notes"] for r in converted.rows["activities.csv"]]
+    assert notes == ["Speed intervals", None, "Hills"]
+    assert "gear.csv" not in converted.rows
+    assert "Journal: not a sheet this importer reads, so it was skipped." in converted.notes
