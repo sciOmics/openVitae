@@ -701,6 +701,8 @@ def rebuild_samples(files_dir: Path, session_factory: sessionmaker) -> int:
             if parsed is None or len(parsed.samples.get("t", [])) < 2:
                 continue
             stream.data = streams.encode(parsed.samples)
+            if stream.hr_seconds is None:  # not counted when the samples were left out
+                stream.hr_seconds = streams.hr_seconds(parsed.samples)
             db.commit()  # one at a time: there can be many
             rebuilt += 1
     if rebuilt:

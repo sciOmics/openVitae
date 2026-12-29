@@ -82,7 +82,7 @@ def import_data(
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail="File larger than 50 MB")
     try:
-        upload = read_upload(file.filename or "", content)
+        upload = read_upload(file.filename or "", content, db, user)
     except RowError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from None
     report = import_files(db, user, upload.files, dry_run=dry_run)

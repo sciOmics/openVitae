@@ -34,6 +34,8 @@ A workbook is read sheet by sheet, each found by its name:
 
 Columns are found by their headers, so their order doesn't matter, and columns openVitae works out itself (rolling averages, BMI, pace) are skipped. A sheet's table ends at its first column without a header, so a side table beside it, such as shoe mileage next to the runs, is left out. Other sheets are skipped, and the preview says which. Weights typed as formulas in pounds (`=160.5/2.2`) are converted exactly, and "NA" or "Not measured" become empty. The preview lists what was guessed, such as an activity's type from its name, so you can check before importing.
 
+You can keep the spreadsheet going and import it again whenever you like: rows already in openVitae are left as they are, rows you corrected are updated, and new rows are added, even when you insert or sort rows. A row you delete from the spreadsheet stays in openVitae; delete it there too.
+
 ### From another app
 
 <img src="images/measurements-import.png" width="300" alt="Importing weigh-ins from a scale app's CSV file: the columns and what each holds">
@@ -46,7 +48,9 @@ Columns are found by their headers, so their order doesn't matter, and columns o
 4. **Check** shows how many it would add and lists any problems by line.
 5. **Import** saves them.
 
-Each reading is known by its measurement and time, and each activity by its row, so importing the same file, or a later export that overlaps it, adds only what's new. An activity you have already, logged by hand or from a watch, is left out, and the check says how many were.
+Each reading is known by its measurement and time, and each activity by its row, so importing the same file, or a later export that overlaps it, adds only what's new. Two weigh-ins on one day are both kept. An activity whose row changed since you imported it (renamed in the other app, say) is updated rather than added again. An activity you have already, logged by hand or from a watch, is left out, and the check says how many were.
+
+Imported activities complete planned workouts just as logged ones do.
 
 ### Recordings
 

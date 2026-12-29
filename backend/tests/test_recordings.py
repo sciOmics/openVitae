@@ -617,3 +617,25 @@ def test_a_lean_backup_leaves_out_samples_that_the_files_bring_back(client: Test
     with state.session_factory() as db:
         assert db.get(ActivityStream, activity_id).data == samples
         assert not recordings.missing_samples(db)
+
+
+def test_a_plan_linked_by_hand_keeps_the_activity_its_recording_merges_into(
+    client: TestClient,
+):
+    day = START.date()
+    [planned] = client.post(
+        "/api/v1/planned-workouts",
+        json=[{"date": (day - dt.timedelta(days=1)).isoformat(), "type": "run"}],
+    ).json()
+    run = client.post(
+        "/api/v1/activities",
+        json={"type": "run", "date": day.isoformat(), "distance_m": 5300, "rpe": 5},
+    ).json()
+    client.patch(f"/api/v1/planned-workouts/{planned['id']}", json={"activity_id": run["id"]})
+
+    [outcome] = upload(client, ("run.fit", fit_activity()))
+    assert (outcome["status"], outcome["activity_id"]) == ("merged", run["id"])
+    [after] = client.get(
+        "/api/v1/planned-workouts", params={"start": planned["date"], "end": planned["date"]}
+    ).json()
+    assert after["activity"]["id"] == run["id"]

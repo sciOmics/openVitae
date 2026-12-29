@@ -11,12 +11,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from openvitae.api.common import local_to_utc
 from openvitae.api.profile import get_profile
 from openvitae.catalog import activity_types, metrics
-from openvitae.models import User
+from openvitae.models import Activity, User
 from openvitae.services.matching import Recorded, find_same_session
 from openvitae.services.portability import (
     TABLE_FILES,
@@ -283,7 +284,8 @@ def import_measurements(
     dry_run: bool,
 ) -> SheetReport:
     """Read the chosen columns as readings and import them. Each reading is known by its metric
-    and time, so importing the file again (or an overlapping one) changes nothing."""
+    and time (and, when a day has several at the same time or none, by its place among them),
+    so importing the file again (or an overlapping one) changes nothing."""
     known = metrics()
     width = len(sheet.columns)
     problems: list[str] = []
@@ -300,6 +302,7 @@ def import_measurements(
     writer = csv.DictWriter(out, fieldnames=TABLE_FILES["measurements.csv"].columns, restval="")
     writer.writeheader()
     origins: list[str] = []  # where each reading came from, for its problems
+    seen: dict[str, int] = {}  # how many readings each metric and time has had so far
     for line, row in enumerate(sheet.rows, start=2):
         when = parse_when(row[date_column], order)
         if when is None:
@@ -319,6 +322,10 @@ def import_measurements(
             if unit in CONVERSIONS and unit != known[metric].unit:
                 value *= CONVERSIONS[unit][1]
             stamp = f"{day.isoformat()}T{time.isoformat() if time else ''}"
+            known_as = f"{metric}@{stamp}"
+            seen[known_as] = seen.get(known_as, 0) + 1
+            if seen[known_as] > 1:  # a second weigh-in that day, say
+                known_as += f"#{seen[known_as]}"
             writer.writerow(
                 {
                     "metric": metric,
@@ -326,7 +333,7 @@ def import_measurements(
                     "date": day.isoformat(),
                     "time": time.isoformat() if time else "",
                     "source": "import",
-                    "external_id": f"{metric}@{stamp}",
+                    "external_id": known_as,
                 }
             )
             origins.append(f"Line {line}, {sheet.columns[column]}")
@@ -557,8 +564,9 @@ def import_activities(
     dry_run: bool,
 ) -> SheetReport:
     """Read the chosen columns as activities and import them. Each is known by its row's own
-    cells, so importing the file again changes nothing; one that's here already from elsewhere
-    (logged by hand, recorded or synced) is left out."""
+    cells, so importing the file again changes nothing, and a row that changed since (a new
+    title, say) updates the activity an earlier import made of it. One that's here already from
+    elsewhere (logged by hand, recorded or synced) is left out."""
     known_types = activity_types()
     width = len(sheet.columns)
     for column, name, unit in columns:
@@ -581,6 +589,19 @@ def import_activities(
     problems: list[str] = []
     origins: list[str] = []
     skipped = 0
+    # The row's own cells, so the same row always gets the same id, whatever was chosen.
+    own_ids = [
+        f"sheet-{hashlib.sha256(chr(31).join(row).encode()).hexdigest()[:32]}" for row in sheet.rows
+    ]
+    imported = dict(
+        db.execute(
+            select(Activity.external_id, Activity.id).where(
+                Activity.user_id == user.id, Activity.source == SOURCE
+            )
+        ).all()
+    )
+    # Activities an earlier import made of rows still in the file: each stays with its row.
+    taken = {imported[known] for known in own_ids if known in imported}
     for line, row in enumerate(sheet.rows, start=2):
         when = parse_when(row[date_column], order)
         if when is None:
@@ -620,12 +641,16 @@ def import_activities(
             moving_s=values.get("moving_s"),
             distance_m=values.get("distance_m"),
         )
-        same = find_same_session(db, user.id, recorded)
-        if same is not None and same.source != SOURCE:
-            skipped += 1
-            continue
-        # The row's own cells, so the same row always gets the same id, whatever was chosen.
-        own = "\x1f".join(row).encode()
+        known_as = own_ids[line - 2]
+        if known_as not in imported:
+            same = find_same_session(db, user.id, recorded, exclude=taken)
+            if same is not None and same.source != SOURCE:
+                skipped += 1
+                continue
+            if same is not None and same.external_id:
+                # Imported before, and the row changed since (a new title, say): update it.
+                known_as = same.external_id
+                taken.add(same.id)
         writer.writerow(
             {
                 "date": day.isoformat(),
@@ -633,7 +658,7 @@ def import_activities(
                 "type": kind,
                 **{name: _cell(value) for name, value in values.items()},
                 "source": SOURCE,
-                "external_id": f"sheet-{hashlib.sha256(own).hexdigest()[:32]}",
+                "external_id": known_as,
             }
         )
         origins.append(f"Line {line}")

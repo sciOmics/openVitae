@@ -419,8 +419,12 @@ def update_planned_workout(
             select(PlannedWorkout).where(PlannedWorkout.activity_id == updates["activity_id"])
         ):
             other.activity_id = None
+            other.linked_by_hand = False
         db.flush()
         updates.setdefault("manual_status", None)
+    if "activity_id" in updates:
+        # Kept when the activity's day or kind changes later; unlinking ends that.
+        planned.linked_by_hand = updates["activity_id"] is not None
     for name, value in updates.items():
         setattr(planned, name, value)
     if "activity_id" not in updates and {"date", "type", "manual_status"} & updates.keys():

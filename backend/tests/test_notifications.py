@@ -250,3 +250,38 @@ def test_apprise_failures_leave_the_address_out():
     with pytest.raises(NotifyFailed) as failed:
         send(Destination("apprise", address), "Title", "Message")
     assert "secret-hook-path" not in str(failed.value)
+
+
+def test_nothing_is_sent_while_holding_the_databases_write_lock(
+    owner_client: TestClient, outbox: Outbox
+):
+    """A send can take seconds; meanwhile the app must still be able to save."""
+    import sqlite3
+
+    c = owner_client
+    c.put("/api/v1/notifications", json={"url": TOPIC})
+    shoes = c.post("/api/v1/gear", json={"name": "Old shoes", "retire_at_m": 100}).json()
+    c.post(
+        "/api/v1/activities",
+        json={"type": "run", "date": "2026-10-01", "distance_m": 5000, "gear_id": shoes["id"]},
+    )
+    state = c.app.state
+    writable: list[tuple[str, bool]] = []
+
+    def sender(to: Destination, title: str, message: str) -> None:
+        other = sqlite3.connect(state.settings.db_path, timeout=0.2)
+        try:
+            other.execute("BEGIN IMMEDIATE")
+            other.execute("ROLLBACK")
+            writable.append((title, True))
+        except sqlite3.OperationalError:
+            writable.append((title, False))
+        finally:
+            other.close()
+
+    monday = dt.datetime(2026, 10, 5, 8, 5, tzinfo=dt.UTC)
+    run_notifications(state.settings, state.session_factory, now=monday, sender=sender)
+    assert writable == [
+        ("Your week, Sep 28 \u2013 Oct 4", True),
+        ("Old shoes are due for retirement", True),
+    ]

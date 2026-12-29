@@ -210,6 +210,23 @@ def update_metric(key: str, body: MetricUpdate, user: CurrentUser, db: DbSession
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="The lowest value must be below the highest",
         )
+    # Readings outside the range would be refused by an import of your own export.
+    outside = db.scalar(
+        select(func.count()).where(
+            Measurement.user_id == user.id,
+            Measurement.metric == key,
+            (Measurement.value < row.min_value) | (Measurement.value > row.max_value),
+        )
+    )
+    if outside:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                f"{outside} reading{'s are' if outside > 1 else ' is'} outside "
+                f"{row.min_value:g} to {row.max_value:g} {row.unit}: change "
+                f"{'them' if outside > 1 else 'it'} first, or keep the range wider"
+            ),
+        )
     db.commit()
     return MetricOut(**vars(as_metric(row)))
 

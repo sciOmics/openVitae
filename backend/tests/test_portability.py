@@ -421,3 +421,79 @@ def test_text_a_spreadsheet_would_run_is_exported_as_text(owner_client: TestClie
     assert report["applied"] and report["tables"]["activities.csv"]["updated"] == 0
     stored = {a["title"] for a in c.get("/api/v1/activities").json()}
     assert stored == set(titles)
+
+
+def test_imported_activities_complete_the_plan(owner_client: TestClient):
+    c = owner_client
+    [planned] = c.post(
+        "/api/v1/planned-workouts", json=[{"date": "2026-05-04", "type": "run"}]
+    ).json()
+    rows = [{"date": "2026-05-04", "type": "trail_run", "distance_m": "8000"}]
+    assert upload(c, "activities.csv", write_csv(rows)).json()["applied"]
+    [after] = c.get("/api/v1/planned-workouts").json()
+    assert after["status"] == "completed" and after["activity"]["distance_m"] == 8000
+    assert planned["id"] == after["id"]
+
+
+def test_a_link_made_by_hand_moves_with_an_export(
+    owner_client: TestClient, fresh_client: TestClient
+):
+    c = owner_client
+    [planned] = c.post(
+        "/api/v1/planned-workouts", json=[{"date": "2026-05-04", "type": "run"}]
+    ).json()
+    run = c.post(
+        "/api/v1/activities", json={"type": "run", "date": "2026-05-05", "distance_m": 5000}
+    ).json()
+    c.patch(f"/api/v1/planned-workouts/{planned['id']}", json={"activity_id": run["id"]})
+    archive = export(c)
+    assert read_csv(archive, "planned_workouts.csv")[0]["linked_by_hand"] == "true"
+
+    assert upload(fresh_client, "export.zip", archive).json()["applied"]
+    fresh_client.patch(f"/api/v1/activities/{run['id']}", json={"date": "2026-05-06"})
+    [after] = fresh_client.get("/api/v1/planned-workouts").json()
+    assert after["activity"]["id"] == run["id"]
+
+
+def test_the_repeated_hour_when_clocks_go_back_survives_a_round_trip(
+    owner_client: TestClient,
+):
+    from sqlalchemy import select
+
+    from openvitae.ids import uuid7
+
+    c = owner_client
+    c.patch("/api/v1/profile", json={"timezone": "America/New_York"})
+    first, second = (dt.datetime(2026, 11, 1, h, 30, tzinfo=dt.UTC) for h in (5, 6))
+    with c.app.state.session_factory() as db:
+        user = db.scalar(select(User))
+        for n, start in enumerate((first, second)):
+            db.add(
+                Activity(
+                    id=uuid7(),
+                    user_id=user.id,
+                    type="run",
+                    local_date=dt.date(2026, 11, 1),
+                    start_at=start,
+                    timezone="America/New_York",
+                    duration_s=1800,
+                    extra={},
+                    source="file",
+                    external_id=f"fit:{n}",
+                )
+            )
+        db.commit()
+    archive = export(c)
+    # Both are 01:30 there: the second says which.
+    assert sorted(r["start_time"] for r in read_csv(archive, "activities.csv")) == [
+        "01:30:00",
+        "01:30:00-05:00",
+    ]
+
+    result = upload(c, "export.zip", archive).json()
+    assert result["tables"]["activities.csv"]["unchanged"] == 2
+    starts = sorted(a["start_at"] for a in c.get("/api/v1/activities").json())
+    assert [dt.datetime.fromisoformat(s.replace("Z", "+00:00")) for s in starts] == [
+        first,
+        second,
+    ]

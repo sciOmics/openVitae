@@ -317,3 +317,74 @@ def test_a_side_table_beside_the_runs_is_left_out():
         {"id": converted.rows["journal.csv"][0]["id"], "date": "2026-05-04", "text": "Slept badly"}
     ]
     assert "Scratch: not a sheet this importer reads, so it was skipped." in converted.notes
+
+
+def _edited(content: bytes, edit) -> bytes:
+    book = openpyxl.load_workbook(io.BytesIO(content))
+    edit(book)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+def test_an_edited_workbook_updates_what_changed(owner_client: TestClient):
+    c = owner_client
+    content = make_workbook()
+    assert upload(c, "Training.xlsx", content).json()["applied"]
+    before = c.get("/api/v1/activities").json()
+
+    def edit(book):
+        runs = book["Runs"]
+        runs.insert_rows(2)  # a run added at the top shifts every row below it
+        runs["A2"], runs["B2"], runs["C2"] = D(2026, 5, 1), 30, 5.0
+        runs["C4"] = 8.4  # and the trail run's distance corrected
+        book["Body"].delete_rows(2)  # a weigh-in removed
+        book["Exercise"]["B3"] = "BJJ open mat"  # a class renamed
+
+    again = upload(c, "Training.xlsx", _edited(content, edit)).json()
+    assert again["applied"], again["errors"]
+    assert again["tables"]["activities.csv"] == {
+        "added": 1,
+        "updated": 2,
+        "unchanged": 6,
+        "rejected": 0,
+    }
+    assert again["tables"]["measurements.csv"]["added"] == 0
+    after = c.get("/api/v1/activities").json()
+    assert len(after) == len(before) + 1
+    assert {a["title"] for a in after} >= {"BJJ open mat"}
+    assert next(a for a in after if a["type"] == "trail_run")["distance_m"] == 8400
+    # The plan still points at the runs.
+    plan = c.get("/api/v1/planned-workouts").json()
+    assert [p["status"] for p in plan] == ["completed", "completed", "missed"]
+
+
+def test_rows_an_import_by_row_number_made_are_kept(owner_client: TestClient):
+    """Workbooks were once imported with ids from each row's number; importing one now updates
+    those rows rather than adding them again."""
+    import uuid
+
+    from openvitae.services.portability import TABLES, write_zip
+    from openvitae.services.workbook import NAMESPACE, to_csv_files
+
+    c = owner_client
+    content = make_workbook()
+    converted = convert(content)
+    old: dict[str, str] = {}
+    for file, rows in converted.rows.items():
+        for number, row in enumerate(rows):
+            if "id" in row and file != "gear.csv" and file != "goals.csv":
+                old[row["id"]] = row["id"] = str(uuid.uuid5(NAMESPACE, f"{file}|{number}"))
+    for row in converted.rows["planned_workouts.csv"]:
+        if "activity_id" in row:
+            row["activity_id"] = old[row["activity_id"]]
+    columns = {table.file: table.columns for table in TABLES}
+    files = to_csv_files(converted, columns)
+    assert upload(c, "earlier.zip", write_zip(files)).json()["applied"]
+    count = len(c.get("/api/v1/activities").json())
+
+    again = upload(c, "Training.xlsx", content).json()
+    assert again["applied"], again["errors"]
+    assert all(t["added"] == 0 for t in again["tables"].values()), again["tables"]
+    assert len(c.get("/api/v1/activities").json()) == count
+    assert {a["id"] for a in c.get("/api/v1/activities").json()} <= set(old.values())

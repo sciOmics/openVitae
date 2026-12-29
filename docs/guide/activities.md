@@ -52,7 +52,7 @@ Tap an activity to see:
 From then on, about once an hour (or when you tap **Sync now**), openVitae fetches:
 
 - new activities, as their original FIT files, matched with anything you logged by hand as described above;
-- daily numbers: resting heart rate, heart rate variability, sleep and its score, Body Battery, stress, steps, VO2 max, training readiness and energy burned. A reading you enter yourself always wins over the watch's;
+- daily numbers: resting heart rate, heart rate variability, sleep and its score, Body Battery, stress, steps, VO2 max, training readiness and energy burned. A reading you enter yourself always wins over the watch's, and replaces it if the watch's came first;
 - which shoes you picked for an activity in Garmin Connect, when your gear here has that name or alias.
 
 A new link fetches the last 30 days. To go further back, pick a day under **Fetch history since**, and a batch arrives at each sync.

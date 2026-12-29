@@ -1,6 +1,7 @@
 """Weather lookups, against a fake Open-Meteo: no request leaves the test."""
 
 import datetime as dt
+import uuid
 from typing import Any
 
 import pytest
@@ -135,3 +136,24 @@ def test_outages_are_retried_and_refusals_are_not(client: TestClient, meteo):
     extra = client.get(f"/api/v1/activities/{run_id}").json()["extra"]
     assert extra["weather"] == {"unavailable": True}
     assert run(client, meteo) == 0
+
+
+def test_samples_left_out_of_a_lean_backup_wait_for_their_rebuild(client: TestClient, meteo):
+    from sqlalchemy import update
+
+    from openvitae.models import ActivityStream
+    from openvitae.services.recordings import rebuild_samples
+
+    run_id = upload(client, "run.fit", fit_activity())
+    state = client.app.state
+    with state.session_factory() as db:  # as a lean backup restores it
+        db.execute(update(ActivityStream).values(data=b"", hr_seconds=None))
+        db.commit()
+    assert run(client, meteo) == 0
+    assert "weather" not in client.get(f"/api/v1/activities/{run_id}").json()["extra"]
+
+    assert rebuild_samples(state.settings.files_dir, state.session_factory) == 1
+    with state.session_factory() as db:
+        assert db.get(ActivityStream, uuid.UUID(run_id)).hr_seconds is not None
+    assert run(client, meteo) == 1
+    assert client.get(f"/api/v1/activities/{run_id}").json()["extra"]["weather"]["code"] == 61
