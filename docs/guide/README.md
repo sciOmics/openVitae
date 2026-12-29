@@ -11,7 +11,7 @@ openVitae keeps your training, body measurements, food and recovery in one place
 | [Food](food.md) | Meals, barcodes, labels and meals read from photos, recipes, targets and the energy balance |
 | [Techniques and class plans](martial-arts.md) | A library of positions and techniques with notes and videos, class plans, and what each session covered |
 | [Plans, races and goals](plans-races-and-goals.md) | Planned workouts, the weekly schedule, races and fueling plans, goals and milestones |
-| [Insights](insights.md) | The weekly report, load and recovery, running, strength, martial arts, records and charts |
+| [Insights](insights.md) | The weekly report, load and recovery, readiness, running, strength, martial arts, records and charts |
 | [The coach and assistants](coach.md) | Asking a language model about your training, logging from a note, and assistants over MCP |
 | [Notifications](notifications.md) | A weekly summary and alerts on your phone: from the app itself, through ntfy, or many other services |
 | [Your data](your-data.md) | Exporting everything, importing it back, spreadsheets, and other apps' files |

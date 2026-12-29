@@ -2074,6 +2074,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness
+         * @description Go, easy or rest for the day (today by default), from overnight HRV and resting heart
+         *     rate against their normal range, last night's sleep, the load ratio, Garmin's training
+         *     readiness and anything ongoing in the journal, with what to do about a hard session.
+         */
+        get: operations["readiness_api_v1_insights_readiness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/charts/series": {
         parameters: {
             query?: never;
@@ -5760,6 +5782,46 @@ export interface components {
             notes?: string | null;
             fuel_plan?: components["schemas"]["FuelPlan"] | null;
         };
+        /** Readiness */
+        Readiness: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Verdict */
+            verdict: ("go" | "easy" | "rest") | null;
+            /** Reasons */
+            reasons: components["schemas"]["Reason"][];
+            suggestion: components["schemas"]["Suggestion"] | null;
+        };
+        /** Reason */
+        Reason: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "hrv" | "resting_hr" | "sleep" | "load" | "garmin" | "illness" | "pain" | "injury" | "fatigue";
+            /**
+             * Signal
+             * @enum {string}
+             */
+            signal: "good" | "caution" | "stop";
+            /** Value */
+            value?: number | null;
+            /** Low */
+            low?: number | null;
+            /** High */
+            high?: number | null;
+            /** Usual */
+            usual?: number | null;
+            /** Since */
+            since?: string | null;
+            /** Body Area */
+            body_area?: string | null;
+            /** Severity */
+            severity?: number | null;
+        };
         /** RecentFood */
         RecentFood: {
             food: components["schemas"]["FoodOut"];
@@ -6470,6 +6532,30 @@ export interface components {
             by_muscle: {
                 [key: string]: number;
             };
+        };
+        /** Suggestion */
+        Suggestion: {
+            /**
+             * Planned Id
+             * Format: uuid
+             */
+            planned_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "swap" | "move";
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+            /** Other Id */
+            other_id?: string | null;
+            /** Other Title */
+            other_title?: string | null;
         };
         /** SupplementBarcode */
         SupplementBarcode: {
@@ -12262,6 +12348,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MartialArtsInsights"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readiness_api_v1_insights_readiness_get: {
+        parameters: {
+            query?: {
+                day?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
                 };
             };
             /** @description Validation Error */

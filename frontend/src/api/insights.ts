@@ -81,3 +81,11 @@ export function useRecovery(range: DateRange) {
     placeholderData: keepPreviousData,
   });
 }
+
+// Under the planned workouts' key, so taking its suggestion refreshes it.
+export function useReadiness() {
+  return useQuery({
+    queryKey: ["planned-workouts", "readiness"],
+    queryFn: () => unwrap(api.GET("/api/v1/insights/readiness")),
+  });
+}

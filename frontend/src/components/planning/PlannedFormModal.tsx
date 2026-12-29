@@ -66,7 +66,7 @@ type Values = {
   repeat: number | string;
 };
 
-const TAG_SUGGESTIONS = ["Easy", "Long run", "Tempo", "Intervals", "Hills", "Recovery week", "Taper", "Race"];
+const TAG_SUGGESTIONS = ["Easy", "Hard", "Long run", "Tempo", "Intervals", "Hills", "Recovery week", "Taper", "Race"];
 
 /** Add a planned workout (``planned`` null), or edit one and mark it done or skipped. */
 export function PlannedFormModal({

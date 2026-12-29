@@ -21,6 +21,7 @@ import { ActivityRow } from "../components/activities/ActivityRow";
 import { BodyTodayCard } from "../components/body/BodyTodayCard";
 import { GearAlert } from "../components/gear/GearAlert";
 import { QuickLog } from "../components/home/QuickLog";
+import { ReadinessCard } from "../components/home/ReadinessCard";
 import { TodayCard } from "../components/planning/TodayCard";
 import { SupplementsTodayCard } from "../components/supplements/SupplementsTodayCard";
 import { useStartWorkout } from "../hooks/useStartWorkout";
@@ -77,6 +78,7 @@ export function HomePage({ user }: { user: User }) {
           </Button>
         ) : null}
         <QuickLog />
+        <ReadinessCard />
         <TodayCard />
         {on("gear") && <GearAlert />}
         {on("supplements") && <SupplementsTodayCard />}

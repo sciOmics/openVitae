@@ -7124,6 +7124,57 @@
         }
       }
     },
+    "/api/v1/insights/readiness": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Readiness",
+        "description": "Go, easy or rest for the day (today by default), from overnight HRV and resting heart\nrate against their normal range, last night's sleep, the load ratio, Garmin's training\nreadiness and anything ongoing in the journal, with what to do about a hard session.",
+        "operationId": "readiness_api_v1_insights_readiness_get",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/charts/series": {
       "get": {
         "tags": [
@@ -19777,6 +19828,168 @@
         "type": "object",
         "title": "RaceUpdate"
       },
+      "Readiness": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "go",
+                  "easy",
+                  "rest"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "verdict",
+          "reasons",
+          "suggestion"
+        ],
+        "title": "Readiness"
+      },
+      "Reason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hrv",
+              "resting_hr",
+              "sleep",
+              "load",
+              "garmin",
+              "illness",
+              "pain",
+              "injury",
+              "fatigue"
+            ],
+            "title": "Kind"
+          },
+          "signal": {
+            "type": "string",
+            "enum": [
+              "good",
+              "caution",
+              "stop"
+            ],
+            "title": "Signal"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "body_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Area"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "signal"
+        ],
+        "title": "Reason"
+      },
       "RecentFood": {
         "properties": {
           "food": {
@@ -22159,6 +22372,63 @@
           "by_muscle"
         ],
         "title": "StrengthWeek"
+      },
+      "Suggestion": {
+        "properties": {
+          "planned_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Planned Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "swap",
+              "move"
+            ],
+            "title": "Kind"
+          },
+          "to_date": {
+            "type": "string",
+            "format": "date",
+            "title": "To Date"
+          },
+          "other_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Id"
+          },
+          "other_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "planned_id",
+          "title",
+          "kind",
+          "to_date"
+        ],
+        "title": "Suggestion"
       },
       "SupplementBarcode": {
         "properties": {

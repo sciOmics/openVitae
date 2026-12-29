@@ -13,7 +13,7 @@
 - the date and the time of day (morning, evening or any time);
 - the type, a title, and targets such as a distance or a duration;
 - for strength, the template to do;
-- tags and notes;
+- tags and notes (tags such as **Long run**, **Intervals** or **Hard** mark a hard session, which Home may suggest moving on a day you're [not ready for it](insights.md#ready-to-train));
 - **Repeat weekly**, to plan the same workout on that day for a number of weeks.
 
 A planned workout is marked **Done** when an activity of the same type is logged on its day, and **Missed** once its day has passed without one. You can also mark one done or skipped yourself. Activities you did without planning them show as **Unplanned**. Today's plan, and what's next, are on Home.
