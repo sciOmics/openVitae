@@ -26,6 +26,30 @@ It opens on this week, except on the first day of a week, when there's little to
 
 These are rules of thumb, not medical advice.
 
+## Ready to train?
+
+<img src="images/readiness.png" width="300" alt="Home's readiness card: take it easy, with the reasons and a suggestion to swap today's intervals">
+
+**Should I train hard today?** Home answers with one of three:
+
+- **Good to go:** nothing says hold back.
+- **Take it easy:** one or two things call for care.
+- **Rest today:** you're ill, or three or more things call for care.
+
+Under the answer are the reasons, the ones that call for care first:
+
+- last night's **heart rate variability** under its normal range, or **resting heart rate** above it (the same range as above, so it needs a couple of weeks of readings first);
+- last night's **sleep** under six hours, or an hour and a half under your usual night;
+- a **load ratio** above 1.5 going into today;
+- Garmin's **training readiness** under 50;
+- anything ongoing in the [journal](activities.md#journal-and-symptoms): an illness means rest, and an ache, injury or tiredness means taking it easy.
+
+Readings from your watch count once they've synced, and you can enter any of them yourself. With none of these to go by, the card stays hidden.
+
+**On an easy or rest day with a hard session planned,** the card offers to move it. A session is hard when its title or tags say long run, tempo, intervals, hills, race or sparring, or it's tagged **Hard**; a tag of **Easy** or **Recovery** keeps it easy. On an easy day, **Swap** trades it with the next easier session in the coming three days; otherwise, or on a rest day, **Move** puts it on the first of those days without a hard session. **Keep the plan** leaves everything as it is and puts the suggestion away for the day.
+
+These are rules of thumb, not medical advice: how you feel counts too.
+
 ## Running
 
 <img src="images/running.png" width="300" alt="Running: race predictions and distance per week">

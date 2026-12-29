@@ -142,6 +142,14 @@ export function listSchedule(request: APIRequestContext) {
   return call<Schemas["SlotOut"][]>(request, "GET", "/api/v1/schedule");
 }
 
+export function createPlanned(request: APIRequestContext, planned: Schemas["PlannedIn"][]) {
+  return call<Schemas["PlannedOut"][]>(request, "POST", "/api/v1/planned-workouts", planned);
+}
+
+export function addSymptom(request: APIRequestContext, symptom: Schemas["SymptomIn"]) {
+  return call<Schemas["SymptomOut"]>(request, "POST", "/api/v1/symptoms", symptom);
+}
+
 export function listPlanned(request: APIRequestContext, query: Record<string, string> = {}) {
   const params = new URLSearchParams(query);
   return call<Schemas["PlannedOut"][]>(request, "GET", `/api/v1/planned-workouts?${params}`);

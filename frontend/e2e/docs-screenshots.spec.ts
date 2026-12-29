@@ -289,6 +289,20 @@ test("the user guide's screenshots", async ({ page }) => {
   await shot("measurements-import");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press("Escape");
+
+  // A rough night before a hard session: Home suggests swapping it.
+  await post(page, "/api/v1/measurements", [
+    { metric: "hrv", value: 34, date: localDate() },
+    { metric: "resting_hr", value: 52, date: localDate() },
+    { metric: "sleep_duration", value: 5.6, date: localDate() },
+  ]);
+  await post(page, "/api/v1/planned-workouts", [
+    { plan_id: plan.id, date: localDate(), type: "run", title: "Intervals", target_distance_m: 8000 },
+  ]);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Readiness" }).getByText("Take it easy")).toBeVisible();
+  await shot("readiness");
+
   await page.request.patch("/api/v1/profile", { headers: HEADERS, data: { onboarded: false } });
   await page.goto("/");
   await expect(page.getByText("Step 1 of 5")).toBeVisible();
