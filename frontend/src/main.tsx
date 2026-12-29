@@ -20,10 +20,11 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } 
 // Some of it is kept on this device too, so the app opens without a connection.
 keepOnDevice(queryClient);
 
-// A screen's file is gone because openVitae was updated: reload for the new version. If that was
-// just tried, the error goes on to the error screen.
-window.addEventListener("vite:preloadError", (event) => {
-  if (reloadForUpdate()) event.preventDefault();
+// A screen's file is gone because openVitae was updated: reload for the new version. The error
+// still goes on to the error screen, which says so, for the moment until the reload (or if it
+// was just tried); stopping it here would leave the screen to fail in a stranger way.
+window.addEventListener("vite:preloadError", () => {
+  reloadForUpdate();
 });
 
 createRoot(document.getElementById("root")!).render(

@@ -79,7 +79,10 @@ test("offline, a finished workout is saved by itself once the phone is back onli
 test("without a connection, the app opens from what's kept on the phone, workout included", async ({
   page,
   context,
+  browserName,
 }) => {
+  // Playwright's setOffline in WebKit cuts off the service worker too, which a phone doesn't.
+  test.skip(browserName === "webkit", "WebKit's setOffline stops the service worker");
   await page.goto("/");
   await waitForServiceWorker(page);
   await openTab(page, "Workouts");
@@ -106,7 +109,10 @@ test("without a connection, the app opens from what's kept on the phone, workout
 test("ticks and weigh-ins without a connection are kept, and sent once back online", async ({
   page,
   context,
+  browserName,
 }) => {
+  // Playwright's setOffline in WebKit cuts off the service worker too, which a phone doesn't.
+  test.skip(browserName === "webkit", "WebKit's setOffline stops the service worker");
   await createSupplement(page.request, { name: "Magnesium", dose: 200, unit: "mg" });
   await page.goto("/");
   await waitForServiceWorker(page);
@@ -136,7 +142,9 @@ test("ticks and weigh-ins without a connection are kept, and sent once back onli
   expect(weights.map((reading) => reading.value)).toEqual([81.3]);
 });
 
-test("a change the server refuses once back online is shown, to discard", async ({ page, context }) => {
+test("a change the server refuses once back online is shown, to discard", async ({ page, context, browserName }) => {
+  // Playwright's setOffline in WebKit cuts off the service worker too, which a phone doesn't.
+  test.skip(browserName === "webkit", "WebKit's setOffline stops the service worker");
   await page.goto("/");
   await waitForServiceWorker(page);
   await openTab(page, "Body");
@@ -157,9 +165,12 @@ test("a change the server refuses once back online is shown, to discard", async 
   await expect(refused).toHaveCount(0);
 });
 
-test("with a connection but no answer from the server, the kept copy is shown too", async ({ page }) => {
+test.describe(() => {
+  // With a service worker, WebKit's requests skip page.route; the kept copy is the app's own,
+  // in localStorage, so the page can come from the server.
+  test.use({ serviceWorkers: "block" });
+  test("with a connection but no answer from the server, the kept copy is shown too", async ({ page }) => {
   await page.goto("/");
-  await waitForServiceWorker(page);
   await expect(page.getByRole("heading", { name: /^Hello/ })).toBeVisible();
   await waitForKeptCopy(page, "auth", "profile");
 
@@ -168,6 +179,7 @@ test("with a connection but no answer from the server, the kept copy is shown to
   await page.reload();
   await expect(page.getByText(/^Can't reach the openVitae server: you're seeing what's kept/)).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Hello/ })).toBeVisible();
+  });
 });
 
 test("signing out with changes still waiting asks first", async ({ page, context }) => {

@@ -33,5 +33,13 @@ export function filmBarcode(code: string) {
   draw();
   setInterval(draw, 100); // fresh frames, as a camera sends
   Object.defineProperty(window, "BarcodeDetector", { value: undefined, configurable: true });
-  navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
+  // WebKit doesn't keep a replaced navigator.mediaDevices.getUserMedia, and may have no
+  // mediaDevices at all: put the fake where it looks.
+  const camera = async () => canvas.captureStream(10);
+  if (navigator.mediaDevices) {
+    MediaDevices.prototype.getUserMedia = camera;
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: camera, configurable: true });
+  } else {
+    Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: camera }, configurable: true });
+  }
 }
