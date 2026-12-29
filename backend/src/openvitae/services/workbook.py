@@ -10,7 +10,8 @@ The preset follows a common hand-kept layout, one sheet per kind of record, foun
 - Plan: dated runs with a distance in km, whether they were done, and notes used as tags;
 - Nutrition: fuel products with carbs, sodium, a rating and whether to buy them again;
 - Notes: free text, from which height ("175cm height") and goals ("Goal: 19.6% fat, 64.5kg")
-  are read.
+  are read;
+- Journal: dated entries, kept in the journal.
 
 Columns are found by their headers, so their order doesn't matter, and columns the app derives
 (rolling averages, BMI, pace) are skipped. The output is the CSV files of an export, with ids
@@ -481,9 +482,28 @@ def _plan(sheet: Sheet, out: Conversion, runs: dict[dt.date, list[str]]) -> None
             else:
                 values["manual_status"] = "done"
         out.add("planned_workouts.csv", values)
-    out.notes.append(
-        f"{sheet.title}: planned runs; {linked} done ones were linked to the run logged that day."
-    )
+    if out.rows.get("planned_workouts.csv"):
+        out.notes.append(
+            f"{sheet.title}: planned runs; {linked} done ones were linked to the run logged "
+            "that day."
+        )
+
+
+def _journal(sheet: Sheet, out: Conversion) -> None:
+    date_col = sheet.column("date")
+    text_col = sheet.column("entry", "text", "note", "journal")
+    if date_col is None or text_col is None:
+        out.notes.append(f"{sheet.title}: no Date or Entry column, so it was skipped.")
+        return
+    for index, row in enumerate(sheet.rows):
+        date = date_of(_get(row, date_col)[0])
+        entry = text(_get(row, text_col)[0])
+        if date is None or not entry:
+            continue
+        out.add(
+            "journal.csv",
+            {"id": _id("journal", date, index), "date": date.isoformat(), "text": entry},
+        )
 
 
 FUEL_CATEGORIES = {
@@ -604,7 +624,7 @@ def _goal(subject: str, metric: str, direction: str, target: float, shown: str, 
 # --- Output ----------------------------------------------------------------------------------
 
 
-KNOWN_SHEETS = ("runs", "exercise", "body", "heart", "plan", "nutrition", "notes")
+KNOWN_SHEETS = ("runs", "exercise", "body", "heart", "plan", "nutrition", "notes", "journal")
 
 
 def convert(content: bytes) -> Conversion:
@@ -623,13 +643,15 @@ def convert(content: bytes) -> Conversion:
         _nutrition(sheets["nutrition"], out)
     if "notes" in sheets:
         _notes(sheets["notes"], out, readings)
+    if "journal" in sheets:
+        _journal(sheets["journal"], out)
     for key, sheet in sheets.items():
         if key not in KNOWN_SHEETS:
             out.notes.append(f"{sheet.title}: not a sheet this importer reads, so it was skipped.")
     if not out.rows:
         raise WorkbookError(
             "No sheets this importer knows were found (Runs, Exercise, Body, Heart, Plan, "
-            "Nutrition, Notes)"
+            "Nutrition, Notes, Journal)"
         )
     return out
 

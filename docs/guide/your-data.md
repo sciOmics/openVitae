@@ -30,8 +30,9 @@ A workbook is read sheet by sheet, each found by its name:
 | Plan | Dated runs with a distance in km, whether they were done, and notes |
 | Nutrition | Fuel products (gels, drinks) with carbohydrate, sodium, a rating and whether to buy them again |
 | Notes | Free text: a line with your height ("Height 180 cm") and lines starting with "Goal" ("Goal: 22% body fat, 75 kg") |
+| Journal | A date and an entry, kept in your [journal](activities.md#journal-and-symptoms) |
 
-Columns are found by their headers, so their order doesn't matter, and columns openVitae works out itself (rolling averages, BMI, pace) are skipped. A sheet's table ends at its first column without a header, so a side table beside it, such as shoe mileage next to the runs, is left out. Other sheets, such as a journal, are skipped too, and the preview says which. Weights typed as formulas in pounds (`=160.5/2.2`) are converted exactly, and "NA" or "Not measured" become empty. The preview lists what was guessed, such as an activity's type from its name, so you can check before importing.
+Columns are found by their headers, so their order doesn't matter, and columns openVitae works out itself (rolling averages, BMI, pace) are skipped. A sheet's table ends at its first column without a header, so a side table beside it, such as shoe mileage next to the runs, is left out. Other sheets are skipped, and the preview says which. Weights typed as formulas in pounds (`=160.5/2.2`) are converted exactly, and "NA" or "Not measured" become empty. The preview lists what was guessed, such as an activity's type from its name, so you can check before importing.
 
 ### From another app
 

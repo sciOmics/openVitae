@@ -168,7 +168,17 @@ Then carry on from section 5. Updating, backups and the maintenance commands bel
 
 ## Updating
 
-Over SSH:
+The NAS doesn't build openVitae: it pulls the image that GitHub builds each time `main` changes. Wait until that build (the "Docker image" check) has finished, then pull it.
+
+**Without SSH,** use a scheduled task: Control Panel → Task Scheduler → Create → Scheduled Task → User-defined script. Name it "Update openVitae", set **User** to `root`, untick **Enabled** so it only runs when you ask, and under Task Settings → Run command enter:
+
+```sh
+cd /volume1/docker/openvitae && docker compose pull && docker compose up -d
+```
+
+To update, select the task and press **Run**. Tick "Send run details by email" in its settings if you want to see its output.
+
+**Over SSH:**
 
 ```sh
 cd /volume1/docker/openvitae

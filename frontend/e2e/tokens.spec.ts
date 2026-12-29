@@ -50,8 +50,8 @@ test("an assistant token, for MCP, with the kinds of data it may look at", async
   await form.getByLabel("What it's for").fill("Claude Code");
   await form.getByText("Assistant", { exact: true }).click();
   await expect(form.getByText(/^For an assistant such as Claude Code, over MCP/)).toBeVisible();
-  // As the coach: symptoms and food aren't ticked at first.
-  await expect(form.getByRole("checkbox", { name: "Symptoms" })).not.toBeChecked();
+  // As the coach: the journal, symptoms and food aren't ticked at first.
+  await expect(form.getByRole("checkbox", { name: "Journal and symptoms" })).not.toBeChecked();
   await expect(form.getByRole("checkbox", { name: "Training" })).toBeChecked();
   await form.getByRole("checkbox", { name: "Food" }).check();
   await form.getByLabel("Your password").fill(OWNER.password);

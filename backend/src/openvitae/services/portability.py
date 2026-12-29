@@ -35,6 +35,7 @@ from openvitae.api.fuel_taken import AMOUNTS as FUEL_AMOUNTS
 from openvitae.api.fuel_taken import TakenIn
 from openvitae.api.gear import GearIn
 from openvitae.api.goals import ALL_KIND_FIELDS, KIND_FIELDS, GoalIn, MilestoneIn
+from openvitae.api.journal import JournalEntryIn
 from openvitae.api.measurements import MeasurementIn
 from openvitae.api.planning import PlanIn, PlannedIn, RaceIn, SlotIn
 from openvitae.api.profile import ProfileUpdate, get_profile
@@ -56,6 +57,7 @@ from openvitae.models import (
     FuelTaken,
     Gear,
     Goal,
+    JournalEntry,
     Measurement,
     Milestone,
     PlannedWorkout,
@@ -905,6 +907,21 @@ def _symptom_load(ctx: Context, row: dict[str, Any]) -> str:
     return _upsert(ctx, Symptom, row_id, values)
 
 
+def _journal_rows(db: Session, user: User):
+    entries = db.scalars(
+        select(JournalEntry)
+        .where(JournalEntry.user_id == user.id)
+        .order_by(JournalEntry.date, JournalEntry.created_at)
+    )
+    for entry in entries:
+        yield {"id": entry.id, "date": entry.date, "text": entry.text}
+
+
+def _journal_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    return _upsert(ctx, JournalEntry, row_id, _validated(JournalEntryIn, row).model_dump())
+
+
 TAKEN_COLUMNS = ["id", "activity_id", "fuel_id", "name", "servings", "minute", *FUEL_AMOUNTS]
 
 
@@ -1140,6 +1157,7 @@ TABLES = [
     Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
     Table("fuel_taken.csv", TAKEN_COLUMNS, _taken_rows, _taken_load),
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
+    Table("journal.csv", ["id", "date", "text"], _journal_rows, _journal_load),
     Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
     Table("foods.csv", ["id", *FOOD_FIELDS, "external_id"], _food_rows, _food_load),
     Table("recipe_ingredients.csv", INGREDIENT_COLUMNS, _ingredient_rows, _ingredient_load),

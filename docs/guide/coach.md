@@ -17,7 +17,7 @@ In **Settings → Connections → Coach**, choose the model:
 
 ### What it may look at
 
-**What it may look at** lists the kinds of data the coach may look up: your profile, training, body and recovery, symptoms, plans and goals, and food. Symptoms and food are off at first. Only what it looks up in the kinds you allow goes to the model, and with a hosted service, that means it leaves your server.
+**What it may look at** lists the kinds of data the coach may look up: your profile, training, body and recovery, your journal and symptoms, plans and goals, and food. The journal, symptoms and food are off at first. Only what it looks up in the kinds you allow goes to the model, and with a hosted service, that means it leaves your server.
 
 Under each answer, **Looked at** lists what the coach looked up, and **Show what was sent** shows exactly what went to the model.
 
@@ -43,7 +43,7 @@ The conversation is kept until you **Clear** it. The coach can be wrong, and it 
 
 Assistants that speak the Model Context Protocol (MCP), such as Claude Code, can read your log too, with the same tools the coach uses:
 
-1. In **Settings → Security → Access tokens**, make a token with **It can: Assistant**, and tick what it may look at, as for the coach: symptoms and food are off at first. It's shown once, with the command to add it to Claude Code: copy it then.
+1. In **Settings → Security → Access tokens**, make a token with **It can: Assistant**, and tick what it may look at, as for the coach: the journal, symptoms and food are off at first. It's shown once, with the command to add it to Claude Code: copy it then.
 2. In the assistant, add an MCP server at your openVitae address followed by `/mcp` (for example `https://fitness.example.com/mcp`), sending the token as a bearer token. [Deploying](../DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional) has the command for Claude Code too.
 
 An assistant token only reaches these tools, and asking for a kind of data it wasn't given gets a refusal. A read-only token works too, but sees everything.
