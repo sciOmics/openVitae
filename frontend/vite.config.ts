@@ -45,6 +45,10 @@ export default defineConfig({
             options: { cacheName: "barcode-reader", expiration: { maxEntries: 2 } },
           },
         ],
+        // A new version takes over at once, so Reload (or the next start) gets it, rather than
+        // waiting until every window of the app has closed.
+        skipWaiting: true,
+        clientsClaim: true,
         navigateFallback: "/index.html",
         // Never answer API requests (or the API docs) from the offline cache.
         navigateFallbackDenylist: [/^\/api\//],
