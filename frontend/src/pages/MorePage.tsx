@@ -1,16 +1,18 @@
-import { Card, Container, NavLink, Stack, Title } from "@mantine/core";
+import { Anchor, Card, Container, NavLink, Stack, Title } from "@mantine/core";
 import { IconChevronRight } from "@tabler/icons-react";
 import { Link } from "react-router";
-import { MORE_NAV } from "../components/navigation";
+import { MORE_NAV, visibleNav } from "../components/navigation";
+import { useFeatures } from "../lib/features";
 
 /** Less-used screens, collected under one tab on phones. */
 export function MorePage() {
+  const { on } = useFeatures();
   return (
     <Container size="sm" p={0}>
       <Stack>
         <Title order={2}>More</Title>
         <Card withBorder p={0}>
-          {MORE_NAV.map((link) => (
+          {visibleNav(MORE_NAV, on).map((link) => (
             <NavLink
               key={link.to}
               component={Link}
@@ -22,6 +24,9 @@ export function MorePage() {
             />
           ))}
         </Card>
+        <Anchor component={Link} to="/settings#features" size="sm" ta="center">
+          Show or hide screens
+        </Anchor>
       </Stack>
     </Container>
   );

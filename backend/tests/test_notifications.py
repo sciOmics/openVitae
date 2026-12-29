@@ -123,6 +123,24 @@ def test_shoes_past_their_retirement_distance(owner_client: TestClient, outbox: 
     assert "501.0 km" in body and "500.0 km" in body
 
 
+def test_parts_of_the_app_turned_off_send_nothing(owner_client: TestClient, outbox: Outbox):
+    c = owner_client
+    c.patch("/api/v1/profile", json={"hidden_features": ["gear", "journal"]})
+    c.put("/api/v1/notifications", json={"url": TOPIC})
+    gear = c.post("/api/v1/gear", json={"name": "Old trainers", "retire_at_m": 1000}).json()
+    run_ = {"type": "run", "date": "2026-09-30", "distance_m": 5000, "gear_id": gear["id"]}
+    c.post("/api/v1/activities", json={**run_, "extra": {}})
+    c.post("/api/v1/symptoms", json={"kind": "illness", "started_on": "2026-10-01"})
+    run(c, outbox, dt.datetime(2026, 10, 5, 7, 5, tzinfo=dt.UTC))
+    # The week's summary, without the journal's ongoing symptoms; no word about the shoes.
+    [(_, title, body, _)] = outbox.sent
+    assert title.startswith("Your week") and "Ongoing" not in body
+    # Turned on again, the shoes are due.
+    c.patch("/api/v1/profile", json={"hidden_features": []})
+    run(c, outbox, dt.datetime(2026, 10, 5, 8, 5, tzinfo=dt.UTC))
+    assert outbox.sent[-1][1] == "Old trainers are due for retirement"
+
+
 ONLY = {"url": TOPIC, "weekly_summary": False, "gear_alerts": False}
 
 

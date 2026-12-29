@@ -21,6 +21,7 @@ import {
   IconTrophy,
   type Icon,
 } from "@tabler/icons-react";
+import type { Feature } from "../lib/features";
 import { IconBelt } from "./icons";
 
 // ``also`` lists other paths that light up the entry, e.g. the plan under Activities.
@@ -30,6 +31,8 @@ export type NavEntry = {
   icon: Icon;
   description?: string;
   also?: string[];
+  /** The part of the app it belongs to, which can be hidden. */
+  feature?: Feature;
 };
 
 /** The four screens with a tab of their own on phones. */
@@ -56,6 +59,7 @@ export const MORE_NAV: NavEntry[] = [
     label: "Coach",
     description: "Ask about your training, recovery and plans",
     icon: IconMessageChatbot,
+    feature: "coach",
   },
   {
     to: "/insights",
@@ -74,24 +78,28 @@ export const MORE_NAV: NavEntry[] = [
     label: "Goals and milestones",
     description: "Targets and how far along you are",
     icon: IconTarget,
+    feature: "goals",
   },
   {
     to: "/races",
     label: "Races",
     description: "Upcoming races, countdowns and results",
     icon: IconFlag,
+    feature: "races",
   },
   {
     to: "/running",
     label: "Running",
     description: "Race predictions, distance and heart-rate zones per week, aerobic efficiency",
     icon: IconRun,
+    feature: "running",
   },
   {
     to: "/martial-arts",
     label: "Martial arts",
     description: "Mat time per week, your ranks and the training since",
     icon: IconBelt,
+    feature: "martial_arts",
   },
   {
     to: "/martial-arts/techniques",
@@ -99,24 +107,28 @@ export const MORE_NAV: NavEntry[] = [
     description: "Your library of positions and moves, and class plans",
     icon: IconBook2,
     also: ["/martial-arts/plans"],
+    feature: "martial_arts",
   },
   {
     to: "/records",
     label: "Records",
     description: "Your fastest 1 km, 5 km, 10 km and more",
     icon: IconTrophy,
+    feature: "running",
   },
   {
     to: "/food",
     label: "Food",
     description: "What you ate, against your daily targets",
     icon: IconSalad,
+    feature: "food",
   },
   {
     to: "/supplements",
     label: "Supplements",
     description: "What you take, and your streaks",
     icon: IconPill,
+    feature: "supplements",
   },
   {
     to: "/journal",
@@ -124,13 +136,21 @@ export const MORE_NAV: NavEntry[] = [
     description: "How things are going, and aches, injuries and illness",
     icon: IconNotebook,
     also: ["/symptoms"],
+    feature: "journal",
   },
-  { to: "/gear", label: "Gear", description: "Shoes and their mileage", icon: IconShoe },
+  {
+    to: "/gear",
+    label: "Gear",
+    description: "Shoes and their mileage",
+    icon: IconShoe,
+    feature: "gear",
+  },
   {
     to: "/fuel",
     label: "Fuel",
     description: "Gels, chews and drinks for long efforts",
     icon: IconBottle,
+    feature: "fuel",
   },
   {
     to: "/workouts/exercises",
@@ -145,3 +165,8 @@ export const MORE_NAV: NavEntry[] = [
     icon: IconSettings,
   },
 ];
+
+/** The entries whose part of the app is on. */
+export function visibleNav(entries: NavEntry[], on: (feature?: Feature) => boolean): NavEntry[] {
+  return entries.filter((entry) => on(entry.feature));
+}

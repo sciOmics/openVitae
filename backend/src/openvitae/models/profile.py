@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import ForeignKey, String, false, true
+from sqlalchemy import JSON, ForeignKey, String, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from openvitae.models.base import Base, Timestamps
@@ -43,3 +43,7 @@ class Profile(Timestamps, Base):
     # vitae | ember | midnight | chalk, and whether each discipline gets its own colour.
     theme: Mapped[str] = mapped_column(String(16), default="vitae", server_default="vitae")
     discipline_colors: Mapped[bool] = mapped_column(default=True, server_default=true())
+    # Parts of the app turned off (keys of openvitae.api.profile.Feature): their screens are
+    # left out and their background work stops; their data is kept. Hidden ones are listed, so
+    # a new part of the app shows by default.
+    hidden_features: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")

@@ -33,11 +33,12 @@ import { useOutbox, useOutboxSender } from "../hooks/useOutbox";
 import { changes, isWaiting } from "../lib/outbox";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { KeepForOffline, OfflineBanner } from "./OfflineBanner";
-import { MORE_NAV, PRIMARY_NAV, type NavEntry } from "./navigation";
+import { MORE_NAV, PRIMARY_NAV, visibleNav, type NavEntry } from "./navigation";
+import { HiddenFeatureNotice } from "./HiddenFeatureNotice";
+import { useFeatures } from "../lib/features";
 import { activeEntry } from "../lib/navigation";
 
 // Wide screens list everything; the phone tab bar keeps four and puts the rest under More.
-const SIDEBAR_ITEMS: NavEntry[] = [...PRIMARY_NAV, ...MORE_NAV];
 const TAB_ITEMS: NavEntry[] = [
   ...PRIMARY_NAV,
   { to: "/more", label: "More", icon: IconDots, also: MORE_NAV.map((entry) => entry.to) },
@@ -77,7 +78,10 @@ export function AppLayout({ user }: { user: User }) {
   useEffect(() => {
     if (profile) setAppearance({ theme: profile.theme, disciplineColors: profile.discipline_colors });
   }, [profile]);
-  const sidebarActive = activeIndex(SIDEBAR_ITEMS, pathname);
+  const features = useFeatures();
+  // Only the parts of the app that are on.
+  const sidebarItems = visibleNav([...PRIMARY_NAV, ...MORE_NAV], features.on);
+  const sidebarActive = activeIndex(sidebarItems, pathname);
   const tabActive = activeIndex(TAB_ITEMS, pathname);
   const isPhone = useMediaQuery(`(max-width: ${em(767)})`, false, {
     getInitialValueInEffect: false,
@@ -144,7 +148,7 @@ export function AppLayout({ user }: { user: User }) {
         <AppShell.Navbar p="xs">
           {/* Scrolls when the window is too short for every screen. */}
           <AppShell.Section grow component={ScrollArea}>
-            {SIDEBAR_ITEMS.map((item, index) => (
+            {sidebarItems.map((item, index) => (
               <NavLink
                 key={item.to}
                 component={Link}
@@ -201,6 +205,7 @@ export function AppLayout({ user }: { user: User }) {
       <AppShell.Main>
         <KeepForOffline />
         <OfflineBanner userId={user.id} />
+        <HiddenFeatureNotice />
         {/* Screens that load on demand show a spinner here, inside the frame. A screen that
             breaks shows what happened here too, and going to another one starts afresh. So
             does a new day: forms and day views start from today, not the day the app opened. */}

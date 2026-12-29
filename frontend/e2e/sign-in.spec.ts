@@ -15,16 +15,20 @@ test("first-run setup, the welcome steps, signing out, and signing back in", asy
   await page.getByLabel("Repeat password").fill(OWNER.password);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  // Units, a few facts, a goal, then where data comes from.
-  await expect(page.getByText("Step 1 of 4: How you measure")).toBeVisible();
+  // Units, what's tracked, a few facts, a goal, then where data comes from.
+  await expect(page.getByText("Step 1 of 5: How you measure")).toBeVisible();
   await chooseSegment(page, "Distance", "Miles");
   await chooseSegment(page, "Body weight", "lb");
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("Step 2 of 4: About you")).toBeVisible();
+  await expect(page.getByText("Step 2 of 5: What you track")).toBeVisible();
+  await page.locator("label", { hasText: /^Food$/ }).click();
+  await expect(page.getByRole("checkbox", { name: "Food" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText("Step 3 of 5: About you")).toBeVisible();
   await page.getByLabel("Height (cm)").fill("178");
   await page.getByLabel("Weight today (lb)").fill("181.4");
   await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByText("Step 3 of 4: A goal")).toBeVisible();
+  await expect(page.getByText("Step 4 of 5: A goal")).toBeVisible();
   await page.getByLabel("Body weight (lb)").fill("172");
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("button", { name: "Import files" })).toBeVisible();
@@ -37,6 +41,7 @@ test("first-run setup, the welcome steps, signing out, and signing back in", asy
     1.78,
     true,
   ]);
+  expect(profile.hidden_features).toEqual(["food"]);
   const [weight] = await listMeasurements(page.request, "body_weight");
   expect(weight.value).toBeCloseTo(82.28, 2);
   const goals = await (await page.request.get("/api/v1/goals")).json();

@@ -3,6 +3,7 @@ import { IconCamera } from "@tabler/icons-react";
 import { useRef } from "react";
 import { useCoachSettings } from "../../api/coach";
 import { shrinkPhoto } from "../../lib/photo";
+import { useFeatures } from "../../lib/features";
 
 /** Take a photo (or pick one) for the coach's model to read. Only there once the coach is set
  * up, and it says where the photo goes. */
@@ -17,7 +18,8 @@ export function PhotoButton({
 }) {
   const coach = useCoachSettings();
   const input = useRef<HTMLInputElement>(null);
-  if (!coach.data?.configured) return null;
+  const { on } = useFeatures();
+  if (!coach.data?.configured || !on("coach")) return null;
   return (
     <Group gap="xs" wrap="nowrap">
       <Button

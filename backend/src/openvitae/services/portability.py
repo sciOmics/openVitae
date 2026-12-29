@@ -305,6 +305,7 @@ def _profile_rows(db: Session, user: User):
         "onboarded": p.onboarded,
         "theme": p.theme,
         "discipline_colors": p.discipline_colors,
+        "hidden_features": p.hidden_features or [],
     }
 
 
@@ -1362,6 +1363,7 @@ TABLES = [
 ]
 TABLE_FILES = {table.file: table for table in TABLES}
 JSON_COLUMNS = {
+    "hidden_features",
     "links",
     "default_for",
     "aliases",

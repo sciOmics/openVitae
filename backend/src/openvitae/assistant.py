@@ -11,7 +11,7 @@ import datetime as dt
 import functools
 import re
 import uuid
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -123,6 +123,17 @@ CATEGORIES: dict[str, Category] = {
 # The kinds, and those shared at first: symptoms and food only when chosen.
 DataKind = Literal["profile", "training", "body", "symptoms", "plans", "food"]
 SHARED_AT_FIRST: tuple[DataKind, ...] = ("profile", "training", "body", "plans")
+# Kinds of data that belong to a part of the app the person can turn off (api.profile.Feature):
+# turned off, the assistant and the coach don't see them either.
+FEATURE_KINDS = {"food": "food", "journal": "symptoms"}
+
+
+def visible_kinds(shared: Iterable[str], hidden: Collection[str]) -> list[str]:
+    """``shared`` without the kinds of data of the parts of the app turned off."""
+    off = {FEATURE_KINDS[feature] for feature in hidden if feature in FEATURE_KINDS}
+    return [kind for kind in shared if kind not in off]
+
+
 # Each tool's kind of data.
 TOOL_KINDS = {tool: key for key, category in CATEGORIES.items() for tool in category.tools}
 
@@ -200,8 +211,10 @@ class TokenGate:
             if found.last_used_at is None or now - found.last_used_at > LAST_USED_RESOLUTION:
                 found.last_used_at = now
                 db.commit()
-            shared = frozenset(found.shared or ()) if found.scope == "assistant" else None
-            return found.user_id, shared
+            if found.scope != "assistant":
+                return found.user_id, None
+            hidden = profile.hidden_features(db, found.user_id)
+            return found.user_id, frozenset(visible_kinds(found.shared or (), hidden))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":

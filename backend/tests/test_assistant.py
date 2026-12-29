@@ -151,3 +151,15 @@ def test_an_assistant_token_sees_only_the_kinds_of_data_given_to_it(owner_client
     assert refused["isError"] and "isn't shared" in refused["content"][0]["text"]
     # A read-only token sees everything, as before.
     assert [s["kind"] for s in call(api, reader, "list_symptoms")] == ["illness"]
+
+
+def test_an_assistant_doesnt_see_a_part_of_the_app_turned_off(owner_client: TestClient):
+    c = owner_client
+    c.post("/api/v1/symptoms", json={"kind": "illness", "started_on": "2026-10-05"})
+    shared = ["training", "symptoms"]
+    assistant = make_token(c, name="Claude", scope="assistant", shared=shared)["token"]
+    c.patch("/api/v1/profile", json={"hidden_features": ["journal"]})
+    api = without_session(c)
+    result = rpc(api, assistant, "tools/call", {"name": "list_symptoms", "arguments": {}})
+    refused = result.json()["result"]
+    assert refused["isError"] and "isn't shared" in refused["content"][0]["text"]

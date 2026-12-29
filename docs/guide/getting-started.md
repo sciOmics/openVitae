@@ -11,9 +11,10 @@ Right after you create your account, a few short steps help you set things up. E
 <img src="images/welcome.png" width="300" alt="The first welcome step: time zone and units">
 
 1. **How you measure:** your time zone (which decides when a day starts), and whether you use kilometres or miles, kilograms or pounds (separately for your body and for lifting), Celsius or Fahrenheit, and whether weeks start on Monday or Sunday. Also whether the app is light, dark or follows your phone.
-2. **About you:** your birth date, height, maximum heart rate if you know it, and today's weight. They're all optional. They make heart-rate zones, BMI and your weight trend work from the start; without a maximum heart rate, it's estimated from your age.
-3. **A goal:** a body weight to reach, if you like. Goals for a race time, a distance or a lift are on the Goals page.
-4. **Where your data comes from:** shortcuts to linking Garmin Connect, turning on two-factor sign-in and importing files.
+2. **What you track:** everything is on at first; leave out what you don't use, such as food or martial arts, and it stays out of the menus and Home. Its data is kept, and Settings can bring it back.
+3. **About you:** your birth date, height, maximum heart rate if you know it, and today's weight. They're all optional. They make heart-rate zones, BMI and your weight trend work from the start; without a maximum heart rate, it's estimated from your age.
+4. **A goal:** a body weight to reach, if you like. Goals for a race time, a distance or a lift are on the Goals page.
+5. **Where your data comes from:** shortcuts to linking Garmin Connect, turning on two-factor sign-in and importing files.
 
 ## The app on your phone
 
