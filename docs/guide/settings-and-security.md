@@ -33,7 +33,7 @@ A link to a screen that's off still opens it, with **Show it again**. **More →
 When the built-in ones don't cover something:
 
 - **An activity type**, such as rock climbing: its name, its kind (cardio, strength, martial arts and so on, which decides where it counts), and whether it has a distance (to show distance and pace when logging it).
-- **A measurement**, such as ferritin or grip strength: its name and unit, a group, how many decimals, which way is better (it colours changes), and the lowest and highest readings that make sense (anything outside is treated as a typo).
+- **A measurement**, such as ferritin or grip strength: its name and unit, a group, how many decimals, which way is better (it colours changes), and the lowest and highest readings that make sense (anything outside is treated as a typo). The range can't be narrowed past readings you already have: change those first.
 
 Either can be archived later. What you logged keeps it.
 

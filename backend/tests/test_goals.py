@@ -134,6 +134,31 @@ def test_a_run_goal_takes_the_best_effort_at_that_distance(owner_client: TestCli
     assert goal["achieved_on"] == "2026-09-15"  # projected 2950, already under 3000
 
 
+def test_an_old_best_doesnt_reach_a_goal_set_since(owner_client: TestClient):
+    c = owner_client
+    for date, minutes in [("2024-10-01", 45), ("2026-09-08", 60)]:
+        c.post(
+            "/api/v1/activities",
+            json={"type": "run", "date": date, "distance_m": 10_000, "duration_s": minutes * 60},
+        )
+    goal = add_goal(
+        c,
+        title="10K under 55",
+        kind="run",
+        distance_m=10_000,
+        target_value=55 * 60,
+        start_date="2026-09-01",
+    )
+    assert (goal["current"], goal["achieved_on"]) == (3600, None)
+
+    c.post(
+        "/api/v1/activities",
+        json={"type": "run", "date": "2026-09-20", "distance_m": 10_000, "duration_s": 54 * 60},
+    )
+    goal = c.get("/api/v1/goals").json()[0]
+    assert (goal["current"], goal["achieved_on"]) == (54 * 60, "2026-09-20")
+
+
 def test_a_lift_goal_uses_the_best_estimated_max(owner_client: TestClient):
     c = owner_client
     template = make_template(c, "Upper A", UPPER_A)

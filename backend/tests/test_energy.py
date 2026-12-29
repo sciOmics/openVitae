@@ -87,8 +87,10 @@ def test_an_estimate_needs_most_days_logged_and_some_weigh_ins(client: TestClien
 
 
 def test_today_isnt_over(client: TestClient):
-    balance = client.get(
-        "/api/v1/nutrition/energy", params={"start": "2026-09-01", "end": "2099-01-01"}
-    ).json()
     yesterday = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=1)  # the profile's zone
+    # A start relative to today: a fixed one would pass the 400-day limit one day.
+    start = (yesterday - dt.timedelta(days=30)).isoformat()
+    balance = client.get(
+        "/api/v1/nutrition/energy", params={"start": start, "end": "2099-01-01"}
+    ).json()
     assert balance["days"][-1]["date"] <= yesterday.isoformat()

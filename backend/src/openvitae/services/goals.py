@@ -99,6 +99,20 @@ def running_best(
     return out
 
 
+def best_effort_progress(
+    efforts: Iterable[tuple[dt.date, float]],
+    target: float,
+    lower_is_better: bool,
+    start_date: dt.date,
+) -> Progress:
+    """Progress of a goal about a best effort (a time, a lift) from date-ordered efforts. Only
+    efforts from ``start_date`` on count: an old best doesn't reach a goal set since."""
+    since = [(day, value) for day, value in efforts if day >= start_date]
+    return series_progress(
+        running_best(since, lower_is_better), target, lower_is_better, start_date
+    )
+
+
 def projected_time(distance_m: float, seconds: float, target_distance_m: float) -> float | None:
     """A run's time over ``target_distance_m`` at the same pace, if it covered that far."""
     if distance_m <= 0 or seconds <= 0 or distance_m < target_distance_m * DISTANCE_SLACK:

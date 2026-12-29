@@ -44,9 +44,15 @@ def changed_fields(body: BaseModel, required: frozenset[str] = frozenset()) -> d
 
 
 def local_to_utc(date: dt.date, time: dt.time | None, timezone: str) -> dt.datetime | None:
-    """The UTC instant of a local date and time, or None when the time isn't known."""
+    """The UTC instant of a local date and time, or None when the time isn't known. A time
+    with its UTC offset (as an export writes the hour repeated when clocks go back) is that
+    instant."""
     if time is None:
         return None
+    if time.tzinfo is not None and (offset := time.utcoffset()) is not None:
+        return (dt.datetime.combine(date, time.replace(tzinfo=None)) - offset).replace(
+            tzinfo=dt.UTC
+        )
     return dt.datetime.combine(date, time, tzinfo=ZoneInfo(timezone)).astimezone(dt.UTC)
 
 

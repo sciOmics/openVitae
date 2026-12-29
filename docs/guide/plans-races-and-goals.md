@@ -57,7 +57,7 @@ The schedule, its totals and carbohydrate, sodium and caffeine per hour update a
 - **Lift:** an estimated one-rep maximum for an exercise, worked out from your sets.
 - **Other:** anything else, done on a date you set, or when you finish a race you pick.
 
-Each goal counts from a start date, can have a deadline (**By**), and shows how far along you are. Reached goals move to **Achieved**.
+Each goal counts from a start date, can have a deadline (**By**), and shows how far along you are. For run and lift goals, only efforts from the start date on count, so a best from years ago doesn't mark a new goal reached. Reached goals move to **Achieved**.
 
 ## Milestones
 

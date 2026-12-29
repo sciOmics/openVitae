@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Index, String, Text
+from sqlalchemy import JSON, ForeignKey, Index, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey
@@ -85,6 +85,9 @@ class PlannedWorkout(UUIDPrimaryKey, Timestamps, Base):
     )
     # Set by hand: "done" (without a logged activity) or "skipped".
     manual_status: Mapped[str | None] = mapped_column(String(10))
+    # The link to activity_id was made by hand, so it stays when the activity no longer fits
+    # (another day or type) and isn't replaced by an automatic one.
+    linked_by_hand: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class ScheduleSlot(UUIDPrimaryKey, Timestamps, Base):

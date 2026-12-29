@@ -25,7 +25,10 @@ MAX_SAMPLE_SPAN_S = 30
 
 
 def _hr_seconds(data: bytes) -> dict[str, float] | None:
-    """Seconds at each heart rate, as services.streams.hr_seconds made them at this revision."""
+    """Seconds at each heart rate, as services.streams.hr_seconds made them at this revision.
+    None for samples a lean backup left out: they're counted once rebuilt from the file."""
+    if not data:
+        return None
     columns = json.loads(zlib.decompress(data))
     times, rates = columns.get("t", []), columns.get("hr", [])
     if not any(hr is not None for hr in rates):

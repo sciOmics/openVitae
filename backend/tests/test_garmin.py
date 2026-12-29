@@ -430,3 +430,21 @@ def test_shoes_picked_in_garmin_connect_are_used(client: TestClient, fake):
     link(client)
     gear = {a["title"]: a["gear_id"] for a in client.get("/api/v1/activities").json()}
     assert gear == {"Lakeside Running": racers["id"], "Second Running": daily["id"]}
+
+
+def test_your_own_reading_replaces_the_watchs_after_it_too(client, fake):
+    def sources() -> list[tuple[float, str]]:
+        found = client.get("/api/v1/measurements", params={"metric": "resting_hr"}).json()
+        return [(m["value"], m["source"]) for m in found if m["date"] == TODAY.isoformat()]
+
+    fake.add_day(TODAY, resting=55)
+    link(client)
+    assert sources() == [(55, "garmin")]
+    client.post(
+        "/api/v1/measurements",
+        json=[{"metric": "resting_hr", "value": 49, "date": TODAY.isoformat()}],
+    )
+    assert sources() == [(49, "manual")]
+    sync(client)  # and the watch's doesn't come back
+    assert sources() == [(49, "manual")]
+    assert readings(client, "resting_hr")[TODAY.isoformat()] == 49

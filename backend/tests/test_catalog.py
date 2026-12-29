@@ -138,3 +138,16 @@ def test_your_own_types_and_metrics_move_with_an_export(
     assert readings[0]["value"] == 85
     again = upload(fresh_client, "export.zip", archive).json()
     assert all(t["added"] == t["updated"] == 0 for t in again["tables"].values()), again["tables"]
+
+
+def test_a_metrics_range_cant_leave_out_its_readings(owner_client: TestClient):
+    c = owner_client
+    ferritin = add_metric(c, name="Ferritin", unit="ng/mL", min_value=0, max_value=1000)
+    key = ferritin["key"]
+    c.post("/api/v1/measurements", json=[{"metric": key, "value": 450, "date": "2026-10-01"}])
+
+    narrowed = c.patch(f"/api/v1/metrics/{key}", json={"max_value": 300})
+    assert narrowed.status_code == 422
+    assert narrowed.json()["detail"].startswith("1 reading is outside 0 to 300 ng/mL")
+    assert c.get("/api/v1/metrics").json()[-1]["max_value"] == 1000
+    assert c.patch(f"/api/v1/metrics/{key}", json={"max_value": 500}).status_code == 200
