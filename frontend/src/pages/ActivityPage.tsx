@@ -39,6 +39,7 @@ import { formatDayLabel, todayIso } from "../lib/dates";
 import { describeDecoupling } from "../lib/running";
 import { maxHeartRate } from "../lib/streams";
 import { weatherLine } from "../lib/weather";
+import { useFeatures } from "../lib/features";
 
 const TERRAIN_NAMES: Record<string, string> = {
   road: "Road",
@@ -116,6 +117,7 @@ function ActivityView({
   units: ReturnType<typeof useUnits>;
 }) {
   const stream = useActivityStream(activity.id, activity.has_stream);
+  const { on } = useFeatures();
   const laps = useActivityLaps(activity.id);
   const gear = useGear();
   const profile = useProfile();
@@ -185,7 +187,7 @@ function ActivityView({
           unit={units.distance}
           showSpeed={showSpeed}
         />
-        {activity.has_stream && <BestEffortsCard activityId={activity.id} unit={units.distance} />}
+        {activity.has_stream && on("running") && <BestEffortsCard activityId={activity.id} unit={units.distance} />}
         {columns && hasHeartRate && (
           <Card withBorder padding="sm">
             <Text fw={600} mb="xs">
@@ -198,8 +200,8 @@ function ActivityView({
           </Card>
         )}
 
-        {type?.category === "endurance" && <FuelTakenCard activity={activity} />}
-        {type?.category === "martial_arts" && <CoveredCard activity={activity} />}
+        {type?.category === "endurance" && on("fuel") && <FuelTakenCard activity={activity} />}
+        {type?.category === "martial_arts" && on("martial_arts") && <CoveredCard activity={activity} />}
         {strength && <NewBestsCard activity={activity} unit={units.lifting} />}
         {strength && <WorkoutSetsCard activity={activity} profileUnit={units.lifting} />}
         {activity.notes && (
@@ -212,7 +214,7 @@ function ActivityView({
             </Text>
           </Card>
         )}
-        <ActivitySymptomsCard activity={activity} />
+        {on("journal") && <ActivitySymptomsCard activity={activity} />}
         <RecordingFilesCard activityId={activity.id} device={device} />
       </Stack>
     </Container>

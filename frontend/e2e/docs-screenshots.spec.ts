@@ -274,7 +274,7 @@ test("the user guide's screenshots", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.request.patch("/api/v1/profile", { headers: HEADERS, data: { onboarded: false } });
   await page.goto("/");
-  await expect(page.getByText("Step 1 of 4")).toBeVisible();
+  await expect(page.getByText("Step 1 of 5")).toBeVisible();
   await shot("welcome");
 
   // A 256-colour palette: as sharp, at under half the size.

@@ -10,6 +10,17 @@
 - **Theme:** four looks. **Vitae** (calm teal, the default), **Ember** (coral and charcoal), **Midnight** (indigo, with true black in the dark for an OLED phone at night) and **Chalk** (monochrome with one lime colour). The theme follows you to every device you sign in on.
 - **A colour per discipline:** running is blue, strength orange (amber under Ember), martial arts magenta, mobility violet and other cardio cyan. The colour shows in activity lists, on an activity's page and in plans. Turn it off to have everything in the theme's colour.
 
+## Screens
+
+Turn off the parts of openVitae you don't use: the plan, running insights, races, martial arts, gear, fuel, food, supplements, the journal, goals, the coach and Garmin Connect. A part that's off:
+
+- leaves the sidebar, More and Home, and the cards it adds elsewhere (fuel on a run, best efforts, techniques covered in a class, the coach's photo buttons);
+- stops its background work: Garmin Connect isn't synced, the coach writes no weekly review, gear sends no retirement alerts, and the weekly summary leaves out the plan or ongoing symptoms;
+- is left out of what the coach and assistant tokens can see, for food and the journal;
+- keeps its data. It still counts where it feeds other numbers, it's still in exports, and turning it on again brings it all back.
+
+A link to a screen that's off still opens it, with **Show it again**. **More → Show or hide screens** comes straight here.
+
 ## Profile and units
 
 - **Name**, **height** (for BMI), **birth date** and **maximum heart rate**. Heart-rate zones use your maximum heart rate, or estimate it from your age (208 − 0.7 × age) when it's empty.

@@ -58,6 +58,7 @@ import {
   type WeekTotals,
 } from "../lib/planning";
 import { formatDistance, type DistanceUnit } from "../lib/units";
+import { useFeatures } from "../lib/features";
 
 const TODAY_COLOR = "var(--mantine-primary-color-filled)";
 
@@ -275,6 +276,7 @@ export function PlanPage() {
   });
   const [drafting, setDrafting] = useState(false);
   const coach = useCoachSettings();
+  const { on } = useFeatures();
 
   const thisWeek = weekStartOf(todayIso(), units.weekStart);
   const plan = plans.data?.find((p) => p.id === planId);
@@ -315,7 +317,7 @@ export function PlanPage() {
         <Group justify="space-between">
           <Title order={2}>Plan</Title>
           <Group gap="xs">
-            {coach.data?.configured && (
+            {coach.data?.configured && on("coach") && (
               <Button variant="default" leftSection={<IconSparkles size={18} />} onClick={() => setDrafting(true)}>
                 Draft
               </Button>

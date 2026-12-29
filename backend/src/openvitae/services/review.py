@@ -12,7 +12,8 @@ from mcp.server.mcpserver import MCPServer
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from openvitae.api.profile import get_profile
+from openvitae.api.profile import get_profile, hidden_features, hidden_of
+from openvitae.assistant import visible_kinds
 from openvitae.coach import CoachFailed, Post, ask, instructions, model_of
 from openvitae.config import Settings
 from openvitae.models import CoachMessage, CoachSettings, NotificationSettings, User
@@ -54,6 +55,8 @@ def run_reviews(
         entries = db.scalars(select(CoachSettings).where(CoachSettings.weekly_review.is_(True)))
         for entry in entries:
             profile = get_profile(db, db.get(User, entry.user_id))
+            if "coach" in hidden_of(profile):  # turned off: no calls to the model
+                continue
             local = now.astimezone(ZoneInfo(profile.timezone))
             this_week = _week_start(local, profile.week_start)
             if entry.last_review_week == this_week:
@@ -80,7 +83,7 @@ def _review(
         entry = db.get(CoachSettings, user_id)
         model = model_of(entry, settings)
         system = instructions(db, user)
-        shared = list(entry.shared)
+        shared = visible_kinds(entry.shared, hidden_features(db, user_id))
     history = [{"role": "user", "content": question}]
     try:
         reply = anyio.run(partial(ask, model, post, server, user_id, system, history, shared))

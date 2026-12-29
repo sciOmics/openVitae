@@ -13,8 +13,9 @@ from openvitae.api.common import same_host
 from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
 from openvitae.api.food import Calories, FoodIn, Grams, Name
 from openvitae.api.planning import _today
+from openvitae.api.profile import hidden_features
 from openvitae.api.supplements import SupplementIn
-from openvitae.assistant import CATEGORIES, SHARED_AT_FIRST, DataKind
+from openvitae.assistant import CATEGORIES, SHARED_AT_FIRST, DataKind, visible_kinds
 from openvitae.catalog import bind_user_catalog
 from openvitae.coach import (
     CoachFailed,
@@ -264,6 +265,9 @@ def _context(request: Request, user_id: uuid.UUID) -> tuple[CoachSettings | None
         entry = db.get(CoachSettings, user_id)
         if entry is not None:
             db.expunge(entry)
+            # Not what the coach may see of the parts of the app turned off (kept as chosen,
+            # since this copy isn't saved).
+            entry.shared = visible_kinds(entry.shared, hidden_features(db, user_id))
         system = instructions(db, user)
         latest = db.scalars(
             select(CoachMessage)

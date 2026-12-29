@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Center,
+  Chip,
   Container,
   Group,
   Input,
@@ -28,10 +29,11 @@ import { useProfile, useUpdateProfile } from "../api/profile";
 import { SchemeControl } from "../components/SchemeControl";
 import { Choice } from "../components/settings/Choice";
 import { todayIso } from "../lib/dates";
+import { FEATURES } from "../lib/features";
 import { unitToKg } from "../lib/units";
 
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
-const STEPS = ["How you measure", "About you", "A goal", "Where your data comes from"];
+const STEPS = ["How you measure", "What you track", "About you", "A goal", "Where your data comes from"];
 
 const blank = (value: number | string) => value === "" || value === null;
 
@@ -63,6 +65,9 @@ function Welcome({ profile }: { profile: Profile }) {
     temperature_unit: profile.temperature_unit,
     week_start: profile.week_start,
   });
+  const [shown, setShown] = useState<string[]>(() =>
+    FEATURES.map((f) => f.key).filter((key) => !profile.hidden_features.includes(key)),
+  );
   const [about, setAbout] = useState({
     birth_date: profile.birth_date ?? "",
     height_cm: (profile.height_m ? Math.round(profile.height_m * 1000) / 10 : "") as number | string,
@@ -88,6 +93,9 @@ function Welcome({ profile }: { profile: Profile }) {
     if (step === 0) {
       save.mutate(units, { onSuccess });
     } else if (step === 1) {
+      const hidden_features = FEATURES.map((f) => f.key).filter((key) => !shown.includes(key));
+      save.mutate({ hidden_features }, { onSuccess });
+    } else if (step === 2) {
       const facts = {
         birth_date: about.birth_date || null,
         height_m: blank(about.height_cm) ? null : Number(about.height_cm) / 100,
@@ -100,7 +108,7 @@ function Welcome({ profile }: { profile: Profile }) {
           weigh.mutate([{ metric: "body_weight", value, date: todayIso() }], { onSuccess });
         },
       });
-    } else if (step === 2 && !blank(goal.target)) {
+    } else if (step === 3 && !blank(goal.target)) {
       const target = Number(goal.target);
       createGoal.mutate(
         {
@@ -208,6 +216,24 @@ function Welcome({ profile }: { profile: Profile }) {
         {step === 1 && (
           <Stack gap="sm">
             <Text size="sm" c="dimmed">
+              Leave out what you don't track: it stays out of the menus and Home. Settings can
+              bring any of it back.
+            </Text>
+            <Chip.Group multiple value={shown} onChange={setShown}>
+              <Group gap="xs">
+                {FEATURES.map((feature) => (
+                  <Chip key={feature.key} value={feature.key}>
+                    {feature.label}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+          </Stack>
+        )}
+
+        {step === 2 && (
+          <Stack gap="sm">
+            <Text size="sm" c="dimmed">
               All optional. They make heart-rate zones, BMI and your weight trend work from the start.
             </Text>
             <SimpleGrid cols={2}>
@@ -251,7 +277,7 @@ function Welcome({ profile }: { profile: Profile }) {
           </Stack>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <Stack gap="sm">
             <Text size="sm" c="dimmed">
               Optional: a body weight to reach. Goals for a distance, a race time or a lift are in Goals,
@@ -288,7 +314,7 @@ function Welcome({ profile }: { profile: Profile }) {
           </Stack>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <Stack gap="sm">
             <Text size="sm">
               openVitae fills in from your watch and your files, as well as what you log here. Now or

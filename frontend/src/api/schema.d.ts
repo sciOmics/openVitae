@@ -5322,6 +5322,8 @@ export interface components {
             theme: "vitae" | "ember" | "midnight" | "chalk";
             /** Discipline Colors */
             discipline_colors: boolean;
+            /** Hidden Features */
+            hidden_features: ("plan" | "running" | "races" | "martial_arts" | "gear" | "fuel" | "food" | "supplements" | "journal" | "goals" | "coach" | "garmin")[];
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -5361,6 +5363,8 @@ export interface components {
             theme?: ("vitae" | "ember" | "midnight" | "chalk") | null;
             /** Discipline Colors */
             discipline_colors?: boolean | null;
+            /** Hidden Features */
+            hidden_features?: ("plan" | "running" | "races" | "martial_arts" | "gear" | "fuel" | "food" | "supplements" | "journal" | "goals" | "coach" | "garmin")[] | null;
         };
         /** ProposedActivity */
         ProposedActivity: {
