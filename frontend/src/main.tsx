@@ -27,6 +27,20 @@ window.addEventListener("vite:preloadError", () => {
   reloadForUpdate();
 });
 
+// A new version took over while the app was open: switch to it the next time the app comes
+// back on screen, when nothing is being typed. What's being logged is kept on the device.
+if ("serviceWorker" in navigator) {
+  let updated = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || updated) return; // the first install: this is the version already
+    updated = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") window.location.reload();
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <MantineProvider theme={theme} defaultColorScheme="auto">
