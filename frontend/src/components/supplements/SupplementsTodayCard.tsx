@@ -53,7 +53,7 @@ function SupplementRow({ row, date }: { row: ChecklistRow; date: string }) {
           component="span"
           size={36}
           radius="xl"
-          color="teal"
+          color="primary"
           variant={taken ? "filled" : "default"}
           loading={busy}
           aria-hidden

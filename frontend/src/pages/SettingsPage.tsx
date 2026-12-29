@@ -1,6 +1,7 @@
 import { Container, Stack, Title } from "@mantine/core";
 import { AboutCard } from "../components/settings/AboutCard";
 import { AccessTokensCard } from "../components/settings/AccessTokensCard";
+import { AppearanceCard } from "../components/settings/AppearanceCard";
 import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
 import { CoachCard } from "../components/settings/CoachCard";
 import { DataCard } from "../components/settings/DataCard";
@@ -15,6 +16,7 @@ export function SettingsPage() {
     <Container size="sm" p={0}>
       <Stack>
         <Title order={2}>Settings</Title>
+        <AppearanceCard />
         <ProfileCard />
         <OwnCatalogCard />
         <Title order={4} mt="sm">

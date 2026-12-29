@@ -10,12 +10,12 @@ export default defineConfig({
       registerType: "autoUpdate",
       // Register the service worker from a separate file; the server's CSP forbids inline scripts.
       injectRegister: "script",
-      includeAssets: ["favicon.ico", "logo.svg", "apple-touch-icon-180x180.png"],
+      includeAssets: ["favicon.ico", "logo.svg", "apple-touch-icon-180x180.png", "color-scheme.js"],
       manifest: {
         name: "openVitae",
         short_name: "openVitae",
         description: "Self-hosted health and fitness tracker",
-        theme_color: "#0ca678",
+        theme_color: "#ffffff",
         background_color: "#ffffff",
         display: "standalone",
         start_url: "/",

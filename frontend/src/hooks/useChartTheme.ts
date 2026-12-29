@@ -1,4 +1,7 @@
 import { useComputedColorScheme } from "@mantine/core";
+import { useMemo } from "react";
+import { useAppearance } from "../lib/appearance";
+import { mix, THEMES } from "../theme";
 
 /**
  * Chart colours for the current colour scheme. The accent is the only saturated colour; it was
@@ -42,6 +45,20 @@ const DARK: typeof LIGHT = {
 
 export type ChartTheme = typeof LIGHT;
 
+/** The chart colours, on the cards and in the greys of the theme in use. */
 export function useChartTheme(): ChartTheme {
-  return useComputedColorScheme("light") === "dark" ? DARK : LIGHT;
+  const dark = useComputedColorScheme("light") === "dark";
+  const { theme } = useAppearance();
+  return useMemo(() => {
+    const t = dark ? THEMES[theme].dark : THEMES[theme].light;
+    return {
+      ...(dark ? DARK : LIGHT),
+      surface: t.surface,
+      grid: mix(t.border, t.surface, 0.2),
+      axis: mix(t.border, t.muted, 0.3),
+      textPrimary: t.heading,
+      textSecondary: t.muted,
+      tooltip: t.surface,
+    };
+  }, [dark, theme]);
 }

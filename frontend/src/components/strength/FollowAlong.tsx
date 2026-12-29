@@ -158,7 +158,7 @@ export function FollowAlong({
 
         <Stack gap={4} align="center" ta="center">
           {state.phase === "getReady" && (
-            <Text size="sm" fw={600} c="teal" tt="uppercase">
+            <Text size="sm" fw={600} c="primary" tt="uppercase">
               {switching ? "Switch sides" : "Get ready"}
             </Text>
           )}
@@ -184,7 +184,7 @@ export function FollowAlong({
               size={200}
               thickness={10}
               roundCaps
-              sections={[{ value: Math.min(100, fraction * 100), color: "teal" }]}
+              sections={[{ value: Math.min(100, fraction * 100), color: "primary" }]}
               label={
                 <Text
                   ta="center"

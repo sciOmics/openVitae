@@ -48,7 +48,7 @@ export function RestTimer({
     >
       <Paper shadow="md" withBorder p="xs" radius="md" maw={420} mx="auto">
         <Group justify="space-between" wrap="nowrap">
-          <Text fw={600} size="lg" c={finished ? "teal" : undefined} aria-live="polite">
+          <Text fw={600} size="lg" c={finished ? "primary" : undefined} aria-live="polite">
             {finished ? "Rest done" : `Rest ${formatDuration(remaining)}`}
           </Text>
           <Group gap={4} wrap="nowrap">

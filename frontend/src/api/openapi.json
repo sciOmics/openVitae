@@ -17968,6 +17968,20 @@
           "onboarded": {
             "type": "boolean",
             "title": "Onboarded"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "vitae",
+              "ember",
+              "midnight",
+              "chalk"
+            ],
+            "title": "Theme"
+          },
+          "discipline_colors": {
+            "type": "boolean",
+            "title": "Discipline Colors"
           }
         },
         "type": "object",
@@ -17987,7 +18001,9 @@
           "protein_target_g",
           "carbs_target_g",
           "fat_target_g",
-          "onboarded"
+          "onboarded",
+          "theme",
+          "discipline_colors"
         ],
         "title": "ProfileOut"
       },
@@ -18209,6 +18225,34 @@
               }
             ],
             "title": "Onboarded"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vitae",
+                  "ember",
+                  "midnight",
+                  "chalk"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "discipline_colors": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discipline Colors"
           }
         },
         "type": "object",

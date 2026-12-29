@@ -100,7 +100,7 @@ function SetCard({
           <ActionIcon
             size={44}
             radius="xl"
-            color="teal"
+            color="primary"
             variant={set.done ? "filled" : "default"}
             aria-pressed={set.done}
             aria-label={set.done ? `Set ${index + 1} done; tap to undo` : `Mark set ${index + 1} done`}

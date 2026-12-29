@@ -32,3 +32,79 @@
     font-size: 16px;
   }
 }
+
+/*
+ * The theme (src/theme.ts): cards, the header and the tab bar are the surface colour, and the
+ * page behind them the background. Before the app has started, Mantine's own body colour.
+ */
+body {
+  background-color: var(--ov-bg, var(--mantine-color-body));
+}
+
+.mantine-Title-root {
+  color: var(--mantine-color-bright);
+}
+
+/* Figures line up in tables (splits, sets). */
+.mantine-Table-td {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * A colour per discipline (the theme sets --ov-run and the others for the scheme), when it's on:
+ * <html data-discipline-colors>. Otherwise the primary colour.
+ */
+.ov-tile {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mantine-radius-md);
+  color: var(--mantine-primary-color-light-color);
+  background-color: var(--mantine-primary-color-light);
+}
+
+[data-discipline-colors] [data-discipline="run"] {
+  --ov-d: var(--ov-run);
+  --ov-d-tint: var(--ov-run-tint);
+}
+[data-discipline-colors] [data-discipline="strength"] {
+  --ov-d: var(--ov-strength);
+  --ov-d-tint: var(--ov-strength-tint);
+}
+[data-discipline-colors] [data-discipline="martial"] {
+  --ov-d: var(--ov-martial);
+  --ov-d-tint: var(--ov-martial-tint);
+}
+[data-discipline-colors] [data-discipline="mobility"] {
+  --ov-d: var(--ov-mobility);
+  --ov-d-tint: var(--ov-mobility-tint);
+}
+[data-discipline-colors] [data-discipline="cardio"] {
+  --ov-d: var(--ov-cardio);
+  --ov-d-tint: var(--ov-cardio-tint);
+}
+[data-discipline-colors] [data-discipline="body"] {
+  --ov-d: var(--ov-body);
+  --ov-d-tint: var(--ov-body-tint);
+}
+[data-discipline-colors] [data-discipline="food"] {
+  --ov-d: var(--ov-food);
+  --ov-d-tint: var(--ov-food-tint);
+}
+[data-discipline-colors] .ov-tile[data-discipline] {
+  color: var(--ov-d);
+  background-color: var(--ov-d-tint);
+}
+[data-discipline-colors] .ov-glyph[data-discipline] {
+  color: var(--ov-d);
+}
+
+/* Ticks on the primary colour, which is light in the dark schemes. */
+.mantine-Checkbox-root,
+.mantine-Chip-root,
+.mantine-Radio-root {
+  --checkbox-icon-color: var(--mantine-primary-color-contrast);
+  --chip-color: var(--mantine-primary-color-contrast);
+  --radio-icon-color: var(--mantine-primary-color-contrast);
+}

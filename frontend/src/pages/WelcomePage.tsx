@@ -1,11 +1,13 @@
 import {
   Alert,
   Anchor,
+  Box,
   Button,
   Card,
   Center,
   Container,
   Group,
+  Input,
   Loader,
   NumberInput,
   Progress,
@@ -23,6 +25,7 @@ import type { Profile } from "../api/client";
 import { useCreateGoal } from "../api/goals";
 import { useCreateMeasurements } from "../api/measurements";
 import { useProfile, useUpdateProfile } from "../api/profile";
+import { SchemeControl } from "../components/SchemeControl";
 import { Choice } from "../components/settings/Choice";
 import { todayIso } from "../lib/dates";
 import { unitToKg } from "../lib/units";
@@ -194,6 +197,11 @@ function Welcome({ profile }: { profile: Profile }) {
                 onChange={(value) => setUnits((u) => ({ ...u, week_start: value as "monday" | "sunday" }))}
               />
             </SimpleGrid>
+            <Input.Wrapper label="Light or dark" description="On this device; Settings has themes too">
+              <Box mt={6}>
+                <SchemeControl />
+              </Box>
+            </Input.Wrapper>
           </Stack>
         )}
 

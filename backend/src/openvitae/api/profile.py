@@ -19,6 +19,7 @@ DistanceUnit = Literal["km", "mi"]
 MassUnit = Literal["kg", "lb"]
 TemperatureUnit = Literal["c", "f"]
 WeekStart = Literal["monday", "sunday"]
+Theme = Literal["vitae", "ember", "midnight", "chalk"]
 Height = Annotated[float, Field(gt=0.5, lt=2.8, description="Metres")]
 MaxHeartRate = Annotated[int, Field(ge=100, le=250, description="Beats per minute")]
 DisplayName = Annotated[str, Field(min_length=1, max_length=128)]
@@ -48,6 +49,9 @@ class ProfileOut(BaseModel):
     fat_target_g: float | None
     # Whether the welcome steps after setup are done (or skipped).
     onboarded: bool
+    # The app's look on every device: the theme, and a colour per discipline.
+    theme: Theme
+    discipline_colors: bool
 
 
 class ProfileUpdate(BaseModel):
@@ -67,6 +71,8 @@ class ProfileUpdate(BaseModel):
     carbs_target_g: GramsTarget | None = None
     fat_target_g: GramsTarget | None = None
     onboarded: bool | None = None
+    theme: Theme | None = None
+    discipline_colors: bool | None = None
 
 
 def new_profile(user: User, timezone: str | None = None) -> Profile:
@@ -103,6 +109,8 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         weather_lookup=profile.weather_lookup,
         **{name: getattr(profile, name) for name in TARGETS},
         onboarded=profile.onboarded,
+        theme=profile.theme,
+        discipline_colors=profile.discipline_colors,
     )
 
 

@@ -1,5 +1,4 @@
 import {
-  IconActivity,
   IconBarbell,
   IconBook2,
   IconBottle,
@@ -8,7 +7,7 @@ import {
   IconChartLine,
   IconFlag,
   IconHome,
-  IconKarate,
+  IconListSearch,
   IconMessageChatbot,
   IconNotebook,
   IconPill,
@@ -18,9 +17,11 @@ import {
   IconSettings,
   IconShoe,
   IconTarget,
+  IconTimeline,
   IconTrophy,
   type Icon,
 } from "@tabler/icons-react";
+import { IconBelt } from "./icons";
 
 // ``also`` lists other paths that light up the entry, e.g. the plan under Activities.
 export type NavEntry = {
@@ -34,7 +35,7 @@ export type NavEntry = {
 /** The four screens with a tab of their own on phones. */
 export const PRIMARY_NAV: NavEntry[] = [
   { to: "/", label: "Home", icon: IconHome },
-  { to: "/activities", label: "Activities", icon: IconActivity, also: ["/plan"] },
+  { to: "/activities", label: "Activities", icon: IconTimeline, also: ["/plan"] },
   { to: "/workouts", label: "Workouts", icon: IconBarbell },
   { to: "/body", label: "Body", icon: IconScale },
 ];
@@ -90,7 +91,7 @@ export const MORE_NAV: NavEntry[] = [
     to: "/martial-arts",
     label: "Martial arts",
     description: "Mat time per week, your ranks and the training since",
-    icon: IconKarate,
+    icon: IconBelt,
   },
   {
     to: "/martial-arts/techniques",
@@ -135,7 +136,7 @@ export const MORE_NAV: NavEntry[] = [
     to: "/workouts/exercises",
     label: "Exercise library",
     description: "The exercises your templates use",
-    icon: IconBarbell,
+    icon: IconListSearch,
   },
   {
     to: "/settings",
