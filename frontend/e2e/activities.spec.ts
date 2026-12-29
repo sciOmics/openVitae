@@ -62,15 +62,25 @@ test("logging a run in default shoes and a BJJ session, then editing and deletin
   const bjj = thisWeek.getByRole("link", { name: /^Brazilian jiu-jitsu/ });
   await expect(bjj).toContainText("1:30:00");
 
+  // An activity opens on its summary; Edit opens the form.
   await run.click();
+  await expect(page.getByRole("heading", { name: "Run", exact: true })).toBeVisible();
+  await expect(page.getByText("Road · Daily Trainer 3 · Riverside Park")).toBeVisible();
+  await expect(page.getByText("RPE 6")).toBeVisible();
+  await page.getByRole("link", { name: "Edit" }).click();
   await expect(page.getByRole("heading", { name: "Edit activity" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Location" })).toHaveValue("Riverside Park");
   await page.getByLabel("Distance (km)").fill("7.5");
   await expect(page.getByText("Pace 5:36 /km")).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectToast(page, "Activity saved");
+  // Saving goes back to the activity.
+  await expect(page.getByText("7.50 km")).toBeVisible();
+  await expect(page.getByText("5:36 /km")).toBeVisible();
 
+  await openTab(page, "Activities");
   await bjj.click();
+  await page.getByRole("link", { name: "Edit" }).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete it" }).click();
   await expectToast(page, "Activity deleted");

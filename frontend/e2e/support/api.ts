@@ -9,6 +9,9 @@ import { TIME_ZONE } from "./dates";
 
 type Schemas = components["schemas"];
 
+/** First-run setup's code: each test's server is started with it (see server.ts). */
+export const SETUP_CODE = "e2e55-setup";
+
 /** The account each test signs in as. */
 export const OWNER = {
   displayName: "Sam Tester",
@@ -21,7 +24,7 @@ const CSRF_HEADER = { "X-Requested-With": "openvitae-e2e" };
 
 async function call<T>(
   request: APIRequestContext,
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "PUT",
   url: string,
   data?: unknown,
 ): Promise<T> {
@@ -35,16 +38,36 @@ async function call<T>(
 /** First-run setup through the API. The context that sends it is signed in afterwards. */
 export async function createOwner(request: APIRequestContext): Promise<void> {
   const body: Schemas["SetupIn"] = {
+    setup_code: SETUP_CODE,
     username: OWNER.username,
     display_name: OWNER.displayName,
     password: OWNER.password,
     timezone: TIME_ZONE,
   };
   await call(request, "POST", "/api/v1/auth/setup", body);
+  // Straight to the app, past the welcome steps (the sign-in test goes through them).
+  await call(request, "PATCH", "/api/v1/profile", { onboarded: true });
+}
+
+/** Uploads a recording as the import dialog would. */
+export async function uploadRecording(request: APIRequestContext, name: string, content: string) {
+  const response = await request.post("/api/v1/activity-files", {
+    headers: CSRF_HEADER,
+    multipart: { files: { name, mimeType: "application/octet-stream", buffer: Buffer.from(content) } },
+  });
+  if (!response.ok()) throw new Error(`upload answered ${response.status()}: ${await response.text()}`);
+  return (await response.json()) as Schemas["UploadResult"];
 }
 
 export function updateProfile(request: APIRequestContext, changes: Schemas["ProfileUpdate"]) {
   return call<Schemas["ProfileOut"]>(request, "PATCH", "/api/v1/profile", changes);
+}
+
+export function createFood(
+  request: APIRequestContext,
+  food: Pick<Schemas["FoodIn"], "name" | "calories"> & Partial<Schemas["FoodIn"]>,
+) {
+  return call<Schemas["FoodOut"]>(request, "POST", "/api/v1/foods", food);
 }
 
 export function addMeasurements(request: APIRequestContext, readings: Schemas["MeasurementIn"][]) {
@@ -60,12 +83,27 @@ export function listSupplements(request: APIRequestContext) {
   return call<Schemas["SupplementOut"][]>(request, "GET", "/api/v1/supplements");
 }
 
+export function createSupplement(
+  request: APIRequestContext,
+  supplement: Pick<Schemas["SupplementIn"], "name" | "dose" | "unit"> & Partial<Schemas["SupplementIn"]>,
+) {
+  return call<Schemas["SupplementOut"]>(request, "POST", "/api/v1/supplements", supplement);
+}
+
 export function addIntake(request: APIRequestContext, intake: Schemas["IntakeIn"]) {
   return call<Schemas["IntakeOut"]>(request, "POST", "/api/v1/supplements/intakes", intake);
 }
 
 export function listExercises(request: APIRequestContext) {
   return call<Schemas["ExerciseOut"][]>(request, "GET", "/api/v1/exercises");
+}
+
+/** A new exercise; what's left out takes the server's defaults. */
+export function createExercise(
+  request: APIRequestContext,
+  exercise: Pick<Schemas["ExerciseIn"], "name"> & Partial<Schemas["ExerciseIn"]>,
+) {
+  return call<Schemas["ExerciseOut"]>(request, "POST", "/api/v1/exercises", exercise);
 }
 
 export function createTemplate(request: APIRequestContext, template: Schemas["TemplateIn"]) {
@@ -78,6 +116,14 @@ export function getWorkout(request: APIRequestContext, activityId: string) {
 
 export function createActivity(request: APIRequestContext, activity: Schemas["ActivityIn"]) {
   return call<Schemas["ActivityOut"]>(request, "POST", "/api/v1/activities", activity);
+}
+
+export function createMilestone(request: APIRequestContext, milestone: Schemas["MilestoneIn"]) {
+  return call<Schemas["MilestoneOut"]>(request, "POST", "/api/v1/milestones", milestone);
+}
+
+export function setUpCoach(request: APIRequestContext, settings: Schemas["CoachSettingsIn"]) {
+  return call<Schemas["CoachSettingsOut"]>(request, "PUT", "/api/v1/coach/settings", settings);
 }
 
 export function createSlot(request: APIRequestContext, slot: Schemas["SlotIn"]) {

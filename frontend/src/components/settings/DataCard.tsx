@@ -1,8 +1,9 @@
 import { Alert, Button, Card, FileButton, Group, List, Stack, Table, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconDownload, IconUpload } from "@tabler/icons-react";
+import { IconDownload, IconTableImport, IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
 import { useApplyImport, usePreviewImport, type ImportResult } from "../../api/data";
+import { SheetImportModal } from "./SheetImportModal";
 
 const records = (n: number) => `${n} ${n === 1 ? "record" : "records"}`;
 
@@ -44,6 +45,7 @@ export function DataCard() {
   const preview = usePreviewImport();
   const apply = useApplyImport();
   const [file, setFile] = useState<File | null>(null);
+  const [sheet, setSheet] = useState(false);
   const result = apply.data ?? preview.data;
   const error = preview.error ?? apply.error;
 
@@ -68,7 +70,10 @@ export function DataCard() {
           export (or a single CSV from one) to restore a backup or move to another server, or a
           training spreadsheet (.xlsx with sheets like Runs, Body and Plan) to bring in your
           history. Importing never deletes anything, and the same file imported twice changes
-          nothing.
+          nothing. Recordings from a watch or app (FIT, GPX, TCX) are imported on the Activities
+          page, or by putting them in the import folder on your server. Weigh-ins, other
+          measurements and activities from another app's CSV file or spreadsheet come in with the
+          columns you choose.
         </Text>
         <Group>
           <Button component="a" href="/api/v1/export" variant="default" leftSection={<IconDownload size={16} />}>
@@ -84,7 +89,11 @@ export function DataCard() {
               </Button>
             )}
           </FileButton>
+          <Button variant="default" leftSection={<IconTableImport size={16} />} onClick={() => setSheet(true)}>
+            From another app…
+          </Button>
         </Group>
+        <SheetImportModal opened={sheet} onClose={() => setSheet(false)} />
 
         {error && <Alert color="red">{error.message}</Alert>}
         {file && result && !apply.data && (

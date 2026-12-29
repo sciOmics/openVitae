@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Code,
   CopyButton,
   Divider,
@@ -21,8 +22,13 @@ import {
 import { useForm } from "@mantine/form";
 import { IconCheck, IconCopy, IconKey, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
-import type { AccessToken, NewAccessToken } from "../../api/client";
-import { useAccessTokens, useCreateAccessToken, useRevokeAccessToken } from "../../api/tokens";
+import type { AccessToken, DataKind, NewAccessToken } from "../../api/client";
+import {
+  useAccessTokens,
+  useCreateAccessToken,
+  useDataKinds,
+  useRevokeAccessToken,
+} from "../../api/tokens";
 import { formatDayLabel } from "../../lib/dates";
 
 const EXPIRY = [
@@ -34,9 +40,35 @@ const EXPIRY = [
 
 const day = (iso: string) => formatDayLabel(iso.slice(0, 10));
 
+type Scope = AccessToken["scope"];
+
+const SCOPES: { value: Scope; label: string; description: string }[] = [
+  { value: "read", label: "Read only", description: "Fetches your data but can't change it" },
+  { value: "write", label: "Read and write", description: "Can also log and change things" },
+  {
+    value: "assistant",
+    label: "Assistant",
+    description: "For an assistant such as Claude Code, over MCP: it reads only what you tick, and nothing else",
+  },
+];
+
+const BADGES: Record<Scope, { label: string; color: string }> = {
+  read: { label: "Read only", color: "gray" },
+  write: { label: "Read and write", color: "orange" },
+  assistant: { label: "Assistant", color: "blue" },
+};
+
+/** "Training, Body and recovery", for an assistant token's kinds of data. */
+function kindsLabel(keys: string[], kinds: DataKind[] | undefined): string {
+  const labels = keys.map((key) => kinds?.find((kind) => kind.key === key)?.label ?? key);
+  return labels.length ? labels.join(", ") : "Nothing";
+}
+
 function TokenRow({ token }: { token: AccessToken }) {
   const revoke = useRevokeAccessToken();
+  const kinds = useDataKinds();
   const [confirm, setConfirm] = useState(false);
+  const badge = BADGES[token.scope];
   return (
     <Stack gap={2} py={6}>
       <Group justify="space-between" wrap="nowrap" gap="xs">
@@ -46,10 +78,15 @@ function TokenRow({ token }: { token: AccessToken }) {
             {token.prefix}…
           </Text>
         </Text>
-        <Badge variant="light" color={token.scope === "write" ? "orange" : "gray"} style={{ flexShrink: 0 }}>
-          {token.scope === "write" ? "Read and write" : "Read only"}
+        <Badge variant="light" color={badge.color} style={{ flexShrink: 0 }}>
+          {badge.label}
         </Badge>
       </Group>
+      {token.shared && (
+        <Text size="xs" c="dimmed">
+          May look at: {kindsLabel(token.shared, kinds.data)}
+        </Text>
+      )}
       <Group justify="space-between" wrap="nowrap" gap="xs">
         <Text size="xs" c="dimmed">
           {token.last_used_at ? `Last used ${day(token.last_used_at)}` : "Never used"}
@@ -76,9 +113,11 @@ function TokenRow({ token }: { token: AccessToken }) {
 
 function NewTokenForm({ onMade }: { onMade: (token: NewAccessToken) => void }) {
   const create = useCreateAccessToken();
+  const kinds = useDataKinds();
+  const atFirst = (kinds.data ?? []).filter((kind) => kind.shared_at_first).map((kind) => kind.key);
   const form = useForm({
     mode: "controlled",
-    initialValues: { name: "", scope: "read", expiry: "90", password: "" },
+    initialValues: { name: "", scope: "read" as Scope, shared: null as string[] | null, expiry: "90", password: "" },
     validate: {
       name: (value: string) => (value.trim() ? null : "Say what it's for"),
       password: (value: string) => (value ? null : "Enter your password"),
@@ -90,7 +129,8 @@ function NewTokenForm({ onMade }: { onMade: (token: NewAccessToken) => void }) {
         create.mutate(
           {
             name: values.name.trim(),
-            scope: values.scope as "read" | "write",
+            scope: values.scope,
+            shared: values.scope === "assistant" ? ((values.shared ?? atFirst) as DataKind["key"][]) : null,
             expires_in_days: values.expiry === "never" ? null : Number(values.expiry),
             password: values.password,
           },
@@ -101,16 +141,29 @@ function NewTokenForm({ onMade }: { onMade: (token: NewAccessToken) => void }) {
       <Stack>
         {create.error && <Alert color="red">{create.error.message}</Alert>}
         <TextInput label="What it's for" placeholder="e.g. Weigh-in shortcut" data-autofocus {...form.getInputProps("name")} />
-        <Input.Wrapper label="It can" description="Read only can fetch your data but not change it">
+        <Input.Wrapper
+          label="It can"
+          description={SCOPES.find((scope) => scope.value === form.values.scope)?.description}
+        >
           <SegmentedControl
             fullWidth
-            data={[
-              { value: "read", label: "Read only" },
-              { value: "write", label: "Read and write" },
-            ]}
+            data={SCOPES.map(({ value, label }) => ({ value, label }))}
             {...form.getInputProps("scope")}
           />
         </Input.Wrapper>
+        {form.values.scope === "assistant" && (
+          <Checkbox.Group
+            label="What it may look at"
+            value={form.values.shared ?? atFirst}
+            onChange={(value) => form.setFieldValue("shared", value)}
+          >
+            <Stack gap="xs" mt={4}>
+              {kinds.data?.map((kind) => (
+                <Checkbox key={kind.key} value={kind.key} label={kind.label} description={kind.description} />
+              ))}
+            </Stack>
+          </Checkbox.Group>
+        )}
         <Select label="Expires" data={EXPIRY} allowDeselect={false} {...form.getInputProps("expiry")} />
         <PasswordInput label="Your password" description="To confirm it's you" {...form.getInputProps("password")} />
         <Button type="submit" loading={create.isPending}>
@@ -122,12 +175,16 @@ function NewTokenForm({ onMade }: { onMade: (token: NewAccessToken) => void }) {
 }
 
 function ShowOnce({ token, onDone }: { token: NewAccessToken; onDone: () => void }) {
-  const example = `curl -H "Authorization: Bearer ${token.token}" ${window.location.origin}/api/v1/activities`;
+  const origin = window.location.origin;
+  const example =
+    token.scope === "assistant"
+      ? `claude mcp add --transport http openvitae ${origin}/mcp --header "Authorization: Bearer ${token.token}"`
+      : `curl -H "Authorization: Bearer ${token.token}" ${origin}/api/v1/activities`;
   return (
     <Stack>
       <Alert color="yellow" title="Copy it now">
         This is the only time the token is shown. Keep it somewhere safe: anyone with it can{" "}
-        {token.scope === "write" ? "read and change" : "read"} your data.
+        {token.scope === "write" ? "read and change your data" : token.scope === "assistant" ? "read what you ticked" : "read your data"}.
       </Alert>
       <Group wrap="nowrap" gap="xs">
         <Code block style={{ flex: 1, wordBreak: "break-all", whiteSpace: "pre-wrap" }}>
@@ -143,7 +200,11 @@ function ShowOnce({ token, onDone }: { token: NewAccessToken; onDone: () => void
           )}
         </CopyButton>
       </Group>
-      <Text size="sm">Send it in an Authorization header, for example:</Text>
+      <Text size="sm">
+        {token.scope === "assistant"
+          ? "Add it to your assistant as an MCP server, for example in Claude Code:"
+          : "Send it in an Authorization header, for example:"}
+      </Text>
       <Code block style={{ wordBreak: "break-all", whiteSpace: "pre-wrap" }}>
         {example}
       </Code>
@@ -170,6 +231,10 @@ export function AccessTokensCard() {
         <Text size="sm" c="dimmed">
           For scripts and phone shortcuts that log a weigh-in or fetch your data. Tokens skip the
           two-factor step, so make them read only unless they need to change things.
+        </Text>
+        <Text size="sm" c="dimmed">
+          Assistants that speak MCP, such as Claude, can look through your data at{" "}
+          <Code>{`${window.location.origin}/mcp`}</Code> with a read-only token.
         </Text>
         {list.length === 0 ? (
           <Group gap="xs" c="dimmed">

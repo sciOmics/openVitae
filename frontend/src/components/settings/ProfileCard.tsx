@@ -2,36 +2,26 @@ import {
   Alert,
   Button,
   Card,
-  Input,
   NumberInput,
-  SegmentedControl,
   Select,
   SimpleGrid,
   Skeleton,
   Stack,
+  Switch,
   Text,
   TextInput,
-  type SegmentedControlProps,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import type { Profile } from "../../api/client";
 import { useProfile, useUpdateProfile } from "../../api/profile";
+import { Choice } from "./Choice";
 
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
 
 function feetAndInches(cm: number): string {
   const inches = Math.round(cm / 2.54);
   return `${Math.floor(inches / 12)} ft ${inches % 12} in`;
-}
-
-/** A labelled set of buttons for picking one option. */
-function Choice({ label, ...props }: { label: string } & SegmentedControlProps) {
-  return (
-    <Input.Wrapper label={label}>
-      <SegmentedControl fullWidth {...props} />
-    </Input.Wrapper>
-  );
 }
 
 export function ProfileCard() {
@@ -47,11 +37,15 @@ function ProfileForm({ profile }: { profile: Profile }) {
     initialValues: {
       ...profile,
       height_cm: profile.height_m ? Math.round(profile.height_m * 1000) / 10 : ("" as number | string),
+      max_hr_bpm: profile.max_hr ?? ("" as number | string),
+      birth_date_text: profile.birth_date ?? "",
     },
     validate: {
       display_name: (value) => (value.trim() ? null : "Enter your name"),
       height_cm: (value) =>
         value === "" || (Number(value) > 50 && Number(value) < 280) ? null : "Height in centimetres",
+      max_hr_bpm: (value) =>
+        value === "" || (Number(value) >= 100 && Number(value) <= 250) ? null : "Between 100 and 250",
     },
   });
   const height = form.values.height_cm;
@@ -59,17 +53,20 @@ function ProfileForm({ profile }: { profile: Profile }) {
   return (
     <Card withBorder>
       <form
-        onSubmit={form.onSubmit(({ height_cm, ...values }) =>
+        onSubmit={form.onSubmit(({ height_cm, max_hr_bpm, birth_date_text, ...values }) =>
           save.mutate(
             {
               display_name: values.display_name.trim(),
               height_m: height_cm === "" ? null : Number(height_cm) / 100,
+              max_hr: max_hr_bpm === "" ? null : Number(max_hr_bpm),
+              birth_date: birth_date_text || null,
               timezone: values.timezone,
               distance_unit: values.distance_unit,
               weight_unit: values.weight_unit,
               lifting_unit: values.lifting_unit,
               temperature_unit: values.temperature_unit,
               week_start: values.week_start,
+              weather_lookup: values.weather_lookup,
             },
             { onSuccess: () => notifications.show({ message: "Profile saved" }) },
           ),
@@ -86,6 +83,22 @@ function ProfileForm({ profile }: { profile: Profile }) {
               min={0}
               decimalScale={1}
               {...form.getInputProps("height_cm")}
+            />
+          </SimpleGrid>
+          <SimpleGrid cols={2}>
+            <NumberInput
+              label="Max heart rate"
+              description="For heart-rate zones"
+              min={100}
+              max={250}
+              allowDecimal={false}
+              {...form.getInputProps("max_hr_bpm")}
+            />
+            <TextInput
+              label="Birth date"
+              description="Estimates max HR if unset"
+              type="date"
+              {...form.getInputProps("birth_date_text")}
             />
           </SimpleGrid>
           <Select
@@ -138,6 +151,11 @@ function ProfileForm({ profile }: { profile: Profile }) {
               {...form.getInputProps("week_start")}
             />
           </SimpleGrid>
+          <Switch
+            label="Look up the weather for activities with a route"
+            description="Sends the area where you started, rounded to about 10 km, and the time to Open-Meteo"
+            {...form.getInputProps("weather_lookup", { type: "checkbox" })}
+          />
           <Button type="submit" loading={save.isPending}>
             Save
           </Button>

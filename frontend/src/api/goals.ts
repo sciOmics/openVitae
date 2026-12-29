@@ -7,6 +7,7 @@ import {
   type MilestoneInput,
   type MilestoneUpdate,
 } from "./client";
+import { martialArtsKey } from "./insights";
 
 // Progress is derived from activities, workouts, measurements and races, so goals are
 // refetched whenever they're shown rather than invalidated by every change to those.
@@ -62,7 +63,7 @@ export function useMilestones() {
 }
 
 export function useCreateMilestone() {
-  const onSuccess = useRefresh(milestonesKey);
+  const onSuccess = useRefresh(milestonesKey, martialArtsKey);
   return useMutation({
     mutationFn: (body: MilestoneInput) => unwrap(api.POST("/api/v1/milestones", { body })),
     onSuccess,
@@ -70,7 +71,7 @@ export function useCreateMilestone() {
 }
 
 export function useUpdateMilestone() {
-  const onSuccess = useRefresh(milestonesKey);
+  const onSuccess = useRefresh(milestonesKey, martialArtsKey);
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: MilestoneUpdate }) =>
       unwrap(
@@ -84,7 +85,7 @@ export function useUpdateMilestone() {
 }
 
 export function useDeleteMilestone() {
-  const onSuccess = useRefresh(milestonesKey);
+  const onSuccess = useRefresh(milestonesKey, martialArtsKey);
   return useMutation({
     mutationFn: (id: string) =>
       unwrap(

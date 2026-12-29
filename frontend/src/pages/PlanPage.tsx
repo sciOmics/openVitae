@@ -20,16 +20,18 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { IconChevronDown, IconFlag, IconPencil, IconPlus, IconRepeat } from "@tabler/icons-react";
+import { IconChevronDown, IconFlag, IconPencil, IconPlus, IconRepeat, IconSparkles } from "@tabler/icons-react";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import { useActivities, useActivityTypes } from "../api/activities";
 import type { Activity, PlannedWorkout, ScheduleSlot } from "../api/client";
+import { useCoachSettings } from "../api/coach";
 import { usePlannedWorkouts, usePlans, useRaces, useSchedule } from "../api/planning";
 import { useTemplates } from "../api/strength";
 import { ActivitiesTabs } from "../components/activities/ActivitiesTabs";
 import { ActivityIcon } from "../components/activities/ActivityIcon";
 import { PlanFormModal } from "../components/planning/PlanFormModal";
+import { DraftPlanModal } from "../components/planning/DraftPlanModal";
 import { PlannedFormModal } from "../components/planning/PlannedFormModal";
 import { PlannedRow } from "../components/planning/PlannedRow";
 import { ScheduledRow } from "../components/planning/ScheduledRow";
@@ -271,6 +273,8 @@ export function PlanPage() {
     opened: false,
     editing: false,
   });
+  const [drafting, setDrafting] = useState(false);
+  const coach = useCoachSettings();
 
   const thisWeek = weekStartOf(todayIso(), units.weekStart);
   const plan = plans.data?.find((p) => p.id === planId);
@@ -310,9 +314,16 @@ export function PlanPage() {
       <Stack>
         <Group justify="space-between">
           <Title order={2}>Plan</Title>
-          <Button leftSection={<IconPlus size={18} />} onClick={() => openPlanned(null)}>
-            Plan workout
-          </Button>
+          <Group gap="xs">
+            {coach.data?.configured && (
+              <Button variant="default" leftSection={<IconSparkles size={18} />} onClick={() => setDrafting(true)}>
+                Draft
+              </Button>
+            )}
+            <Button leftSection={<IconPlus size={18} />} onClick={() => openPlanned(null)}>
+              Plan workout
+            </Button>
+          </Group>
         </Group>
         <ActivitiesTabs value="/plan" />
 
@@ -448,6 +459,7 @@ export function PlanPage() {
         )}
       </Stack>
 
+      <DraftPlanModal opened={drafting} planId={planId} onClose={() => setDrafting(false)} />
       <PlannedFormModal
         opened={plannedModal.opened}
         planned={plannedModal.planned}

@@ -1,0 +1,61 @@
+# Workouts
+
+Strength training in openVitae starts from **templates**: the sets you plan to do, in order. You start one at the gym, fill in what you actually did as you go, and finish. The workout is saved as an activity with all its sets, and your progress builds from there.
+
+## The exercise library
+
+**Workouts → Exercise library** holds every exercise your templates can use. A new account starts with nearly seventy common ones. For each exercise, you can set:
+
+- **How the load is counted:** a weight (one bar, or each of a pair of dumbbells or kettlebells), a level (a cable stack's pin or a band), or no load (bodyweight).
+- **What a set counts:** repetitions or time, done once or on each side.
+- **The muscles it works:** the main ones, and those that help. This drives the sets-per-muscle view under Trends.
+- **A unit of its own:** for example kilograms for kettlebells, even if you lift in pounds.
+
+Add your own exercises here too. An exercise you no longer use can be archived, which keeps its history.
+
+## Templates
+
+<img src="images/template.png" width="300" alt="Editing a template: its name, type, rotation group and sets in order">
+
+**Workouts → New template** creates one. A template is a list of sets, done top to bottom: **each line is one set**. For three sets of bench press, add bench press three times. Each line can carry a target: repetitions or a time, a weight (in kilograms or pounds) or a level, and a note.
+
+The **rotation group** lets templates take turns. Put "Upper" and "Lower" in the same group, and the one you did least recently is marked **Up next**. The big **Start** button on Home always starts it.
+
+## Logging a workout
+
+<img src="images/workouts.png" width="300" alt="The Workouts screen with a template marked Up next">
+
+Start a template from Home or from **Workouts → Start**. Choose **Empty workout** to build one as you go.
+
+<img src="images/workout-session.png" width="300" alt="A workout in progress: each set with its target, reps and weight">
+
+Each set shows its target. Enter what you did, then tap the check mark to mark the set done. The **⋯** menu on a set has **Add another set of this** and **Remove**. **Add exercise** at the bottom adds an exercise from the library.
+
+There are two ways to work through a workout:
+
+- **All sets:** every set on one screen, to fill in in any order.
+- **Follow along:** one set at a time, with a countdown for timed sets (left then right for sets done on each side) and an optional sound.
+
+When you're done, choose an effort from 1 (very easy) to 10 (all out), add a note if you like, and tap **Finish workout**. Sets you didn't mark done are left out; openVitae asks first. **Discard** throws the workout away.
+
+### Without a connection
+
+The workout is saved on your phone after every change, so a gym without reception is no problem. You can also start one there: templates and exercises are kept on the phone, and a template starts from its targets when what you did last time can't be fetched. If your phone is offline when you finish, the workout is saved by itself once it's back online. If the server can't be reached, tap **Finish workout** again later. Either way, the workout ends when you first tapped Finish, nothing is lost, and nothing is saved twice. If you leave the workout screen, Home offers to **Resume** it.
+
+### Fixing a workout later
+
+Open the workout from **Activities** and choose **Edit sets** to correct weights, repetitions or the sets themselves.
+
+## Your progress
+
+<img src="images/strength-trends.png" width="300" alt="Strength trends: weeks in a row, workouts a week, and sets per week">
+
+**Workouts → Trends** shows:
+
+- how many weeks in a row you've trained, and how many workouts a week on average;
+- sets per week overall and by kind (push, pull, legs, core);
+- sets per muscle, where a set counts once for its exercise's main muscles and half for the muscles that help.
+
+Open an exercise from the library, or from a workout's sets, to see its history: your best sets, your estimated one-rep maximum over time, and your personal records.
+
+Lift goals ("bench press 80 kg") use the same estimated one-rep maximum; see [Goals](plans-races-and-goals.md#goals).

@@ -5,12 +5,12 @@ import {
   Center,
   Chip,
   Container,
+  Grid,
   Group,
   Loader,
   NumberInput,
   ScrollArea,
   SegmentedControl,
-  SimpleGrid,
   Stack,
   Table,
   Text,
@@ -23,7 +23,12 @@ import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import type { Metric, SeriesPoint } from "../api/client";
 import { useGoals } from "../api/goals";
-import { useCreateMeasurements, useMeasurementSeries, useMetrics } from "../api/measurements";
+import {
+  useLogMeasurements,
+  useMeasurementSeries,
+  useMeasurementSummary,
+  useMetrics,
+} from "../api/measurements";
 import { useProfile } from "../api/profile";
 import { MetricChart } from "../components/body/MetricChart";
 import { MetricSummary } from "../components/body/MetricSummary";
@@ -43,7 +48,7 @@ const RANGES = [
 
 /** Weight and body fat from one step on the scale, saved together. */
 function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
-  const create = useCreateMeasurements();
+  const create = useLogMeasurements();
   const weight = metricDisplay("body_weight", weightUnit);
   const form = useForm({
     mode: "controlled",
@@ -64,11 +69,22 @@ function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
       },
       values.bodyFat !== "" && { metric: "body_fat", value: Number(values.bodyFat) },
     ].filter((r): r is { metric: string; value: number } => Boolean(r));
+    const label = [
+      values.weight !== "" && `${values.weight} ${weight.unit}`,
+      values.bodyFat !== "" && `${values.bodyFat}% body fat`,
+    ]
+      .filter(Boolean)
+      .join(", ");
     create.mutate(
-      readings.map((r) => ({ ...r, date: values.date, time, timezone })),
       {
-        onSuccess: () => {
-          notifications.show({ message: "Weigh-in saved" });
+        readings: readings.map((r) => ({ ...r, date: values.date, time, timezone })),
+        label: `Weigh-in: ${label}`,
+      },
+      {
+        onSuccess: ({ kept }) => {
+          notifications.show({
+            message: kept ? "Weigh-in saved on this phone: it's sent once you're back online" : "Weigh-in saved",
+          });
           form.setValues({ weight: "", bodyFat: "" });
         },
       },
@@ -81,23 +97,30 @@ function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
         <Stack gap="sm">
           <Text fw={600}>Weigh-in</Text>
           {create.isError && <Alert color="red">{create.error.message}</Alert>}
-          <SimpleGrid cols={3} spacing="xs">
-            <NumberInput
-              label={`Weight (${weight.unit})`}
-              decimalScale={1}
-              inputMode="decimal"
-              hideControls
-              {...form.getInputProps("weight")}
-            />
-            <NumberInput
-              label="Body fat (%)"
-              decimalScale={1}
-              inputMode="decimal"
-              hideControls
-              {...form.getInputProps("bodyFat")}
-            />
-            <TextInput label="Date" type="date" {...form.getInputProps("date")} />
-          </SimpleGrid>
+          {/* On a phone the date gets a row of its own: a third of the width is too narrow. */}
+          <Grid gap="xs">
+            <Grid.Col span={{ base: 6, xs: 4 }}>
+              <NumberInput
+                label={`Weight (${weight.unit})`}
+                decimalScale={1}
+                inputMode="decimal"
+                hideControls
+                {...form.getInputProps("weight")}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 6, xs: 4 }}>
+              <NumberInput
+                label="Body fat (%)"
+                decimalScale={1}
+                inputMode="decimal"
+                hideControls
+                {...form.getInputProps("bodyFat")}
+              />
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, xs: 4 }}>
+              <TextInput label="Date" type="date" {...form.getInputProps("date")} />
+            </Grid.Col>
+          </Grid>
           <Button type="submit" loading={create.isPending}>
             Save weigh-in
           </Button>
@@ -175,6 +198,7 @@ export function BodyPage() {
   const [editing, setEditing] = useState<SeriesPoint | null>(null);
   const series = useMeasurementSeries(metricKey);
   const goals = useGoals();
+  const summary = useMeasurementSummary();
 
   if (!metrics.data || !units.ready) {
     return (
@@ -184,6 +208,11 @@ export function BodyPage() {
     );
   }
   const metric = metrics.data.find((m) => m.key === metricKey)!;
+  // Numbers a watch records (sleep, steps…) are offered once there are readings of them.
+  const withReadings = new Set(summary.data?.map((s) => s.metric));
+  const offered = metrics.data.filter(
+    (m) => m.key === metricKey || (!m.archived && (!m.device || withReadings.has(m.key))),
+  );
   const display = metricDisplay(metricKey, units.mass);
   // The nearest open goal for this measurement, drawn on the chart.
   const goal = goals.data?.find(
@@ -210,7 +239,7 @@ export function BodyPage() {
           <ScrollArea type="never">
             <Chip.Group value={metricKey} onChange={(value) => setMetricKey(value as string)}>
               <Group gap="xs" wrap="nowrap">
-                {metrics.data.filter((m) => !m.archived || m.key === metricKey).map((m) => (
+                {offered.map((m) => (
                   <Chip key={m.key} value={m.key} size="sm">
                     {m.name}
                   </Chip>

@@ -20,33 +20,53 @@ MassUnit = Literal["kg", "lb"]
 TemperatureUnit = Literal["c", "f"]
 WeekStart = Literal["monday", "sunday"]
 Height = Annotated[float, Field(gt=0.5, lt=2.8, description="Metres")]
+MaxHeartRate = Annotated[int, Field(ge=100, le=250, description="Beats per minute")]
 DisplayName = Annotated[str, Field(min_length=1, max_length=128)]
+CalorieTarget = Annotated[int, Field(ge=500, le=10_000, description="kcal a day")]
+GramsTarget = Annotated[float, Field(gt=0, le=1000, description="Grams a day")]
+TARGETS = ("calorie_target", "protein_target_g", "carbs_target_g", "fat_target_g")
 # Fields a PATCH may set to null; the rest can be changed but not cleared.
-CLEARABLE = frozenset({"height_m", "birth_date"})
+CLEARABLE = frozenset({"height_m", "birth_date", "max_hr", *TARGETS})
 
 
 class ProfileOut(BaseModel):
     display_name: str
     height_m: float | None
     birth_date: dt.date | None
+    max_hr: int | None
     timezone: str
     distance_unit: DistanceUnit
     weight_unit: MassUnit
     lifting_unit: MassUnit
     temperature_unit: TemperatureUnit
     week_start: WeekStart
+    weather_lookup: bool
+    # Daily food targets.
+    calorie_target: int | None
+    protein_target_g: float | None
+    carbs_target_g: float | None
+    fat_target_g: float | None
+    # Whether the welcome steps after setup are done (or skipped).
+    onboarded: bool
 
 
 class ProfileUpdate(BaseModel):
     display_name: DisplayName | None = None
     height_m: Height | None = None
     birth_date: dt.date | None = None
+    max_hr: MaxHeartRate | None = None
     timezone: TimeZoneName | None = None
     distance_unit: DistanceUnit | None = None
     weight_unit: MassUnit | None = None
     lifting_unit: MassUnit | None = None
     temperature_unit: TemperatureUnit | None = None
     week_start: WeekStart | None = None
+    weather_lookup: bool | None = None
+    calorie_target: CalorieTarget | None = None
+    protein_target_g: GramsTarget | None = None
+    carbs_target_g: GramsTarget | None = None
+    fat_target_g: GramsTarget | None = None
+    onboarded: bool | None = None
 
 
 def new_profile(user: User, timezone: str | None = None) -> Profile:
@@ -73,12 +93,16 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         display_name=user.display_name,
         height_m=profile.height_m,
         birth_date=profile.birth_date,
+        max_hr=profile.max_hr,
         timezone=profile.timezone,
         distance_unit=profile.distance_unit,
         weight_unit=profile.weight_unit,
         lifting_unit=profile.lifting_unit,
         temperature_unit=profile.temperature_unit,
         week_start=profile.week_start,
+        weather_lookup=profile.weather_lookup,
+        **{name: getattr(profile, name) for name in TARGETS},
+        onboarded=profile.onboarded,
     )
 
 

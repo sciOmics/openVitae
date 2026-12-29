@@ -1,38 +1,94 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { useAuthStatus } from "./api/auth";
 import { AppLayout } from "./components/AppLayout";
 import { FullPageError, FullPageLoader } from "./components/FullPageStatus";
+import { restoreKeptCopy } from "./lib/offlineCache";
 import { ActivitiesPage } from "./pages/ActivitiesPage";
-import { ActivityFormPage } from "./pages/ActivityFormPage";
-import { ExerciseProgressPage } from "./pages/ExerciseProgressPage";
-import { ExercisesPage } from "./pages/ExercisesPage";
-import { FuelPage } from "./pages/FuelPage";
-import { GearPage } from "./pages/GearPage";
-import { GoalsPage } from "./pages/GoalsPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MorePage } from "./pages/MorePage";
-import { PlanPage } from "./pages/PlanPage";
-import { RacesPage } from "./pages/RacesPage";
-import { SchedulePage } from "./pages/SchedulePage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
-import { SupplementsPage } from "./pages/SupplementsPage";
-import { SymptomsPage } from "./pages/SymptomsPage";
-import { TemplateEditorPage } from "./pages/TemplateEditorPage";
-import { WorkoutSessionPage } from "./pages/WorkoutSessionPage";
 import { WorkoutsPage } from "./pages/WorkoutsPage";
 
-// Loaded on first visit: it carries the charting library, which most screens don't need.
+// Loaded on first visit, so the app has less to read when it starts (the offline cache keeps them
+// all). The tabs' own screens, sign-in and setup come with the start.
+const ActivityFormPage = lazy(() =>
+  import("./pages/ActivityFormPage").then((m) => ({ default: m.ActivityFormPage })),
+);
+const ExerciseProgressPage = lazy(() =>
+  import("./pages/ExerciseProgressPage").then((m) => ({ default: m.ExerciseProgressPage })),
+);
+const ExercisesPage = lazy(() =>
+  import("./pages/ExercisesPage").then((m) => ({ default: m.ExercisesPage })),
+);
+const FuelPage = lazy(() => import("./pages/FuelPage").then((m) => ({ default: m.FuelPage })));
+const GearPage = lazy(() => import("./pages/GearPage").then((m) => ({ default: m.GearPage })));
+const GoalsPage = lazy(() => import("./pages/GoalsPage").then((m) => ({ default: m.GoalsPage })));
+const PlanPage = lazy(() => import("./pages/PlanPage").then((m) => ({ default: m.PlanPage })));
+const RacesPage = lazy(() => import("./pages/RacesPage").then((m) => ({ default: m.RacesPage })));
+const RecordsPage = lazy(() => import("./pages/RecordsPage").then((m) => ({ default: m.RecordsPage })));
+const WeeklyReportPage = lazy(() =>
+  import("./pages/WeeklyReportPage").then((m) => ({ default: m.WeeklyReportPage })),
+);
+const SchedulePage = lazy(() => import("./pages/SchedulePage").then((m) => ({ default: m.SchedulePage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const SupplementsPage = lazy(() =>
+  import("./pages/SupplementsPage").then((m) => ({ default: m.SupplementsPage })),
+);
+const SymptomPage = lazy(() => import("./pages/SymptomPage").then((m) => ({ default: m.SymptomPage })));
+const SymptomsPage = lazy(() => import("./pages/SymptomsPage").then((m) => ({ default: m.SymptomsPage })));
+const TemplateEditorPage = lazy(() =>
+  import("./pages/TemplateEditorPage").then((m) => ({ default: m.TemplateEditorPage })),
+);
+const WorkoutSessionPage = lazy(() =>
+  import("./pages/WorkoutSessionPage").then((m) => ({ default: m.WorkoutSessionPage })),
+);
 const BodyPage = lazy(() => import("./pages/BodyPage").then((m) => ({ default: m.BodyPage })));
+const EnergyPage = lazy(() => import("./pages/EnergyPage").then((m) => ({ default: m.EnergyPage })));
+const FoodPage = lazy(() => import("./pages/FoodPage").then((m) => ({ default: m.FoodPage })));
+const RecipesPage = lazy(() => import("./pages/RecipesPage").then((m) => ({ default: m.RecipesPage })));
+const WelcomePage = lazy(() => import("./pages/WelcomePage").then((m) => ({ default: m.WelcomePage })));
+const CoachPage = lazy(() => import("./pages/CoachPage").then((m) => ({ default: m.CoachPage })));
+const ChartsPage = lazy(() => import("./pages/ChartsPage").then((m) => ({ default: m.ChartsPage })));
+const MartialArtsPage = lazy(() =>
+  import("./pages/MartialArtsPage").then((m) => ({ default: m.MartialArtsPage })),
+);
+const RunningPage = lazy(() =>
+  import("./pages/RunningPage").then((m) => ({ default: m.RunningPage })),
+);
+const StrengthTrendsPage = lazy(() =>
+  import("./pages/StrengthTrendsPage").then((m) => ({ default: m.StrengthTrendsPage })),
+);
+const InsightsPage = lazy(() =>
+  import("./pages/InsightsPage").then((m) => ({ default: m.InsightsPage })),
+);
+const ActivityPage = lazy(() =>
+  import("./pages/ActivityPage").then((m) => ({ default: m.ActivityPage })),
+);
 
 /** Picks which screens are reachable: first-run setup, sign-in, or the app itself. */
 export function App() {
   const status = useAuthStatus();
+  const queryClient = useQueryClient();
+  // No answer from the server (offline, or it can't be reached): show what's kept on this
+  // device instead, if there's anything.
+  const unreachable = !status.data && (status.isError || status.fetchStatus === "paused");
+  const keptCopy = useQuery({
+    queryKey: ["kept-copy"],
+    queryFn: () => restoreKeptCopy(queryClient).then(() => true),
+    enabled: unreachable,
+    networkMode: "always",
+    staleTime: Infinity,
+    retry: false,
+  });
 
-  if (status.isPending) return <FullPageLoader />;
-  if (status.isError) return <FullPageError error={status.error} onRetry={status.refetch} />;
+  if (!status.data) {
+    if (!unreachable || keptCopy.isFetching) return <FullPageLoader />;
+    const error = status.error ?? new Error("No connection, and nothing kept on this phone yet.");
+    return <FullPageError error={error} onRetry={status.refetch} />;
+  }
 
   const { setup_required: setupRequired, user } = status.data;
 
@@ -58,13 +114,25 @@ export function App() {
     <Routes>
       <Route element={<AppLayout user={user} />}>
         <Route index element={<HomePage user={user} />} />
+        <Route path="welcome" element={<WelcomePage />} />
         <Route path="activities" element={<ActivitiesPage />} />
         <Route path="activities/new" element={<ActivityFormPage />} />
-        <Route path="activities/:activityId" element={<ActivityFormPage />} />
+        <Route path="activities/:activityId" element={<ActivityPage />} />
+        <Route path="activities/:activityId/edit" element={<ActivityFormPage />} />
         <Route path="plan" element={<PlanPage />} />
         <Route path="plan/schedule" element={<SchedulePage />} />
         <Route path="races" element={<RacesPage />} />
+        <Route path="records" element={<RecordsPage />} />
+        <Route path="running" element={<RunningPage />} />
+        <Route path="martial-arts" element={<MartialArtsPage />} />
+        <Route path="charts" element={<ChartsPage />} />
+        <Route path="coach" element={<CoachPage />} />
+        <Route path="food" element={<FoodPage />} />
+        <Route path="food/balance" element={<EnergyPage />} />
+        <Route path="food/recipes" element={<RecipesPage />} />
+        <Route path="report" element={<WeeklyReportPage />} />
         <Route path="goals" element={<GoalsPage />} />
+        <Route path="insights" element={<InsightsPage />} />
         <Route path="workouts" element={<WorkoutsPage />} />
         <Route path="workouts/session" element={<WorkoutSessionPage key="new" mode="new" />} />
         <Route
@@ -74,11 +142,13 @@ export function App() {
         <Route path="workouts/templates/new" element={<TemplateEditorPage />} />
         <Route path="workouts/templates/:templateId" element={<TemplateEditorPage />} />
         <Route path="workouts/exercises" element={<ExercisesPage />} />
+        <Route path="workouts/trends" element={<StrengthTrendsPage />} />
         <Route path="workouts/exercises/:exerciseId" element={<ExerciseProgressPage />} />
         <Route path="body" element={<BodyPage />} />
         <Route path="more" element={<MorePage />} />
         <Route path="supplements" element={<SupplementsPage />} />
         <Route path="symptoms" element={<SymptomsPage />} />
+        <Route path="symptoms/:symptomId" element={<SymptomPage />} />
         <Route path="gear" element={<GearPage />} />
         <Route path="fuel" element={<FuelPage />} />
         <Route path="settings" element={<SettingsPage />} />

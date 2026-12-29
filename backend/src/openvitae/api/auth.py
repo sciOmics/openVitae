@@ -17,6 +17,7 @@ from openvitae.api.deps import (
     CurrentUser,
     DbSession,
     OptionalAuthSession,
+    failure_key,
     require_password,
     too_many_attempts,
 )
@@ -24,9 +25,13 @@ from openvitae.api.profile import new_profile
 from openvitae.config import Settings
 from openvitae.models import User
 from openvitae.security import (
+    DEVICE_COOKIE,
     burn_password_check,
     hash_password,
+    known_device,
+    new_device_token,
     password_needs_rehash,
+    same_code,
     verify_password,
 )
 from openvitae.services.accounts import create_session, revoke_other_sessions, verify_second_factor
@@ -37,6 +42,8 @@ router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[BrowserOnly])
 # Holds a pending two-factor sign-in between the password step and the code step.
 TWO_FACTOR_COOKIE = "openvitae_2fa"
 TWO_FACTOR_COOKIE_PATH = "/api/v1/auth"
+# How long a browser is remembered as one that signed in (the most browsers keep a cookie).
+DEVICE_COOKIE_DAYS = 400
 
 Username = Annotated[str, Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")]
 NewPassword = Annotated[str, Field(min_length=12, max_length=1024)]
@@ -61,6 +68,8 @@ class AuthStatus(BaseModel):
 
 
 class SetupIn(BaseModel):
+    # From the server's log (see openvitae.main), so only whoever runs the server can set it up.
+    setup_code: Annotated[str, Field(max_length=64)]
     username: Username
     display_name: Annotated[str, Field(min_length=1, max_length=128)]
     password: NewPassword
@@ -111,6 +120,18 @@ def _sign_in(
         secure=settings.cookie_secure,
         samesite="lax",
     )
+    # This browser signed in as this user: from now on its failed attempts count on their own
+    # (see failure_key).
+    if not known_device(settings.secrets_dir, user.username, request.cookies.get(DEVICE_COOKIE)):
+        response.set_cookie(
+            DEVICE_COOKIE,
+            new_device_token(settings.secrets_dir, user.username),
+            max_age=DEVICE_COOKIE_DAYS * 86400,
+            path="/api",
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="strict",
+        )
     return LoginResult(user=UserOut.model_validate(user))
 
 
@@ -126,9 +147,19 @@ def auth_status(db: DbSession, auth: OptionalAuthSession) -> AuthStatus:
 def setup(
     body: SetupIn, request: Request, response: Response, db: DbSession, settings: AppSettings
 ) -> UserOut:
-    """Create the owner account. Only allowed while no account exists."""
+    """Create the owner account. Only allowed while no account exists, with the setup code."""
     if _has_users(db):
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Setup has already been completed")
+    by_ip = request.app.state.login_throttle_by_ip
+    ip = _client_ip(request)
+    if wait := by_ip.retry_after(ip):
+        raise too_many_attempts(wait)
+    if not same_code(body.setup_code, request.app.state.setup_code):
+        by_ip.record_failure(ip)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="Wrong setup code. It's in the server's log, written when it starts.",
+        )
     user = User(
         username=body.username.lower(),
         display_name=body.display_name.strip(),
@@ -149,8 +180,9 @@ def login(
     username = body.username.strip().lower()
     by_ip = request.app.state.login_throttle_by_ip
     by_user = request.app.state.login_throttle_by_user
-    ip = _client_ip(request)
-    if wait := max(by_ip.retry_after(ip) or 0, by_user.retry_after(username) or 0):
+    ip = failure_key(request, _client_ip(request), username)
+    user_key = failure_key(request, username, username)
+    if wait := max(by_ip.retry_after(ip) or 0, by_user.retry_after(user_key) or 0):
         raise too_many_attempts(wait)
 
     user = db.scalar(select(User).where(User.username == username))
@@ -158,7 +190,7 @@ def login(
         burn_password_check(body.password)
     if user is None or not verify_password(user.password_hash, body.password):
         by_ip.record_failure(ip)
-        by_user.record_failure(username)
+        by_user.record_failure(user_key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
 
     if password_needs_rehash(user.password_hash):
@@ -181,7 +213,7 @@ def login(
         return LoginResult(two_factor_required=True)
 
     by_ip.reset(ip)
-    by_user.reset(username)
+    by_user.reset(user_key)
     return _sign_in(db, user, request, response, settings)
 
 
@@ -202,19 +234,21 @@ def login_second_factor(
             status.HTTP_401_UNAUTHORIZED, detail="Sign-in timed out. Enter your password again."
         )
     throttle = request.app.state.two_factor_throttle
-    if wait := throttle.retry_after(pending.username):
+    user_key = failure_key(request, pending.username, pending.username)
+    if wait := throttle.retry_after(user_key):
         raise too_many_attempts(wait)
 
     user = db.get(User, pending.user_id)
     if user is None or not verify_second_factor(db, user, body.code, settings):
-        throttle.record_failure(pending.username)
+        throttle.record_failure(user_key)
         challenges.record_failure(token)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect code")
 
     challenges.discard(token)
-    throttle.reset(pending.username)
-    request.app.state.login_throttle_by_ip.reset(_client_ip(request))
-    request.app.state.login_throttle_by_user.reset(pending.username)
+    throttle.reset(user_key)
+    ip = failure_key(request, _client_ip(request), pending.username)
+    request.app.state.login_throttle_by_ip.reset(ip)
+    request.app.state.login_throttle_by_user.reset(user_key)
     response.delete_cookie(
         TWO_FACTOR_COOKIE,
         path=TWO_FACTOR_COOKIE_PATH,

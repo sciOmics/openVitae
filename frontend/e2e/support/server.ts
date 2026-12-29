@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { SETUP_CODE } from "./api";
 
 const FRONTEND_DIR = path.resolve(import.meta.dirname, "../..");
 const BACKEND_DIR = path.resolve(FRONTEND_DIR, "../backend");
@@ -49,6 +50,10 @@ export async function startServer(): Promise<Server> {
       OPENVITAE_PORT: "0",
       OPENVITAE_LOG_LEVEL: "info",
       OPENVITAE_SCHEDULER_ENABLED: "false",
+      OPENVITAE_SETUP_CODE: SETUP_CODE,
+      // Food lookups go to a closed port here: tests never reach Open Food Facts or USDA.
+      OPENVITAE_FOOD_LOOKUP_URL: "http://127.0.0.1:9",
+      OPENVITAE_USDA_URL: "http://127.0.0.1:9",
       // The tests use plain HTTP, where browsers (WebKit in particular) drop Secure cookies.
       OPENVITAE_COOKIE_SECURE: "false",
       PYTHONUNBUFFERED: "1",

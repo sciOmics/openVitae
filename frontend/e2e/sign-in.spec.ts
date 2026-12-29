@@ -1,18 +1,48 @@
-import { OWNER } from "./support/api";
+import { listMeasurements, OWNER, SETUP_CODE } from "./support/api";
 import { expect, test } from "./support/fixtures";
-import { signOut } from "./support/ui";
+import { chooseSegment, signOut } from "./support/ui";
 
 // This test creates the account itself, through the setup screen.
 test.use({ signedIn: false });
 
-test("first-run setup, signing out, and signing back in", async ({ page }) => {
+test("first-run setup, the welcome steps, signing out, and signing back in", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/setup$/);
+  await page.getByLabel("Setup code").fill(SETUP_CODE);
   await page.getByLabel("Your name").fill(OWNER.displayName);
   await page.getByLabel("Username").fill(OWNER.username);
   await page.getByLabel("Password", { exact: true }).fill(OWNER.password);
   await page.getByLabel("Repeat password").fill(OWNER.password);
   await page.getByRole("button", { name: "Create account" }).click();
+
+  // Units, a few facts, a goal, then where data comes from.
+  await expect(page.getByText("Step 1 of 4: How you measure")).toBeVisible();
+  await chooseSegment(page, "Distance", "Miles");
+  await chooseSegment(page, "Body weight", "lb");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText("Step 2 of 4: About you")).toBeVisible();
+  await page.getByLabel("Height (cm)").fill("178");
+  await page.getByLabel("Weight today (lb)").fill("181.4");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByText("Step 3 of 4: A goal")).toBeVisible();
+  await page.getByLabel("Body weight (lb)").fill("172");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("button", { name: "Import files" })).toBeVisible();
+  await page.getByRole("button", { name: "Finish" }).click();
+  await expect(page.getByRole("heading", { name: "Hello, Sam" })).toBeVisible();
+  const profile = await (await page.request.get("/api/v1/profile")).json();
+  expect([profile.distance_unit, profile.weight_unit, profile.height_m, profile.onboarded]).toEqual([
+    "mi",
+    "lb",
+    1.78,
+    true,
+  ]);
+  const [weight] = await listMeasurements(page.request, "body_weight");
+  expect(weight.value).toBeCloseTo(82.28, 2);
+  const goals = await (await page.request.get("/api/v1/goals")).json();
+  expect(goals.map((g: { title: string }) => g.title)).toEqual(["Body weight down to 172 lb"]);
+  // Done with: home stays home.
+  await page.reload();
   await expect(page.getByRole("heading", { name: "Hello, Sam" })).toBeVisible();
 
   await signOut(page);

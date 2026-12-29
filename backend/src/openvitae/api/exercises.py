@@ -20,6 +20,8 @@ from openvitae.api.strength_fields import (
     Implements,
     LoadKind,
     MassUnit,
+    Muscle,
+    Muscles,
 )
 from openvitae.models import Activity, Exercise, StrengthSet, TemplateItem
 from openvitae.services.exercises import ensure_library
@@ -40,6 +42,9 @@ class ExerciseIn(BaseModel):
     implements: Implements = 1
     # None follows the profile's lifting unit; set it for e.g. kettlebells sold in kg.
     default_unit: MassUnit | None = None
+    # The main muscles it trains, and those that help (a set counts half for them).
+    muscles: Muscles = []
+    secondary_muscles: Muscles = []
     notes: Notes | None = None
     archived: bool = False
 
@@ -53,6 +58,8 @@ class ExerciseUpdate(BaseModel):
     per_side: bool | None = None
     implements: Implements | None = None
     default_unit: MassUnit | None = None
+    muscles: Muscles | None = None
+    secondary_muscles: Muscles | None = None
     notes: Notes | None = None
     archived: bool | None = None
 
@@ -69,6 +76,8 @@ class ExerciseOut(BaseModel):
     per_side: bool
     implements: int
     default_unit: MassUnit | None
+    muscles: list[Muscle]
+    secondary_muscles: list[Muscle]
     notes: str | None
     archived: bool
 

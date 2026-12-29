@@ -1,12 +1,17 @@
+import logging
+import re
 from datetime import timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
+from openvitae import security
+from openvitae.main import create_app
 from openvitae.models import AuthSession
 from openvitae.models.base import utcnow
+from openvitae.security import DEVICE_COOKIE, LoginThrottle
 
-from .conftest import OWNER
+from .conftest import CSRF_HEADER, OWNER, SETUP_CODE, make_settings, migrated
 
 
 def login(client: TestClient, username: str = OWNER["username"], password: str = OWNER["password"]):
@@ -69,6 +74,83 @@ def test_repeated_failures_are_throttled(owner_client: TestClient):
     blocked = login(owner_client)  # even the right password is refused while throttled
     assert blocked.status_code == 429
     assert int(blocked.headers["retry-after"]) > 0
+
+
+def test_setup_needs_the_code_from_the_servers_log(client: TestClient):
+    wrong = client.post("/api/v1/auth/setup", json={**OWNER, "setup_code": "guess-guess"})
+    assert wrong.status_code == 403 and "server's log" in wrong.json()["detail"]
+    assert client.get("/api/v1/auth/status").json()["setup_required"] is True
+    for _ in range(9):
+        client.post("/api/v1/auth/setup", json={**OWNER, "setup_code": "guess-guess"})
+    assert client.post("/api/v1/auth/setup", json=OWNER).status_code == 429  # no more guessing
+    client.app.state.login_throttle_by_ip.reset("testclient")
+    typed = {**OWNER, "setup_code": SETUP_CODE.upper().replace("-", " ")}  # as copied by hand
+    assert client.post("/api/v1/auth/setup", json=typed).status_code == 201
+
+
+def test_without_a_setup_code_one_is_made_and_logged(tmp_path, caplog):
+    settings = migrated(make_settings(tmp_path / "data", setup_code=None))
+    app = create_app(settings)
+    with caplog.at_level(logging.WARNING, logger="openvitae.main"), TestClient(app) as client:
+        code = client.app.state.setup_code
+    assert re.fullmatch(r"[a-z2-9]{5}-[a-z2-9]{5}", code)
+    assert any(code in record.getMessage() for record in caplog.records)
+
+
+def elsewhere(client: TestClient, address: str) -> TestClient:
+    """A browser on another device, at another address, using the same server."""
+    return TestClient(
+        client.app, base_url="https://testserver", headers=CSRF_HEADER, client=(address, 4000)
+    )
+
+
+def test_someone_elses_guesses_cant_lock_out_a_known_device(owner_client: TestClient):
+    assert owner_client.cookies.get(DEVICE_COOKIE)  # signed in here before (at setup)
+    guesser = elsewhere(owner_client, "2001:db8::66")
+    for _ in range(10):
+        assert login(guesser, password="wrong password!").status_code == 401
+    assert login(guesser).status_code == 429  # that device is blocked, right password or not
+    # So is any device that hasn't signed in before, wherever it is...
+    assert login(elsewhere(owner_client, "2001:db8::77")).status_code == 429
+    # ...but not one that has.
+    assert login(owner_client).status_code == 200
+
+    # A known device's own failures still count, on their own.
+    for _ in range(10):
+        assert login(owner_client, password="wrong password!").status_code == 401
+    assert login(owner_client).status_code == 429
+
+
+def test_a_device_cookie_counts_only_as_made_for_its_account(owner_client: TestClient):
+    cookie = owner_client.cookies.get(DEVICE_COOKIE)
+    tries = (("owner", cookie.replace(".", ".0", 1), "::66"), ("someone", cookie, "::67"))
+    for name, value, address in tries:
+        guesser = elsewhere(owner_client, f"2001:db8{address}")
+        guesser.cookies.set(DEVICE_COOKIE, value, domain="testserver", path="/api")
+        for _ in range(10):  # a forged cookie, or a real one for another account
+            login(guesser, username=name, password="wrong password!")
+        # Counted with every other device, which is now blocked for that account.
+        assert login(elsewhere(owner_client, "2001:db8::77"), username=name).status_code == 429
+
+
+def test_the_throttle_forgets_what_it_no_longer_needs(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(security.time, "monotonic", lambda: now[0])
+    throttle = LoginThrottle(max_failures=2, window_seconds=60)
+    for n in range(50):
+        assert throttle.retry_after(f"nobody-{n}") is None  # asking keeps nothing
+    throttle.record_failure("guessed")
+    assert len(throttle._failures) == 1
+    now[0] += 61
+    assert throttle.retry_after("guessed") is None
+    assert throttle._failures == {}
+
+    monkeypatch.setattr(LoginThrottle, "SWEEP_ABOVE", 10)
+    for n in range(10):
+        throttle.record_failure(f"name-{n}")
+    now[0] += 61
+    throttle.record_failure("one-more")  # past the limit: the expired ones are dropped
+    assert list(throttle._failures) == ["one-more"]
 
 
 def test_state_changing_requests_need_the_csrf_header(owner_client: TestClient):

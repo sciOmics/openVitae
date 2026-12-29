@@ -307,3 +307,24 @@ def test_the_weekly_schedule_is_ordered_and_validated(owner_client: TestClient):
     assert kept["template_id"] is None
     assert c.delete(f"{url}/{lift['id']}").status_code == 204
     assert len(c.get(url).json()) == 2
+
+
+def test_a_race_keeps_its_fueling_plan(owner_client: TestClient):
+    c = owner_client
+    gel = c.post("/api/v1/fuel", json={"category": "gel", "name": "Gel", "carbs_g": 25}).json()
+    race = {"name": "Spring Half", "date": "2026-11-21", "distance_m": 21_097.5}
+    race = c.post("/api/v1/races", json=race).json()
+    assert race["fuel_plan"] is None
+    plan = {"products": [gel["id"]], "carbs_per_hour": 70, "caffeine_cap_mg": 200}
+    saved = c.patch(f"/api/v1/races/{race['id']}", json={"fuel_plan": plan}).json()
+    assert saved["fuel_plan"] == {**plan, "first_minute": 30, "expected_s": None}
+    listed = {r["id"]: r for r in c.get("/api/v1/races").json()}
+    assert listed[race["id"]]["fuel_plan"]["carbs_per_hour"] == 70
+    too_hungry = {"products": [gel["id"]], "carbs_per_hour": 400}
+    assert c.patch(f"/api/v1/races/{race['id']}", json={"fuel_plan": too_hungry}).status_code == 422
+    assert (
+        c.patch(f"/api/v1/races/{race['id']}", json={"fuel_plan": {"products": []}}).status_code
+        == 422
+    )
+    cleared = c.patch(f"/api/v1/races/{race['id']}", json={"fuel_plan": None}).json()
+    assert cleared["fuel_plan"] is None

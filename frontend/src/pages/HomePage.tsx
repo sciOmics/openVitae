@@ -13,9 +13,10 @@ import {
 } from "@mantine/core";
 import { IconBarbell, IconPlus, IconShieldLock } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { useActivities, useActivityTypes } from "../api/activities";
 import type { User } from "../api/client";
+import { useProfile } from "../api/profile";
 import { useTemplates } from "../api/strength";
 import { ActivityRow } from "../components/activities/ActivityRow";
 import { BodyTodayCard } from "../components/body/BodyTodayCard";
@@ -23,6 +24,7 @@ import { GearAlert } from "../components/gear/GearAlert";
 import { TodayCard } from "../components/planning/TodayCard";
 import { SupplementsTodayCard } from "../components/supplements/SupplementsTodayCard";
 import { useUnits } from "../hooks/useUnits";
+import { STARTED_AT } from "../lib/offlineCache";
 import { loadDraft } from "../lib/workoutDraft";
 
 export function HomePage({ user }: { user: User }) {
@@ -34,6 +36,13 @@ export function HomePage({ user }: { user: User }) {
   const templates = useTemplates();
   const upNext = templates.data?.find((t) => t.up_next && !t.archived);
   const [inProgress] = useState(() => loadDraft("new"));
+  const profile = useProfile();
+
+  // A new account goes through the welcome steps first (or skips them).
+  // Only on the server's word: a copy kept on the device may be from before the welcome steps.
+  if (profile.data && !profile.data.onboarded && profile.dataUpdatedAt >= STARTED_AT) {
+    return <Navigate to="/welcome" replace />;
+  }
 
   return (
     <Container size="sm" p={0}>

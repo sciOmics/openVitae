@@ -104,3 +104,33 @@ export function weekdayName(index: number, style: "long" | "short" = "long"): st
 export function formatShortDate(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
+
+/** How long ago a moment was: "just now", "5 min ago", "3 h ago", or its date after a day. */
+export function formatAgo(instant: string, now: Date = new Date()): string {
+  const then = new Date(instant);
+  const minutes = Math.round((now.getTime() - then.getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return then.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function plural(count: number, unit: string): string {
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+
+/** How long from one day to another, roughly: "today", "9 days", "3 weeks", "7 months",
+ * "1 year 3 months". */
+export function formatSpan(fromIso: string, toIso: string = todayIso()): string {
+  const days = Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days < 14) return plural(days, "day");
+  if (days < 56) return plural(Math.floor(days / 7), "week");
+  const [y1, m1, d1] = fromIso.split("-").map(Number);
+  const [y2, m2, d2] = toIso.split("-").map(Number);
+  const months = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+  if (months < 12) return plural(months, "month");
+  const years = Math.floor(months / 12);
+  return months % 12 ? `${plural(years, "year")} ${plural(months % 12, "month")}` : plural(years, "year");
+}

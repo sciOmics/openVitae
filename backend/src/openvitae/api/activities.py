@@ -16,12 +16,13 @@ from openvitae.api.common import (
     local_to_utc,
     utc_to_local_time,
 )
-from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
+from openvitae.api.deps import AppSettings, CurrentUser, DbSession, UserCatalog
 from openvitae.api.profile import get_profile
 from openvitae.catalog import Terrain, activity_types
 from openvitae.ids import uuid7
-from openvitae.models import Activity, Gear, StrengthSet, User
+from openvitae.models import Activity, ActivityStream, Gear, StrengthSet, User
 from openvitae.services.planning import link_activity
+from openvitae.services.recordings import file_paths, remove_files
 
 router = APIRouter(tags=["activities"], dependencies=[UserCatalog])
 
@@ -149,6 +150,9 @@ class ActivityOut(BaseModel):
     pace_s_per_km: float | None
     # Derived: number of strength sets logged with it.
     set_count: int
+    # Whether a device recorded samples (see /activities/{id}/stream), and a route among them.
+    has_stream: bool
+    has_route: bool
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -190,7 +194,8 @@ def _pace(activity: Activity) -> float | None:
     return seconds / (activity.distance_m / 1000)
 
 
-def activity_out(activity: Activity, set_count: int = 0) -> ActivityOut:
+def activity_out(activity: Activity, set_count: int = 0, route: bool | None = None) -> ActivityOut:
+    """``route`` is None without samples, else whether they include positions."""
     return ActivityOut(
         **{name: getattr(activity, name) for name in _PLAIN_FIELDS},
         id=activity.id,
@@ -203,6 +208,8 @@ def activity_out(activity: Activity, set_count: int = 0) -> ActivityOut:
         external_id=activity.external_id,
         pace_s_per_km=_pace(activity),
         set_count=set_count,
+        has_stream=route is not None,
+        has_route=bool(route),
         created_at=activity.created_at,
         updated_at=activity.updated_at,
     )
@@ -217,8 +224,22 @@ def _set_counts(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
     return dict(rows.all())
 
 
-def _out_one(db: Session, activity: Activity) -> ActivityOut:
-    return activity_out(activity, _set_counts(db, [activity.id]).get(activity.id, 0))
+def _routes(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, bool]:
+    """Activities with samples, and whether those include a route."""
+    rows = db.execute(
+        select(ActivityStream.activity_id, ActivityStream.has_route).where(
+            ActivityStream.activity_id.in_(ids)
+        )
+    )
+    return dict(rows.all())
+
+
+def activity_response(db: Session, activity: Activity) -> ActivityOut:
+    """One activity as the API returns it, with its derived counts."""
+    ids = [activity.id]
+    return activity_out(
+        activity, _set_counts(db, ids).get(activity.id, 0), _routes(db, ids).get(activity.id)
+    )
 
 
 def _check_gear(db: Session, user: User, gear_id: uuid.UUID | None) -> None:
@@ -250,8 +271,10 @@ def list_activities(
         Activity.local_date.desc(), Activity.start_at.desc().nulls_last(), Activity.id.desc()
     ).limit(limit)
     activities = list(db.scalars(query))
-    counts = _set_counts(db, [a.id for a in activities])
-    return [activity_out(a, counts.get(a.id, 0)) for a in activities]
+    ids = [a.id for a in activities]
+    counts = _set_counts(db, ids)
+    routes = _routes(db, ids)
+    return [activity_out(a, counts.get(a.id, 0), routes.get(a.id)) for a in activities]
 
 
 @router.post("/activities", status_code=status.HTTP_201_CREATED)
@@ -262,7 +285,7 @@ def create_activity(
         if existing.user_id != user.id:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="Id already in use")
         response.status_code = status.HTTP_200_OK  # a retried request
-        return _out_one(db, existing)
+        return activity_response(db, existing)
     _check_gear(db, user, body.gear_id)
     timezone = body.timezone or get_profile(db, user).timezone
     activity = Activity(
@@ -277,12 +300,12 @@ def create_activity(
     db.flush()
     link_activity(db, activity)
     db.commit()
-    return _out_one(db, activity)
+    return activity_response(db, activity)
 
 
 @router.get("/activities/{activity_id}")
 def read_activity(activity_id: uuid.UUID, user: CurrentUser, db: DbSession) -> ActivityOut:
-    return _out_one(db, get_owned(db, Activity, activity_id, user))
+    return activity_response(db, get_owned(db, Activity, activity_id, user))
 
 
 @router.patch("/activities/{activity_id}")
@@ -310,10 +333,16 @@ def update_activity(
         db.flush()
         link_activity(db, activity)
     db.commit()
-    return _out_one(db, activity)
+    return activity_response(db, activity)
 
 
 @router.delete("/activities/{activity_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_activity(activity_id: uuid.UUID, user: CurrentUser, db: DbSession) -> None:
-    db.delete(get_owned(db, Activity, activity_id, user))
+def delete_activity(
+    activity_id: uuid.UUID, user: CurrentUser, db: DbSession, settings: AppSettings
+) -> None:
+    """Deletes its laps, samples and original files too."""
+    activity = get_owned(db, Activity, activity_id, user)
+    paths = file_paths(db, activity.id)
+    db.delete(activity)
     db.commit()
+    remove_files(settings.files_dir, paths)

@@ -8,8 +8,13 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
-def create_backup(db_path: Path, backups_dir: Path, label: str) -> Path:
-    """Write a snapshot of the database to ``backups_dir`` and return its path."""
+def create_backup(db_path: Path, backups_dir: Path, label: str, lean: bool = False) -> Path:
+    """Write a snapshot of the database to ``backups_dir`` and return its path.
+
+    A ``lean`` one leaves out the samples of recordings whose original files are kept in the
+    data folder: they're most of the database, and the server rebuilds them from those files
+    after such a backup is restored (see services.recordings.rebuild_samples).
+    """
     backups_dir.mkdir(parents=True, exist_ok=True)
     stem = f"openvitae-{label}-{datetime.now():%Y%m%d-%H%M%S}"
     target = backups_dir / f"{stem}.db"
@@ -24,6 +29,14 @@ def create_backup(db_path: Path, backups_dir: Path, label: str) -> Path:
         connection.execute("VACUUM INTO ?", (str(target),))
     finally:
         connection.close()
+    if lean:
+        copy = sqlite3.connect(target)
+        try:
+            copy.execute("UPDATE activity_streams SET data = x'' WHERE file_id IS NOT NULL")
+            copy.commit()
+            copy.execute("VACUUM")
+        finally:
+            copy.close()
     logger.info("Database backup written to %s", target)
     return target
 

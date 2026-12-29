@@ -95,3 +95,33 @@ def test_use_is_recorded_and_there_is_a_limit(owner_client: TestClient):
     as_script(owner_client, "GET", "/api/v1/profile", made["token"])
     listed = {t["id"]: t for t in owner_client.get("/api/v1/tokens").json()}
     assert listed[made["id"]]["last_used_at"] is not None
+
+
+def test_assistant_tokens_get_kinds_of_data_and_only_reach_the_tools(owner_client: TestClient):
+    c = owner_client
+    kinds = {k["key"]: k["shared_at_first"] for k in c.get("/api/v1/tokens/kinds").json()}
+    assert kinds == {
+        "profile": True,
+        "training": True,
+        "body": True,
+        "symptoms": False,
+        "plans": True,
+        "food": False,
+    }
+    at_first = make_token(c, name="Claude", scope="assistant")
+    assert at_first["shared"] == ["profile", "training", "body", "plans"]
+    chosen = make_token(c, name="Claude", scope="assistant", shared=["training", "food"])
+    assert chosen["shared"] == ["training", "food"]
+    assert make_token(c, scope="read", shared=["food"])["shared"] is None  # only for assistants
+    unknown = {"name": "X", "password": PASSWORD, "scope": "assistant", "shared": ["secrets"]}
+    assert c.post("/api/v1/tokens", json=unknown).status_code == 422
+
+    refused = as_script(without_session(c), "GET", "/api/v1/activities", chosen["token"])
+    assert refused.status_code == 403 and "/mcp" in refused.json()["detail"]
+
+
+def test_wrong_passwords_for_a_token_count_toward_the_limit(owner_client: TestClient):
+    c = owner_client
+    for _ in range(10):
+        assert c.post("/api/v1/tokens", json={"name": "X", "password": "not it"}).status_code == 403
+    assert c.post("/api/v1/tokens", json={"name": "X", "password": PASSWORD}).status_code == 429

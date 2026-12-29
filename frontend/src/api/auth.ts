@@ -7,16 +7,32 @@ import {
   type PasswordChangeBody,
   type SetupBody,
 } from "./client";
+import { forgetKeptCopy, STARTED_AT } from "../lib/offlineCache";
+import { stopHere } from "./push";
 
 /** Every auth-related query key starts with this, so one invalidation refreshes them all. */
 export const authKey = ["auth"] as const;
 const statusKey = [...authKey, "status"] as const;
 
+// While the app shows what's kept on this device, how often to check for the server again.
+const RETRY_SERVER_MS = 30_000;
+
 /** Whether first-run setup is needed, and who (if anyone) is signed in. */
 export function useAuthStatus() {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: statusKey,
-    queryFn: () => unwrap(api.GET("/api/v1/auth/status")),
+    queryFn: async ({ queryKey }) => {
+      const status = await unwrap(api.GET("/api/v1/auth/status"));
+      // The server is back after the app showed the kept copy: fetch everything afresh.
+      const before = queryClient.getQueryState(queryKey);
+      if (before?.data && before.dataUpdatedAt < STARTED_AT) {
+        void queryClient.invalidateQueries({ predicate: (query) => query.queryKey !== queryKey });
+      }
+      return status;
+    },
+    refetchInterval: (query) =>
+      query.state.data && query.state.dataUpdatedAt < STARTED_AT ? RETRY_SERVER_MS : false,
   });
 }
 
@@ -24,7 +40,10 @@ export function useSetup() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SetupBody) => unwrap(api.POST("/api/v1/auth/setup", { body })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: statusKey }),
+    onSuccess: () => {
+      forgetKeptCopy();
+      return queryClient.invalidateQueries({ queryKey: statusKey });
+    },
   });
 }
 
@@ -34,7 +53,9 @@ export function useLogin() {
   return useMutation({
     mutationFn: (body: LoginBody) => unwrap(api.POST("/api/v1/auth/login", { body })),
     onSuccess: (result: LoginResult) => {
-      if (result.user) return queryClient.invalidateQueries({ queryKey: statusKey });
+      if (!result.user) return;
+      forgetKeptCopy();
+      return queryClient.invalidateQueries({ queryKey: statusKey });
     },
   });
 }
@@ -45,17 +66,28 @@ export function useLoginSecondFactor() {
   return useMutation({
     mutationFn: (code: string) =>
       unwrap(api.POST("/api/v1/auth/login/2fa", { body: { code } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: statusKey }),
+    onSuccess: () => {
+      forgetKeptCopy();
+      return queryClient.invalidateQueries({ queryKey: statusKey });
+    },
   });
 }
 
 export function useLogout() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => unwrap(api.POST("/api/v1/auth/logout")),
-    // Clear every cached response from the signed-in session and refetch what's on screen,
-    // including the auth status, which switches the app to the sign-in screen.
-    onSuccess: () => queryClient.resetQueries(),
+    mutationFn: async () => {
+      // The app's own notifications stop on this device; signing out doesn't wait long for it.
+      await Promise.race([stopHere().catch(() => {}), new Promise((done) => setTimeout(done, 5000))]);
+      return unwrap(api.POST("/api/v1/auth/logout"));
+    },
+    // Clear every cached response from the signed-in session, here and kept on the device, and
+    // refetch what's on screen, including the auth status, which switches the app to the
+    // sign-in screen.
+    onSuccess: () => {
+      forgetKeptCopy();
+      return queryClient.resetQueries();
+    },
   });
 }
 

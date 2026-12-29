@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  formatAgo,
+  formatSpan,
   formatWeekLabel,
   formatWeekRange,
   todayIso,
@@ -51,5 +53,28 @@ describe("dates", () => {
 
   it("uses the device's local date for today", () => {
     expect(todayIso(new Date(2026, 9, 9, 23, 30))).toBe("2026-10-09");
+  });
+});
+
+describe("formatAgo", () => {
+  const now = new Date("2026-10-09T12:00:00Z");
+  it("says how long ago, then the date", () => {
+    expect(formatAgo("2026-10-09T11:59:40Z", now)).toBe("just now");
+    expect(formatAgo("2026-10-09T11:35:00Z", now)).toBe("25 min ago");
+    expect(formatAgo("2026-10-09T08:50:00Z", now)).toBe("3 h ago");
+    expect(formatAgo("2026-10-07T08:00:00Z", now)).toMatch(/Oct\s*7|7\s*Oct/);
+  });
+});
+
+
+describe("formatSpan", () => {
+  it("counts days, then weeks, months and years", () => {
+    expect(formatSpan("2026-10-09", "2026-10-09")).toBe("today");
+    expect(formatSpan("2026-10-08", "2026-10-09")).toBe("1 day");
+    expect(formatSpan("2026-09-30", "2026-10-09")).toBe("9 days");
+    expect(formatSpan("2026-09-16", "2026-10-09")).toBe("3 weeks");
+    expect(formatSpan("2026-03-10", "2026-10-09")).toBe("6 months");
+    expect(formatSpan("2025-10-09", "2026-10-09")).toBe("1 year");
+    expect(formatSpan("2024-07-01", "2026-10-09")).toBe("2 years 3 months");
   });
 });

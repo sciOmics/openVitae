@@ -16,6 +16,9 @@ class Progress:
     # How far from the start value toward the target, from 0 to 1.
     fraction: float | None = None
     achieved_on: dt.date | None = None
+    # When the target would be reached at the rate of the last few weeks (not yet reached, and
+    # heading there).
+    projected_on: dt.date | None = None
 
 
 def toward(start: float, current: float, target: float, lower_is_better: bool) -> float:
@@ -50,6 +53,37 @@ def series_progress(
         fraction=toward(start_value, current, target, lower_is_better),
         achieved_on=next((day for day, value in after if meets(value)), None),
     )
+
+
+# The rate toward a target is measured over this many days (at least half of it).
+PROJECTION_WINDOW_DAYS = 28
+# Further away than this, a projection says more about noise than about progress.
+PROJECTION_LIMIT_DAYS = 730
+
+
+def projected_date(
+    points: Sequence[tuple[dt.date, float]], target: float, lower_is_better: bool
+) -> dt.date | None:
+    """When a smoothed series would reach ``target`` at its rate over the last four weeks;
+    None when it's already there, isn't heading there, or there's too little to tell."""
+    if len(points) < 2:
+        return None
+    last_day, last = points[-1]
+    if (last <= target) if lower_is_better else (last >= target):
+        return None
+    window_start = last_day - dt.timedelta(days=PROJECTION_WINDOW_DAYS)
+    earlier = [(day, value) for day, value in points if day <= window_start]
+    first_day, first = earlier[-1] if earlier else points[0]
+    days = (last_day - first_day).days
+    if days < PROJECTION_WINDOW_DAYS // 2:
+        return None
+    rate = (last - first) / days
+    if rate == 0:
+        return None
+    needed = (target - last) / rate
+    if needed <= 0 or needed > PROJECTION_LIMIT_DAYS:
+        return None
+    return last_day + dt.timedelta(days=round(needed + 0.4999))
 
 
 def running_best(

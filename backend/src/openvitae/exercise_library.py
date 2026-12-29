@@ -1,7 +1,8 @@
 """Starter exercises, copied into each new account's library (and editable there).
 
 Fields: name, category, equipment, load (weight | level | none), counts (reps | time | distance),
-per_side, implements (2 for a pair of dumbbells or kettlebells).
+per_side, implements (2 for a pair of dumbbells or kettlebells). STARTER_MUSCLES says what each
+trains: the main muscles, then those that help.
 """
 
 from typing import NamedTuple
@@ -91,3 +92,73 @@ STARTER_EXERCISES: list[Starter] = [
     Starter("Pigeon pose", "mobility", "bodyweight", load="none", counts="time", per_side=True),
     Starter("Lizard stretch", "mobility", "bodyweight", load="none", counts="time", per_side=True),
 ]
+
+# Name -> (main muscles, muscles that help). Stretches train nothing to count.
+STARTER_MUSCLES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    # Push
+    "Bench press": (("chest",), ("front_delts", "triceps")),
+    "Dumbbell bench press": (("chest",), ("front_delts", "triceps")),
+    "Incline dumbbell press": (("chest",), ("front_delts", "triceps")),
+    "Overhead press": (("front_delts",), ("side_delts", "triceps")),
+    "Dumbbell shoulder press": (("front_delts",), ("side_delts", "triceps")),
+    "Arnold press": (("front_delts",), ("side_delts", "triceps")),
+    "Lateral raise": (("side_delts",), ()),
+    "Front raise": (("front_delts",), ()),
+    "Chest fly": (("chest",), ("front_delts",)),
+    "Skull crusher": (("triceps",), ()),
+    "Triceps pushdown": (("triceps",), ()),
+    "Push-up": (("chest",), ("front_delts", "triceps")),
+    "Dip": (("chest", "triceps"), ("front_delts",)),
+    # Pull
+    "Pull-up": (("lats",), ("biceps", "upper_back")),
+    "Chin-up": (("lats",), ("biceps", "upper_back")),
+    "Barbell row": (("upper_back", "lats"), ("biceps", "rear_delts", "lower_back")),
+    "One-arm dumbbell row": (("lats", "upper_back"), ("biceps", "rear_delts")),
+    "Seated cable row": (("upper_back", "lats"), ("biceps", "rear_delts")),
+    "Lat pulldown": (("lats",), ("biceps", "upper_back")),
+    "Face pull": (("rear_delts",), ("upper_back",)),
+    "Cable upright row": (("side_delts",), ("traps",)),
+    "Reverse fly": (("rear_delts",), ("upper_back",)),
+    "Shrug": (("traps",), ()),
+    "Biceps curl": (("biceps",), ("forearms",)),
+    "Hammer curl": (("biceps",), ("forearms",)),
+    "Incline dumbbell curl": (("biceps",), ()),
+    "Dead hang": (("forearms",), ("lats",)),
+    "Wrist curl": (("forearms",), ()),
+    # Legs
+    "Back squat": (("quads", "glutes"), ("adductors", "lower_back")),
+    "Goblet squat": (("quads",), ("glutes", "adductors")),
+    "Deadlift": (("glutes", "hamstrings", "lower_back"), ("quads", "traps", "forearms")),
+    "Romanian deadlift": (("hamstrings", "glutes"), ("lower_back",)),
+    "Bulgarian split squat": (("quads", "glutes"), ("adductors",)),
+    "Lunge": (("quads", "glutes"), ("adductors",)),
+    "Step-up": (("quads", "glutes"), ()),
+    "Hip thrust": (("glutes",), ("hamstrings",)),
+    "Single-leg glute bridge": (("glutes",), ("hamstrings",)),
+    "Leg press": (("quads",), ("glutes",)),
+    "Hamstring curl": (("hamstrings",), ()),
+    "Calf raise": (("calves",), ()),
+    "Tibialis raise": (("shins",), ()),
+    "Farmer's carry": (("forearms", "traps"), ("abs",)),
+    # Core
+    "Plank": (("abs",), ()),
+    "Side plank": (("obliques",), ("abs",)),
+    "Sit-up": (("abs",), ()),
+    "Russian twist": (("obliques",), ("abs",)),
+    "Hanging leg raise": (("abs",), ("forearms",)),
+    "Windshield wiper": (("obliques",), ("abs",)),
+    "Dead bug": (("abs",), ()),
+    "Superman": (("lower_back",), ("glutes",)),
+    "Cable woodchop": (("obliques",), ("abs",)),
+    "Pallof press": (("obliques",), ("abs",)),
+    "Landmine rotation": (("obliques",), ("abs",)),
+    # Mobility and rehab
+    "Banded clamshell": (("hip_abductors",), ()),
+    "Banded lateral walk": (("hip_abductors",), ()),
+    "Banded ankle eversion": (("ankles_feet",), ()),
+    "Banded ankle inversion": (("ankles_feet",), ()),
+    "Banded ankle dorsiflexion": (("shins",), ()),
+    "Banded ankle plantar flexion": (("calves",), ()),
+    "Towel scrunch": (("ankles_feet",), ()),
+    "Single-leg balance": (("ankles_feet",), ()),
+}

@@ -41,6 +41,9 @@ def seed_everything(client: TestClient) -> None:
         "activity_id": run["id"],
     }
     race = client.post("/api/v1/races", json=race).json()
+    gel = client.post("/api/v1/fuel", json={"category": "gel", "name": "Race gel", "carbs_g": 22})
+    plan = {"products": [gel.json()["id"]], "carbs_per_hour": 65}
+    client.patch(f"/api/v1/races/{race['id']}", json={"fuel_plan": plan})
     block = {"name": "Marathon block", "goal_race_id": race["id"]}
     block = client.post("/api/v1/plans", json=block).json()
     in_block = {"plan_id": block["id"], "type": "run"}
@@ -67,10 +70,11 @@ def seed_everything(client: TestClient) -> None:
         "/api/v1/symptoms",
         json={"kind": "pain", "body_area": "Left knee", "severity": 3, "started_on": "2026-09-14"},
     )
-    client.post(
+    gel = client.post(
         "/api/v1/fuel",
         json={"category": "gel", "brand": "Trailfuel", "name": "Energy gel", "carbs_g": 25},
-    )
+    ).json()
+    client.post(f"/api/v1/activities/{run['id']}/fuel", json={"fuel_id": gel["id"], "minute": 45})
     client.post(
         "/api/v1/milestones",
         json={"date": "2026-03-01", "kind": "rank", "title": "Blue belt", "activity_type": "bjj"},
@@ -87,6 +91,18 @@ def seed_everything(client: TestClient) -> None:
     ).json()
     client.post(
         "/api/v1/supplements/intakes", json={"supplement_id": creatine["id"], "date": "2026-10-09"}
+    )
+    chart = {"series": ["measurement:body_weight", "training:distance:type:run"], "smoothing": 7}
+    client.post("/api/v1/charts", json={"name": "Weight and running", "spec": chart})
+    oats = {"name": "Rolled oats", "serving": "1/2 cup", "calories": 152, "protein_g": 5.4}
+    oats = client.post("/api/v1/foods", json=oats).json()
+    client.post(
+        "/api/v1/food-entries",
+        json={"date": "2026-10-09", "meal": "breakfast", "food_id": oats["id"], "servings": 2},
+    )
+    overnight = [{"food_id": oats["id"], "servings": 2}, {"name": "Milk", "calories": 122}]
+    client.post(
+        "/api/v1/recipes", json={"name": "Overnight oats", "makes": 2, "ingredients": overnight}
     )
 
 
@@ -193,6 +209,8 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     gear = fresh_client.get("/api/v1/gear").json()[0]
     assert gear["distance_m"] == pytest.approx(42380)
     # Plans keep their goal race, and the race-day plan stays fulfilled by the run.
+    (restored_race,) = fresh_client.get("/api/v1/races").json()
+    assert restored_race["fuel_plan"]["carbs_per_hour"] == 65
     (block,) = fresh_client.get("/api/v1/plans").json()
     assert (block["goal_race"]["name"], block["workout_count"]) == ("City Marathon", 2)
     planned = fresh_client.get("/api/v1/planned-workouts").json()
@@ -206,8 +224,22 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     assert goals["Bench 30 kg"]["exercise_id"] in fresh_names
     assert goals["Bench 30 kg"]["current"] is not None
     assert fresh_client.get("/api/v1/milestones").json()[0]["title"] == "Blue belt"
-    assert fresh_client.get("/api/v1/fuel").json()[0]["carbs_g"] == 25
+    fuel = {f["name"]: f for f in fresh_client.get("/api/v1/fuel").json()}
+    assert fuel["Energy gel"]["carbs_g"] == 25
     assert fresh_client.get("/api/v1/symptoms").json()[0]["body_area"] == "Left knee"
+    (chart,) = fresh_client.get("/api/v1/charts").json()
+    assert chart["spec"]["series"][1] == "training:distance:type:run"
+    fuel = fresh_client.get(f"/api/v1/activities/{run['id']}/fuel").json()
+    assert (fuel["items"][0]["minute"], fuel["totals"]["carbs_g"]) == (45, 25)
+    recipe, food = fresh_client.get("/api/v1/foods").json()  # by name
+    (eaten,) = fresh_client.get("/api/v1/food-entries", params={"start": "2026-10-09"}).json()
+    assert (eaten["food_id"], eaten["calories"]) == (food["id"], 304)
+    (restored,) = fresh_client.get("/api/v1/recipes").json()
+    assert (restored["id"], restored["makes"], restored["calories"]) == (recipe["id"], 2, 213)
+    assert [(i["food_id"], i["name"], i["calories"]) for i in restored["ingredients"]] == [
+        (food["id"], "Rolled oats", 304),
+        (None, "Milk", 122),
+    ]
 
     again = upload(fresh_client, "export.zip", archive).json()
     assert all(c["added"] == c["updated"] == 0 for c in again["tables"].values())
@@ -297,3 +329,65 @@ def test_an_import_cannot_touch_another_accounts_records(owner_client: TestClien
     result = upload(owner_client, "strength_sets.csv", write_csv(rows)).json()
     assert result["applied"] is False
     assert "another account" in result["errors"][0]["message"]
+
+
+def test_a_zip_that_unpacks_too_far_is_refused(owner_client: TestClient, monkeypatch):
+    from openvitae.services import portability
+
+    seed_everything(owner_client)
+    archive = export(owner_client)
+    monkeypatch.setattr(portability, "MAX_UNPACKED_BYTES", 1000)
+    for name in ("export.zip", "training.xlsx"):
+        refused = upload(owner_client, name, archive)
+        assert refused.status_code == 422
+        assert refused.json()["detail"].startswith("That file unpacks to more than")
+
+
+def test_a_damaged_zip_gets_a_reason_not_an_error(owner_client: TestClient):
+    def zipped(files: dict[str, bytes], method: int = zipfile.ZIP_STORED) -> bytes:
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", method) as archive:
+            for name, content in files.items():
+                archive.writestr(name, content)
+        return buffer.getvalue()
+
+    unreadable = zipped({"manifest.json": b"{not json", "activities.csv": b"id\n"})
+    refused = upload(owner_client, "export.zip", unreadable)
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "The .zip's manifest.json couldn't be read"
+    odd = zipped({"manifest.json": b'{"format": "openvitae-export", "version": "two"}'})
+    assert upload(owner_client, "export.zip", odd).status_code == 422
+
+    # A file in it that doesn't match its checksum, as after a broken download.
+    content = b"id,date,type\n" + b"0" * 2000
+    damaged = bytearray(zipped({"activities.csv": content}))
+    start = damaged.index(content)
+    damaged[start + 500 : start + 510] = b"x" * 10
+    refused = upload(owner_client, "export.zip", bytes(damaged))
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "That .zip file is damaged: download or export it again"
+
+
+def test_text_a_spreadsheet_would_run_is_exported_as_text(owner_client: TestClient):
+    c = owner_client
+    titles = ["=HYPERLINK(1)", "+1 rep", "-easy jog", "@home", "'=quoted", "''=twice", "plain"]
+    for title in titles:
+        body = {"type": "run", "date": "2026-10-05", "title": title, "extra": {}}
+        assert c.post("/api/v1/activities", json=body).status_code == 201
+
+    archive = export(c)
+    cells = {row["title"] for row in read_csv(archive, "activities.csv")}
+    assert cells == {
+        "'=HYPERLINK(1)",
+        "'+1 rep",
+        "'-easy jog",
+        "'@home",
+        "''=quoted",
+        "'''=twice",
+        "plain",
+    }
+    # Imported back, nothing changes.
+    report = upload(c, "export.zip", archive).json()
+    assert report["applied"] and report["tables"]["activities.csv"]["updated"] == 0
+    stored = {a["title"] for a in c.get("/api/v1/activities").json()}
+    assert stored == set(titles)

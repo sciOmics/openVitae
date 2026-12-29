@@ -10,18 +10,25 @@ import {
   SimpleGrid,
   Stack,
   Switch,
+  Text,
   TextInput,
   Textarea,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
+import { IconBarcode } from "@tabler/icons-react";
 import { useState } from "react";
-import type { Supplement } from "../../api/client";
+import type { Supplement, SupplementInput } from "../../api/client";
+import { useReadSupplementLabel } from "../../api/coach";
 import {
   useCreateSupplement,
   useDeleteSupplement,
+  useSupplementBarcode,
   useUpdateSupplement,
 } from "../../api/supplements";
+import { canScan } from "../../lib/barcode";
 import { COMMON_UNITS, SCHEDULES } from "../../lib/supplements";
+import { PhotoButton } from "../coach/PhotoButton";
+import { BarcodeScanner } from "../food/BarcodeScanner";
 
 type Values = {
   name: string;
@@ -32,51 +39,123 @@ type Values = {
   calories: number | string;
   notes: string;
   archived: boolean;
+  barcode: string;
 };
 
 const optional = (value: number | string) => (value === "" ? null : Number(value));
+const BARCODE = /^\d{6,14}$/;
 
-/** Add a supplement (``supplement`` null) or edit one. */
+/** Add a supplement (``supplement`` null), perhaps filled in from a barcode (``draft``, with a
+ * ``note`` on where it came from), or edit one. */
 export function SupplementFormModal({
   opened,
   supplement,
+  draft = null,
+  note = null,
   onClose,
 }: {
   opened: boolean;
   supplement: Supplement | null;
+  draft?: Partial<SupplementInput> | null;
+  note?: string | null;
   onClose: () => void;
 }) {
   return (
     <Modal opened={opened} onClose={onClose} title={supplement ? `Edit ${supplement.name}` : "Add supplement"}>
-      <SupplementForm key={supplement?.id ?? "new"} supplement={supplement} onDone={onClose} />
+      <SupplementForm
+        key={supplement?.id ?? draft?.barcode ?? "new"}
+        supplement={supplement}
+        draft={draft}
+        note={note}
+        onDone={onClose}
+      />
     </Modal>
   );
 }
 
-function SupplementForm({ supplement, onDone }: { supplement: Supplement | null; onDone: () => void }) {
+function SupplementForm({
+  supplement,
+  draft,
+  note: initialNote,
+  onDone,
+}: {
+  supplement: Supplement | null;
+  draft: Partial<SupplementInput> | null;
+  note: string | null;
+  onDone: () => void;
+}) {
   const create = useCreateSupplement();
   const update = useUpdateSupplement();
   const remove = useDeleteSupplement();
+  const lookup = useSupplementBarcode();
+  const label = useReadSupplementLabel();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [note, setNote] = useState(initialNote);
+  const start = supplement ?? draft;
   const form = useForm<Values>({
     mode: "controlled",
     initialValues: {
-      name: supplement?.name ?? "",
-      dose: supplement?.dose ?? "",
-      unit: supplement?.unit ?? "g",
-      schedule: supplement?.schedule ?? "daily",
-      protein_g: supplement?.protein_g ?? "",
-      calories: supplement?.calories ?? "",
-      notes: supplement?.notes ?? "",
-      archived: supplement?.archived ?? false,
+      name: start?.name ?? "",
+      dose: start?.dose ?? "",
+      unit: start?.unit ?? "g",
+      schedule: start?.schedule ?? "daily",
+      protein_g: start?.protein_g ?? "",
+      calories: start?.calories ?? "",
+      notes: start?.notes ?? "",
+      archived: start?.archived ?? false,
+      barcode: start?.barcode ?? "",
     },
     validate: {
       name: (value) => (value.trim() ? null : "Give it a name"),
       dose: (value) => (value === "" || Number(value) <= 0 ? "Enter the usual amount" : null),
       unit: (value) => (value.trim() ? null : "Enter a unit"),
+      barcode: (value) => (value === "" || BARCODE.test(value) ? null : "6 to 14 digits"),
     },
   });
-  const error = create.error ?? update.error ?? remove.error;
+  const error = create.error ?? update.error ?? remove.error ?? lookup.error ?? label.error;
+
+  // The label read by the coach's model, to check.
+  function readLabel(photo: Blob) {
+    lookup.reset();
+    setNote(null);
+    label.mutate(photo, {
+      onSuccess: (found) => {
+        form.setValues({
+          name: found.name,
+          dose: found.dose,
+          unit: found.unit,
+          protein_g: found.protein_g ?? "",
+          calories: found.calories ?? "",
+        });
+        setNote("Read from the label by your coach's model: check it before saving.");
+      },
+    });
+  }
+
+  // Yours already, or filled in from Open Food Facts to check.
+  function lookUp(barcode: string) {
+    setScanning(false);
+    form.setFieldValue("barcode", barcode);
+    setNote(null);
+    label.reset();
+    lookup.mutate(barcode, {
+      onSuccess: ({ supplement: mine, found }) => {
+        if (mine) setNote(`That's ${mine.name}, among your supplements already.`);
+        else if (found) {
+          form.setValues({
+            name: found.name,
+            dose: found.dose,
+            unit: found.unit,
+            protein_g: found.protein_g ?? "",
+            calories: found.calories ?? "",
+            barcode,
+          });
+          setNote("From Open Food Facts: check it against the label before saving.");
+        }
+      },
+    });
+  }
 
   function save(values: Values) {
     const body = {
@@ -88,6 +167,7 @@ function SupplementForm({ supplement, onDone }: { supplement: Supplement | null;
       calories: optional(values.calories),
       notes: values.notes.trim() || null,
       archived: values.archived,
+      barcode: values.barcode || null,
     };
     if (supplement) update.mutate({ id: supplement.id, body }, { onSuccess: onDone });
     else create.mutate(body, { onSuccess: onDone });
@@ -97,6 +177,11 @@ function SupplementForm({ supplement, onDone }: { supplement: Supplement | null;
     <form onSubmit={form.onSubmit(save)}>
       <Stack>
         {error && <Alert color="red">{error.message}</Alert>}
+        {note && (
+          <Text size="sm" c="dimmed">
+            {note}
+          </Text>
+        )}
         <TextInput label="Name" placeholder="e.g. Creatine" data-autofocus {...form.getInputProps("name")} />
         <SimpleGrid cols={2}>
           <NumberInput label="Usual dose" min={0} decimalScale={2} inputMode="decimal" {...form.getInputProps("dose")} />
@@ -121,6 +206,38 @@ function SupplementForm({ supplement, onDone }: { supplement: Supplement | null;
             {...form.getInputProps("calories")}
           />
         </SimpleGrid>
+        <Group gap="xs" align="flex-end" wrap="nowrap">
+          <TextInput
+            label="Barcode"
+            inputMode="numeric"
+            style={{ flex: 1 }}
+            {...form.getInputProps("barcode")}
+            onChange={(e) => form.setFieldValue("barcode", e.currentTarget.value.replace(/\D/g, ""))}
+          />
+          {!supplement && (
+            <Button
+              variant="default"
+              loading={lookup.isPending}
+              disabled={!BARCODE.test(form.values.barcode)}
+              onClick={() => lookUp(form.values.barcode)}
+            >
+              Look up
+            </Button>
+          )}
+          {!supplement && canScan() && (
+            <Button
+              variant="default"
+              leftSection={<IconBarcode size={16} />}
+              onClick={() => setScanning(true)}
+            >
+              Scan
+            </Button>
+          )}
+        </Group>
+        <Text size="xs" c="dimmed" mt={-8}>
+          Optional. Scanning it from the home checklist logs it.
+        </Text>
+        {!supplement && <PhotoButton label="Read the label" loading={label.isPending} onPhoto={readLabel} />}
         <Textarea label="Notes" autosize minRows={1} {...form.getInputProps("notes")} />
         {supplement && (
           <Switch
@@ -148,6 +265,7 @@ function SupplementForm({ supplement, onDone }: { supplement: Supplement | null;
             </Button>
           ))}
       </Stack>
+      <BarcodeScanner opened={scanning} onCode={lookUp} onClose={() => setScanning(false)} />
     </form>
   );
 }

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { addIntake, listSupplements } from "./support/api";
+import { addIntake, createSupplement, listSupplements } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { chooseSegment, expectNoModal, openMore, openTab, selectOption } from "./support/ui";
@@ -69,4 +69,44 @@ test("adding supplements, ticking one off on the home screen, streaks and histor
   await expect(supplementCard(page, "Protein shake")).toContainText(
     "Taken on 0 of the last 28 days",
   );
+});
+
+test("supplements: scanning one you have logs it, and a new barcode starts a new one", async ({ page }) => {
+  await createSupplement(page.request, { name: "Whey protein", dose: 1, unit: "scoop", barcode: "5012345678900" });
+  // A camera and barcode reader that see whichever barcode the test holds up.
+  await page.addInitScript(() => {
+    const held = window as unknown as { heldBarcode: string; BarcodeDetector: unknown };
+    held.heldBarcode = "5012345678900";
+    held.BarcodeDetector = class {
+      static async getSupportedFormats() {
+        return ["ean_13", "ean_8", "upc_a", "upc_e"];
+      }
+      async detect() {
+        return [{ rawValue: held.heldBarcode }];
+      }
+    };
+    navigator.mediaDevices.getUserMedia = async () => document.createElement("canvas").captureStream();
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+  });
+  await page.goto("/");
+  const checklist = page.locator(".mantine-Card-root", { hasText: "Supplements today" });
+  await checklist.getByRole("button", { name: "Scan a supplement" }).click();
+  await expect(page.getByText("Whey protein: 1 scoop logged")).toBeVisible();
+  await expect(checklist.getByRole("button", { name: /^Whey protein:/ })).toHaveAttribute("aria-pressed", "true");
+
+  // One that isn't yours, which Open Food Facts can't be asked about here.
+  await page.evaluate(() => {
+    (window as unknown as { heldBarcode: string }).heldBarcode = "0012345678905";
+  });
+  await checklist.getByRole("button", { name: "Scan a supplement" }).click();
+  const form = page.getByRole("dialog", { name: "Add supplement" });
+  await expect(form.getByText(/Open Food Facts couldn't be reached.*fill in the rest/)).toBeVisible();
+  await expect(form.getByLabel("Barcode")).toHaveValue("0012345678905");
+  await form.getByLabel("Name", { exact: true }).fill("Magnesium");
+  await form.getByLabel("Usual dose").fill("2");
+  await form.getByRole("combobox", { name: "Unit" }).clear();
+  await form.getByRole("combobox", { name: "Unit" }).fill("capsules");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expectNoModal(page);
+  await expect(checklist.getByRole("button", { name: /^Magnesium:/ })).toContainText("2 capsules");
 });

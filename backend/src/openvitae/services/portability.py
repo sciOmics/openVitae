@@ -11,8 +11,10 @@ import csv
 import datetime as dt
 import io
 import json
+import re
 import uuid
 import zipfile
+import zlib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -24,14 +26,19 @@ from sqlalchemy.orm import Session
 from openvitae import __version__
 from openvitae.api.activities import ActivityIn
 from openvitae.api.catalog import ActivityTypeIn, MetricIn
+from openvitae.api.charts import ChartIn
 from openvitae.api.common import local_to_utc, utc_to_local_time
 from openvitae.api.exercises import ExerciseIn
+from openvitae.api.food import NUTRIENTS, EntryIn, FoodIn
 from openvitae.api.fuel import FuelIn
+from openvitae.api.fuel_taken import AMOUNTS as FUEL_AMOUNTS
+from openvitae.api.fuel_taken import TakenIn
 from openvitae.api.gear import GearIn
 from openvitae.api.goals import ALL_KIND_FIELDS, KIND_FIELDS, GoalIn, MilestoneIn
 from openvitae.api.measurements import MeasurementIn
 from openvitae.api.planning import PlanIn, PlannedIn, RaceIn, SlotIn
 from openvitae.api.profile import ProfileUpdate, get_profile
+from openvitae.api.recipes import IngredientIn, Makes
 from openvitae.api.supplements import IntakeIn, SupplementIn
 from openvitae.api.symptoms import SymptomIn
 from openvitae.api.templates import TemplateIn, TemplateItemIn
@@ -43,13 +50,18 @@ from openvitae.models import (
     CustomActivityType,
     CustomMetric,
     Exercise,
+    Food,
+    FoodEntry,
     FuelProduct,
+    FuelTaken,
     Gear,
     Goal,
     Measurement,
     Milestone,
     PlannedWorkout,
     Race,
+    RecipeIngredient,
+    SavedChart,
     ScheduleSlot,
     StrengthSet,
     Supplement,
@@ -65,6 +77,8 @@ from openvitae.services.catalog import as_activity_type, as_metric
 FORMAT = "openvitae-export"
 FORMAT_VERSION = 1
 MAX_ERRORS = 200
+# What an uploaded .zip (an export, or a spreadsheet) may unpack to, all together.
+MAX_UNPACKED_BYTES = 512 * 1024 * 1024
 
 README = """openVitae export
 ================
@@ -75,14 +89,24 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
 - Measured values are in SI units, named in the column: _m (metres), _s (seconds),
   _kg (kilograms, per implement for strength sets), _c (degrees Celsius).
   measurements.csv values are in each metric's unit: body_weight kg, body_fat %, waist cm,
-  resting_hr bpm, hrv ms.
+  resting_hr bpm, hrv ms, sleep_duration hours, vo2max ml/kg/min, steps a count; scores
+  (sleep_score, training_readiness, body_battery, stress) are out of 100.
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
-- List and detail columns (default_for, aliases, extra, tags) hold JSON.
+- List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles,
+  spec, fuel_plan) hold JSON.
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
+- Recipes are foods with "makes" (how many servings); recipe_ingredients.csv lists what goes
+  in them, with the numbers for the amount used.
+- Text starting with =, +, -, @ or ' then one of those has a ' in front, so a spreadsheet app
+  shows it as text instead of running it as a formula. Importing takes the ' off again.
 
 To restore or move your data, import this .zip (or any single .csv from it) in
 Settings -> Your data. Rows are matched by id, so importing the same file twice changes nothing.
 Rows without an id are added as new records. Import never deletes anything.
+
+Recordings from devices (FIT, GPX and TCX files) aren't included: they stay in the server's
+data folder (files/). After a restore, put the original files in the import folder, and their
+laps and samples are attached to the restored activities again.
 
 Passwords and two-factor secrets are never exported.
 """
@@ -118,9 +142,17 @@ class Context:
 # --- Writing -------------------------------------------------------------------------------
 
 
+# Text that a spreadsheet app would take for a formula, and run, when the file is opened in it:
+# it's written with a ' in front, which the app shows as text, and importing takes one off. Text
+# already starting with ' and a formula character gets one more, so a round trip changes nothing.
+FORMULA_LIKE = re.compile(r"'*[=+\-@\t\r]")
+
+
 def _cell(value: Any) -> str:
     if value is None:
         return ""
+    if isinstance(value, str) and FORMULA_LIKE.match(value):
+        return f"'{value}"
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, (list, dict)):
@@ -146,6 +178,8 @@ def _clean(raw: dict[str | None, Any], json_columns: Iterable[str] = ()) -> dict
             continue
         key = key.strip()
         value = value.strip() if isinstance(value, str) else value
+        if isinstance(value, str) and value.startswith("'") and FORMULA_LIKE.match(value[1:]):
+            value = value[1:]  # written as text for spreadsheet apps (see _cell)
         row[key] = None if value == "" else value
     for column in json_columns:
         if row.get(column) is not None:
@@ -247,12 +281,19 @@ def _profile_rows(db: Session, user: User):
         "display_name": user.display_name,
         "height_m": p.height_m,
         "birth_date": p.birth_date,
+        "max_hr": p.max_hr,
         "timezone": p.timezone,
         "distance_unit": p.distance_unit,
         "weight_unit": p.weight_unit,
         "lifting_unit": p.lifting_unit,
         "temperature_unit": p.temperature_unit,
         "week_start": p.week_start,
+        "weather_lookup": p.weather_lookup,
+        "calorie_target": p.calorie_target,
+        "protein_target_g": p.protein_target_g,
+        "carbs_target_g": p.carbs_target_g,
+        "fat_target_g": p.fat_target_g,
+        "onboarded": p.onboarded,
     }
 
 
@@ -671,7 +712,8 @@ def _race_load(ctx: Context, row: dict[str, Any]) -> str:
     row_id = _uuid(row.get("id"), "id")
     body = _validated(RaceIn, row)
     values = {
-        **body.model_dump(include=set(RACE_FIELDS)),
+        **body.model_dump(include=set(RACE_FIELDS) - {"fuel_plan"}),
+        "fuel_plan": body.fuel_plan.model_dump(mode="json") if body.fuel_plan else None,
         "activity_id": _owned(ctx, Activity, body.activity_id, "activity"),
     }
     return _upsert(ctx, Race, row_id, values)
@@ -863,6 +905,157 @@ def _symptom_load(ctx: Context, row: dict[str, Any]) -> str:
     return _upsert(ctx, Symptom, row_id, values)
 
 
+TAKEN_COLUMNS = ["id", "activity_id", "fuel_id", "name", "servings", "minute", *FUEL_AMOUNTS]
+
+
+def _taken_rows(db: Session, user: User):
+    items = db.scalars(
+        select(FuelTaken)
+        .join(Activity, FuelTaken.activity_id == Activity.id)
+        .where(Activity.user_id == user.id)
+        .order_by(Activity.local_date, FuelTaken.activity_id, FuelTaken.minute)
+    )
+    for item in items:
+        yield {column: getattr(item, column) for column in TAKEN_COLUMNS}
+
+
+def _taken_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(TakenIn, {**row, "id": None})
+    activity_id = _owned(ctx, Activity, _uuid(row.get("activity_id"), "activity_id"), "activity")
+    if activity_id is None or body.name is None:
+        raise RowError("activity_id and name are required")
+    values = {
+        "activity_id": activity_id,
+        "fuel_id": _owned(ctx, FuelProduct, body.fuel_id, "fuel product"),
+        "name": body.name,
+        "servings": body.servings,
+        "minute": body.minute,
+        **{n: getattr(body, n) for n in FUEL_AMOUNTS},
+    }
+    return _upsert(
+        ctx,
+        FuelTaken,
+        row_id,
+        values,
+        owner=lambda done: ctx.db.get(Activity, done.activity_id).user_id,
+    )
+
+
+class FoodRow(FoodIn):
+    makes: Makes | None = None  # a recipe's
+
+
+FOOD_FIELDS = list(FoodRow.model_fields)
+
+
+def _food_rows(db: Session, user: User):
+    for food in db.scalars(select(Food).where(Food.user_id == user.id).order_by(Food.name)):
+        yield {
+            "id": food.id,
+            **{f: getattr(food, f) for f in FOOD_FIELDS},
+            "external_id": food.external_id,
+        }
+
+
+def _food_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    values = {**_validated(FoodRow, row).model_dump(), "external_id": row.get("external_id")}
+    return _upsert(ctx, Food, row_id, values)
+
+
+INGREDIENT_COLUMNS = ["id", "recipe_id", "position", "food_id", "name", "servings", *NUTRIENTS]
+
+
+def _ingredient_rows(db: Session, user: User):
+    items = db.scalars(
+        select(RecipeIngredient)
+        .join(Food, Food.id == RecipeIngredient.recipe_id)
+        .where(Food.user_id == user.id)
+        .order_by(Food.name, Food.id, RecipeIngredient.position)
+    )
+    for item in items:
+        yield {column: getattr(item, column) for column in INGREDIENT_COLUMNS}
+
+
+def _ingredient_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(IngredientIn, row)
+    recipe_id = _owned(ctx, Food, _uuid(row.get("recipe_id"), "recipe_id"), "recipe")
+    if recipe_id is None or ctx.db.get(Food, recipe_id).makes is None:
+        raise RowError("recipe_id: not a recipe (its food has no makes)")
+    if body.name is None or body.calories is None:
+        raise RowError("name and calories are required")
+    try:
+        position = int(row.get("position") or 0)
+    except ValueError:
+        raise RowError("position: not a whole number") from None
+    values = {
+        "recipe_id": recipe_id,
+        "position": position,
+        "food_id": _owned(ctx, Food, body.food_id, "food"),
+        "name": body.name,
+        "servings": body.servings,
+        **{n: getattr(body, n) for n in NUTRIENTS},
+    }
+    return _upsert(
+        ctx,
+        RecipeIngredient,
+        row_id,
+        values,
+        owner=lambda item: ctx.db.get(Food, item.recipe_id).user_id,
+    )
+
+
+ENTRY_COLUMNS = ["id", "date", "meal", "food_id", "name", "servings", *NUTRIENTS, "note"]
+
+
+def _food_entry_rows(db: Session, user: User):
+    entries = db.scalars(
+        select(FoodEntry)
+        .where(FoodEntry.user_id == user.id)
+        .order_by(FoodEntry.local_date, FoodEntry.created_at)
+    )
+    for entry in entries:
+        yield {
+            "id": entry.id,
+            "date": entry.local_date,
+            **{c: getattr(entry, c) for c in ENTRY_COLUMNS if c not in ("id", "date")},
+        }
+
+
+def _food_entry_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(EntryIn, {**row, "id": None})
+    if body.name is None or body.calories is None:
+        raise RowError("name and calories are required")
+    values = {
+        "local_date": body.date,
+        "meal": body.meal,
+        "food_id": _owned(ctx, Food, body.food_id, "food"),
+        "name": body.name,
+        "servings": body.servings,
+        **{n: getattr(body, n) for n in NUTRIENTS},
+        "note": body.note,
+    }
+    return _upsert(ctx, FoodEntry, row_id, values)
+
+
+def _chart_rows(db: Session, user: User):
+    charts = db.scalars(
+        select(SavedChart).where(SavedChart.user_id == user.id).order_by(SavedChart.name)
+    )
+    for chart in charts:
+        yield {"id": chart.id, "name": chart.name, "spec": chart.spec}
+
+
+def _chart_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(ChartIn, row)
+    values = {"name": body.name.strip(), "spec": body.spec.model_dump(mode="json")}
+    return _upsert(ctx, SavedChart, row_id, values)
+
+
 # In dependency order: a table only refers to tables listed before it.
 TABLES = [
     Table("profile.csv", list(ProfileUpdate.model_fields), _profile_rows, _profile_load),
@@ -945,10 +1138,24 @@ TABLES = [
     Table("goals.csv", ["id", *GOAL_FIELDS, "exercise_id", "race_id"], _goal_rows, _goal_load),
     Table("milestones.csv", ["id", *MILESTONE_FIELDS], _milestone_rows, _milestone_load),
     Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
+    Table("fuel_taken.csv", TAKEN_COLUMNS, _taken_rows, _taken_load),
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
+    Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
+    Table("foods.csv", ["id", *FOOD_FIELDS, "external_id"], _food_rows, _food_load),
+    Table("recipe_ingredients.csv", INGREDIENT_COLUMNS, _ingredient_rows, _ingredient_load),
+    Table("food_entries.csv", ENTRY_COLUMNS, _food_entry_rows, _food_entry_load),
 ]
 TABLE_FILES = {table.file: table for table in TABLES}
-JSON_COLUMNS = {"default_for", "aliases", "extra", "tags"}
+JSON_COLUMNS = {
+    "default_for",
+    "aliases",
+    "extra",
+    "tags",
+    "muscles",
+    "secondary_muscles",
+    "spec",
+    "fuel_plan",
+}
 
 
 def write_zip(files: dict[str, bytes]) -> bytes:
@@ -998,10 +1205,23 @@ class Upload:
     notes: list[str] = field(default_factory=list)
 
 
+def _check_unpacked(content: bytes) -> None:
+    """Refuse a .zip that would unpack to far more than any export (a "zip bomb"). Reading
+    never goes past the sizes the .zip declares for its files, so checking those is enough."""
+    try:
+        infos = zipfile.ZipFile(io.BytesIO(content)).infolist()
+    except zipfile.BadZipFile:
+        return  # reported by whatever reads it
+    if sum(info.file_size for info in infos) > MAX_UNPACKED_BYTES:
+        raise RowError(f"That file unpacks to more than {MAX_UNPACKED_BYTES // 2**20} MB")
+
+
 def read_upload(filename: str, content: bytes) -> Upload:
     """The CSV files in an upload: every known file in a zip, a single CSV named like one, or
     a training spreadsheet (.xlsx) converted to them."""
     name = filename.rsplit("/", 1)[-1].lower()
+    if name.endswith((".xlsx", ".zip")):
+        _check_unpacked(content)
     if name.endswith(".xlsx"):
         # Imported here: the converter itself uses the table definitions in this module.
         from openvitae.services.workbook import WorkbookError, convert, to_csv_files
@@ -1020,11 +1240,24 @@ def read_upload(filename: str, content: bytes) -> Upload:
         names = {
             info.filename.rsplit("/", 1)[-1].lower(): info.filename for info in archive.infolist()
         }
-        if "manifest.json" in names:
-            manifest = json.loads(archive.read(names["manifest.json"]))
-            if manifest.get("format") != FORMAT or manifest.get("version", 0) > FORMAT_VERSION:
-                raise RowError("This file is from a newer or different app; update openVitae first")
-        files = {n: archive.read(original) for n, original in names.items() if n in TABLE_FILES}
+        try:
+            if "manifest.json" in names:
+                try:
+                    manifest = json.loads(archive.read(names["manifest.json"]))
+                except ValueError as error:  # not JSON, or not text
+                    raise RowError("The .zip's manifest.json couldn't be read") from error
+                version = manifest.get("version", 0) if isinstance(manifest, dict) else None
+                if (
+                    not isinstance(version, int)
+                    or manifest.get("format") != FORMAT
+                    or version > FORMAT_VERSION
+                ):
+                    raise RowError(
+                        "This file is from a newer or different app; update openVitae first"
+                    )
+            files = {n: archive.read(original) for n, original in names.items() if n in TABLE_FILES}
+        except (zipfile.BadZipFile, zlib.error, EOFError) as error:  # a file in it is damaged
+            raise RowError("That .zip file is damaged: download or export it again") from error
         if not files:
             raise RowError("No openVitae CSV files found in the .zip")
         return Upload(files)

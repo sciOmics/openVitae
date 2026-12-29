@@ -108,3 +108,131 @@ def test_upgrading_keeps_existing_rows(tmp_path: Path):
         row = db.execute(text("SELECT gear_id, distance_m FROM activities")).one()
     assert row == (gear, 5000)
     engine.dispose()
+
+
+def test_existing_libraries_learn_what_the_starter_exercises_train(tmp_path: Path):
+    import json
+
+    from alembic import command
+    from sqlalchemy import text
+
+    from openvitae.migrate import alembic_config
+
+    from .conftest import make_settings
+
+    settings = make_settings(tmp_path / "data")
+    settings.data_dir.mkdir()
+    engine = create_db_engine(settings.db_path)
+    command.upgrade(alembic_config(engine), "86b9a88e1dff")  # before exercises had muscles
+    user = uuid7().hex
+    with engine.begin() as db:
+        stamp = "2026-10-01 07:00:00"
+        db.execute(
+            text(
+                "INSERT INTO users (id, username, display_name, password_hash, is_owner,"
+                " created_at, updated_at) VALUES (:id, 'u', 'U', 'x', 1, :t, :t)"
+            ),
+            {"id": user, "t": stamp},
+        )
+        for name in ("Bench press", "lat pulldown", "Sled push"):  # any case; one of your own
+            db.execute(
+                text(
+                    "INSERT INTO exercises (id, user_id, name, category, equipment, load, counts,"
+                    " per_side, implements, archived, created_at, updated_at)"
+                    " VALUES (:id, :user, :name, 'other', 'other', 'weight', 'reps', 0, 1, 0,"
+                    " :t, :t)"
+                ),
+                {"id": uuid7().hex, "user": user, "name": name, "t": stamp},
+            )
+
+    upgrade_database(engine, settings)
+    with engine.connect() as db:
+        rows = db.execute(text("SELECT name, muscles, secondary_muscles FROM exercises")).all()
+    found = {name: (json.loads(main), json.loads(helping)) for name, main, helping in rows}
+    assert found == {
+        "Bench press": (["chest"], ["front_delts", "triceps"]),
+        "lat pulldown": (["lats"], ["biceps", "upper_back"]),
+        "Sled push": ([], []),
+    }
+    engine.dispose()
+
+
+def test_streams_already_kept_get_their_heart_rate_summary(tmp_path: Path):
+    import json
+
+    from alembic import command
+    from sqlalchemy import text
+
+    from openvitae.analysis import MAX_SAMPLE_SPAN_S
+    from openvitae.migrate import alembic_config
+    from openvitae.services import streams
+
+    from .conftest import make_settings
+
+    settings = make_settings(tmp_path / "data")
+    settings.data_dir.mkdir()
+    engine = create_db_engine(settings.db_path)
+    command.upgrade(alembic_config(engine), "2834ed2b3938")  # before streams kept heart rates
+    user, run, walk = uuid7().hex, uuid7().hex, uuid7().hex
+    with_hr = {"t": [0, 1, 2, 3, 5, 65], "hr": [118, 121, 121, None, 140, 150]}
+    without_hr = {"t": [0, 1, 2], "dist": [0.0, 1.5, 3.1]}
+    with engine.begin() as db:
+        stamp = "2026-10-01 07:00:00"
+        db.execute(
+            text(
+                "INSERT INTO users (id, username, display_name, password_hash, is_owner,"
+                " created_at, updated_at) VALUES (:id, 'u', 'U', 'x', 1, :t, :t)"
+            ),
+            {"id": user, "t": stamp},
+        )
+        for activity, samples in ((run, with_hr), (walk, without_hr)):
+            db.execute(
+                text(
+                    "INSERT INTO activities (id, user_id, type, local_date, extra, source,"
+                    " created_at, updated_at) VALUES (:id, :user, 'run', '2026-10-01', '{}',"
+                    " 'upload', :t, :t)"
+                ),
+                {"id": activity, "user": user, "t": stamp},
+            )
+            db.execute(
+                text(
+                    "INSERT INTO activity_streams (activity_id, point_count, has_route, channels,"
+                    " data, created_at, updated_at) VALUES (:id, :n, 0, :channels, :data, :t, :t)"
+                ),
+                {
+                    "id": activity,
+                    "n": len(samples["t"]),
+                    "channels": json.dumps(list(samples)),
+                    "data": streams.encode(samples),
+                    "t": stamp,
+                },
+            )
+
+    upgrade_database(engine, settings)
+    with engine.connect() as db:
+        rows = dict(db.execute(text("SELECT activity_id, hr_seconds FROM activity_streams")).all())
+    assert (
+        json.loads(rows[run])
+        == streams.hr_seconds(with_hr)
+        == {
+            "118": 1.0,
+            "121": 2.0,
+            "140": float(MAX_SAMPLE_SPAN_S),  # a longer gap counts as a pause
+        }
+    )
+    assert rows[walk] is None
+    engine.dispose()
+
+
+def test_background_work_waits_longer_for_a_write_to_finish(client):
+    """A request gives up after a few seconds; a sync or an import from the folder waits out a
+    long write, such as an import's preview."""
+    from sqlalchemy import text
+
+    from openvitae.db import BACKGROUND_WAIT_MS, REQUEST_WAIT_MS
+
+    state = client.app.state
+    with state.session_factory() as db:
+        assert db.execute(text("PRAGMA busy_timeout")).scalar() == REQUEST_WAIT_MS
+    with state.background_sessions() as db:
+        assert db.execute(text("PRAGMA busy_timeout")).scalar() == BACKGROUND_WAIT_MS

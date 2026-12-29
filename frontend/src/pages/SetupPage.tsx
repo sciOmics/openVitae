@@ -10,8 +10,9 @@ export function SetupPage() {
   const setup = useSetup();
   const form = useForm({
     mode: "uncontrolled",
-    initialValues: { display_name: "", username: "", password: "", confirm: "" },
+    initialValues: { setup_code: "", display_name: "", username: "", password: "", confirm: "" },
     validate: {
+      setup_code: (value) => (value.trim() ? null : "Enter the setup code from the server's log"),
       display_name: (value) => (value.trim() ? null : "Enter your name"),
       username: (value) =>
         /^[A-Za-z0-9_.-]{3,64}$/.test(value)
@@ -26,8 +27,9 @@ export function SetupPage() {
   return (
     <AuthCard subtitle="Welcome! Create the account that owns this server.">
       <form
-        onSubmit={form.onSubmit(({ display_name, username, password }) =>
+        onSubmit={form.onSubmit(({ setup_code, display_name, username, password }) =>
           setup.mutate({
+            setup_code,
             display_name,
             username,
             password,
@@ -37,6 +39,14 @@ export function SetupPage() {
       >
         <Stack>
           {setup.isError && <Alert color="red">{setup.error.message}</Alert>}
+          <TextInput
+            label="Setup code"
+            description="In the server's log, written when it starts: in Container Manager, the openvitae container's Log; elsewhere, docker logs openvitae."
+            autoComplete="off"
+            autoCapitalize="none"
+            key={form.key("setup_code")}
+            {...form.getInputProps("setup_code")}
+          />
           <TextInput
             label="Your name"
             autoComplete="name"

@@ -6,7 +6,7 @@
 
 openVitae is a self-hosted health and fitness log for people who train across disciplines (running, lifting, martial arts, mobility) and also track body composition and recovery. It runs as a single Docker container on a home server or NAS and is used through an installable web app on phone and desktop.
 
-1. **Data stays on your server.** No telemetry. The server only contacts services the user configures: Garmin Connect, a weather service, an LLM provider, a notification server.
+1. **Data stays on your server.** No telemetry. The server only contacts services the user configures: Garmin Connect, a weather service, an LLM provider, a notification server or the push services of the user's browsers.
 2. **API-first.** The web app uses the same REST API that scripts, phone shortcuts, the MCP server and any future native app use.
 3. **Store facts; derive everything else.** Pace, rolling totals, BMI, gear mileage, estimated one-rep max and trend lines are calculated from raw records, never typed in or stored as hand-maintained values.
 4. **Never retype what a device recorded.** Watch data arrives through connectors. Manual entry is for what devices can't know: sets and loads, effort, pain, notes.
@@ -37,7 +37,7 @@ flowchart LR
   garmin["Garmin Connect"]
   weather["Open-Meteo"]
   llm["LLM provider<br/>(local or cloud)"]
-  ntfy["ntfy"]
+  notify["ntfy, Apprise or<br/>browsers' push services"]
 
   pwa --> proxy
   mcpc --> proxy
@@ -53,7 +53,7 @@ flowchart LR
   jobs --> weather
   jobs --> backups
   api --> llm
-  jobs --> ntfy
+  jobs --> notify
 ```
 
 The container runs one process: a FastAPI application that serves the API, the built web app and the MCP endpoint, and runs background jobs on an in-process scheduler. A single process keeps SQLite writes simple and guarantees scheduled jobs never run twice.
@@ -65,7 +65,7 @@ The container runs one process: a FastAPI application that serves the API, the b
 | Backend language | Python 3.13 | |
 | Web framework | FastAPI + Uvicorn | OpenAPI schema generated from Pydantic models |
 | ORM and migrations | SQLAlchemy 2 + Alembic | Migrations run automatically at startup, after a backup |
-| Database | SQLite (WAL mode) | One file under `/data`; schema kept Postgres-compatible |
+| Database | SQLite (WAL mode) | One file under `/data`; schema kept Postgres-compatible. One write at a time: a request waits up to 5 s for another to finish, background jobs up to a minute |
 | Background jobs | APScheduler (in-process) | Single worker process, so jobs never run twice |
 | FIT decoding | `garmin-fit-sdk` | Garmin's official Python SDK |
 | Garmin Connect | `garminconnect` | Unofficial; version pinned (see §8.2) |
@@ -165,7 +165,7 @@ One table holds every session of every type.
 
 Activity types are data, not code. Seeded types are run, trail run, walk, hike, bike, swim, strength, BJJ, Muay Thai, yoga, mobility, stair climber and other, and users can add their own. Each type declares a category (endurance, strength, martial arts, mobility, other) and whether distance applies.
 
-Laps and second-by-second streams (time, position, altitude, heart rate, speed, cadence, temperature) come from FIT files in Phase 2. Streams are stored as one compressed columnar record per activity, not one row per sample.
+Laps and second-by-second samples come from recordings (FIT, GPX and TCX files, §8.3). When samples are stored, the fastest time over each standard distance (400 m to the marathon) within the activity is worked out (`best_efforts`), so records and rankings never need every stream decoded again; separating a recording works them out again for both activities. Laps are rows (`activity_laps`). Samples are stored as one compressed record of columns per activity (`activity_streams`), not one row per sample: time from the start, position, altitude, distance, speed, heart rate, cadence (steps per minute), power and the device's temperature, rounded to what the sensors can resolve and zlib-compressed JSON. An hour at one sample per second is about 50 KB.
 
 ### 6.2 Strength training and routines
 
@@ -233,41 +233,55 @@ A structured pain and illness log: kind (pain, illness, fatigue, other), body pa
 
 ### 6.9 Files
 
-Original FIT, GPX and TCX files from uploads and connectors are stored under `/data/files` and de-duplicated by SHA-256. Keeping the originals means activities can be re-parsed when parsing improves.
+Original FIT, GPX and TCX files from uploads, the import folder and connectors are stored byte for byte under `/data/files/<user id>/<year>/<sha256>.<kind>`, with a row in `activity_files` (original name, size, how it arrived). Keeping the originals means activities can be re-read when parsing improves, and the file can be downloaded again. A file is recognised as already imported by its SHA-256, or by its recording id when it's a different copy of the same recording (a FIT file's maker, serial number and creation time). Deleting an activity deletes its files.
 
 ### 6.10 Food (Phase 5)
 
 Foods (from Open Food Facts, USDA FoodData Central or custom), recipes, meal entries with quantities, and calorie and macro targets. Energy balance combines intake, the watch's expenditure estimate and the weight trend.
 
-Camera scanning reads barcodes and nutrition or supplement labels in the browser, and always shows the result for confirmation before saving. The server's Permissions-Policy currently blocks the camera (`camera=()`); this feature changes it to `camera=(self)`.
+So far: a **food** has its nutrition per serving (calories, protein, carbs, fat, fiber), what a serving is and, when known, its weight, an optional barcode and where it came from. A **food entry** is servings of a food on a day and meal (breakfast, lunch, dinner, snack), or a quick entry with numbers of its own; its numbers are copied in when logged, so editing or deleting the food later doesn't rewrite what was eaten, and changing an entry's servings scales them. Daily targets for calories, protein, carbs and fat live in the profile. Daily totals add the nutrition of supplements taken (per dose, in proportion to the amount), so protein shakes count.
+
+A **recipe** is a food with ingredients and the number of servings it makes. An ingredient is servings of a food, with the numbers for that amount, or a name and numbers of its own. A serving's numbers are the ingredients' together divided by the servings made (an amount an ingredient doesn't have counts as none), kept on the recipe's food row, so a recipe is searched, offered again and logged like any food. When a food changes, the recipes with it in them are worked out again, however deep (a recipe can go in another, never in itself), inner ones first; deleting a food leaves its last numbers in the recipes it was in. A serving can't come to more than any food may have (10,000 kcal), so a change that would do that is refused.
+
+Fuel taken during an activity (servings of a fuel-library product at a minute into it, or something else) keeps its amounts as logged, like food entries; the activity shows the totals with carbs and sodium an hour over its time, and the day's food totals include it.
+
+A race can keep a fueling plan's settings (products from the fuel library in turn, carbs an hour, the first minute, a caffeine limit, an expected time); the app works out the schedule from them and the products as they are now: each next serving comes once the last one's carbs are "used" at the rate, products past the caffeine limit are passed over, and nothing is planned in the last ten minutes.
+
+Energy balance puts each day's intake beside the watch's estimate of energy burned (Garmin's daily total, stored as the "energy_out" metric) and the smoothed weight trend, up to yesterday, since today isn't over. Its estimate of what's actually burned uses the last 28 days: the average intake over the days logged, minus the least-squares slope of the weigh-ins times 7,700 kcal per kilogram; it waits for 21 logged days and weigh-ins on 4 days, and says which is missing.
+
+Camera scanning reads barcodes in the browser; nutrition and supplement labels, and meals, are read from a photo by the coach's model once it's set up. Either way the result is shown for confirmation before saving. The server's Permissions-Policy allows the camera for the app itself only (`camera=(self)`).
+
+So far, barcodes: typed, or scanned with the camera. The browser's own barcode reader is used where it reads product barcodes (Chromium on Android with Google's services); everywhere else (Safari, and Android without Google's services) [ZXing](https://github.com/zxing-cpp/zxing-cpp) compiled to WebAssembly reads them, through the `barcode-detector` package. Its 1 MB `.wasm` is served by the app, not the package's default CDN, and is fetched the first time it's needed rather than kept in the offline cache; the CSP allows compiling WebAssembly (`'wasm-unsafe-eval'`), not JavaScript from strings. A barcode is matched against your own foods first; otherwise only the barcode is sent to Open Food Facts (its address is a setting, so tests point it at a closed port), and what comes back fills the new-food form, per serving when the product says what a serving is and per 100 g otherwise, to check before saving. A search can also go beyond your own foods to USDA FoodData Central's generic foods (only the search is sent; values per 100 g, energy from kilojoules when that's all there is). Foods record which of these they came from. Supplements can have a barcode too: scanning one from the home checklist logs its usual dose, and one that isn't yours yet is looked up the same way to fill in a new supplement, with a dose of one serving ("2 capsules", "5 g") and protein and calories per dose.
 
 ## 7. API
 
-- JSON REST under `/api/v1`, documented by the generated OpenAPI schema (browsable at `/api/docs`).
+- JSON REST under `/api/v1`, documented by the generated OpenAPI schema at `/api/openapi.json`. Browsing it at `/api/docs` is off by default (`OPENVITAE_API_DOCS_ENABLED`): that page loads Swagger UI from a CDN, and on the app's own origin a compromised copy could read a signed-in browser's data.
 - The web app authenticates with a session cookie. Scripts and MCP clients use personal access tokens (Bearer), which are scoped and revocable.
 - Creates are idempotent. Clients may send the record's UUID, and repeating a request returns the existing record. This is what makes offline logging safe to retry.
 - List endpoints are paginated by time with cursors.
+- Insights (`/api/v1/insights/…`) are computed on request from the stored records, never stored: training load is effort × minutes per day; a session without an effort is estimated from its heart rate when there's a maximum heart rate to go by, counting each minute at the effort of its zone (1 below zone 1, then 2, 3, 5, 7, 9 for zones 1 to 5) from the time at each heart rate kept with its recording, else from its average, and counted as estimated (sessions with neither are counted separately), with 7- and 28-day exponentially weighted averages and their ratio once there are four weeks of history; the normal range for HRV and resting heart rate is the mean ± one standard deviation of the 60 days before each reading (at least 14 readings). The weekly report compares a week with the average of the four weeks before it. Time in heart-rate zones per week is summed from the time at each heart rate kept with each recording when it's stored (`activity_streams.hr_seconds`; a sample counts for at most 30 seconds, so pauses don't), so zones for any maximum heart rate need no samples unpacked, grouped as easy (zones 1–2), moderate (zone 3) and hard (zones 4–5). The chart builder asks `/api/v1/charts/series` for one series at a time: a metric's daily average, or a training total per day, week or month with empty buckets as zeros, starting at the first session so "all of it" doesn't mean decades of zeros; saved charts keep only the builder's settings. Strength trends count sets per muscle, once for an exercise's main muscles and half for the muscles that help. Martial arts summarise mat time per week and per discipline (activity types in the martial-arts category, the user's own included); a discipline's current rank is its latest rank milestone, and the training since counts from the day it was awarded, as milestones do.
 
 ## 8. Integrations
 
 ### 8.1 Connectors
 
-A connector is a plugin with three parts: a configuration and authentication flow, a sync job that keeps a cursor, and a mapping into the common data model. A status page shows each connector's last successful sync and any error. All connectors share one pipeline: archive the raw file or payload, parse it, upsert by (source, external id), then run activity matching (§8.4).
+A connector has three parts: a sign-in flow, a sync job that keeps cursors, and a mapping into the common data model. Each person's link is a `connections` row (status, cursors, last sync, last error, a pause after rate limiting); `connector_items` records every remote record fetched and what it became, so nothing is fetched twice, and an activity you deleted isn't brought back. Files from a connector go through the same pipeline as uploads (§8.3), so they are archived, parsed, de-duplicated and matched (§8.4) the same way. Settings → Connections shows each link's state, last sync and any error, with Sync now.
 
 ### 8.2 Garmin Connect (Phase 2)
 
 Garmin offers no API for individuals; its developer program only accepts businesses and institutions. openVitae therefore uses the unofficial `garminconnect` library, which logs in the way Garmin's mobile app does. In March 2026 a change to Garmin's login broke `garth`, the login library most Python Garmin tools relied on, and `garminconnect` 0.3 replaced it with its own login. Garmin could break it again at any time, so:
 
-- The library version is pinned and upgraded deliberately.
-- The user enters their Garmin password once in the web UI, plus an MFA code if enabled. Only the resulting tokens are stored, in `/data/secrets` with owner-only permissions; the password is never stored.
-- Login or API failures mark the connector as needing attention. Nothing else in the app depends on it.
-- Requests are sequential and throttled, and back off on HTTP 429. History backfills run slowly in the background.
+- The library version is pinned (`garminconnect==0.3.16`) and upgraded deliberately. Everything that touches it is in `services/garmin.py`; the sync works against a small session interface, which the tests fake.
+- The user enters their Garmin password once in the web UI (Settings → Connections; browser sessions only, never access tokens). It is passed to Garmin and dropped. When Garmin asks for a two-factor code, the library keeps the half-finished sign-in in its client object, so that object waits in memory for up to 10 minutes (5 tries) for the code. Only the resulting tokens are stored, as `/data/secrets/garmin/<user id>/garmin_tokens.json`, written by the library with owner-only permissions (0600 in a 0700 folder) and never through a symlink. The library refreshes them when they near expiry.
+- When Garmin stops accepting the tokens, the link shows "signed out" and asks for a new sign-in; when it answers 429, syncing pauses for an hour (Sync now tries once anyway); other failures are shown and retried next time. Nothing else in the app depends on the connector.
+- Requests are sequential, one a second (`OPENVITAE_GARMIN_REQUEST_DELAY_S`), and a sync runs every hour (`OPENVITAE_GARMIN_SYNC_MINUTES`), plus on demand. Each run handles at most 25 activities and 14 days of daily data: first what's new, then history.
+- History: a new link fetches the last 30 days; picking an earlier "fetch history since" day makes later runs work back to it, a 30-day window of activities and a batch of days at a time.
 
 What is synced:
 
-- **Activities:** the summary plus the original FIT file, which goes through the FIT pipeline (§8.3). For strength activities, the watch's set data is used only when no manual log exists.
-- **Daily wellness:** resting heart rate, overnight HRV and HRV status, sleep (duration, score, stages), Body Battery, stress, steps, VO2 max, training readiness, training status and load, race predictions. The last few days are re-fetched on each sync because Garmin finalises sleep and HRV after waking.
-- **Gear:** Garmin gear records, so synced activities pick up the right shoes automatically.
+- **Activities:** the original FIT file of each new activity, imported through the recordings pipeline (§8.3), with Garmin's activity name as the title when there is none, and the shoes picked in Garmin Connect when gear here has that name (or alias): they beat the type's default on a new activity, and only fill a gap on one logged by hand. Activities typed in on Garmin's website have no file and come from their summary instead (type, time, distance, heart rate, calories). A failed download stops the run rather than settling for the summary.
+- **Daily wellness**, as measurements dated by Garmin's calendar day: resting heart rate, overnight HRV, sleep duration and score, Body Battery (the day's high), average stress, steps, VO2 max and the morning training readiness. The last three days are fetched again on each sync, because Garmin finalises sleep and HRV after waking. A reading entered by hand for the same metric and day wins; Garmin's "not enough data" values are skipped.
+- Not yet: strength sets from the watch (to be used only when no manual log exists), training status and load, race predictions.
 
 Optional write-back (later): manual weigh-ins can be pushed to Garmin Connect so its calorie and VO2 max calculations use current weight, and planned workouts can be pushed to the watch.
 
@@ -275,32 +289,48 @@ If the connector breaks, FIT files exported from Garmin Connect can still be imp
 
 ### 8.3 FIT, GPX and TCX import (Phase 2)
 
-Files arrive by upload (single files or a zip) or through a watched folder (`/data/import`). FIT files are decoded with Garmin's official SDK into a session summary, laps, streams and, for strength activities, sets. The same code handles files fetched by the Garmin connector.
+Files arrive by upload (any number of files, or .zip and .gz files of them, including a whole-account export with zips inside the zip) or through the import folder. The same pipeline will handle files fetched by connectors. For each recording:
+
+1. **Recognise it:** by extension, else by content. Already-imported files and other copies of the same recording are reported as duplicates.
+2. **Read it:** FIT with Garmin's official SDK (`garmin-fit-sdk`, pinned), GPX and TCX with defusedxml. A multisport FIT file becomes one activity per sport (transitions are dropped). Totals a file doesn't state are worked out from its samples: distance along the track, moving time (above 0.5 m/s), climbing (lightly smoothed, ignoring changes under 2 m), time-weighted heart rate and cadence. Cadence is stored as steps per minute; devices that count one foot are doubled. A FIT file that isn't an activity (sleep, daily monitoring) is skipped; a damaged one is imported as far as it can be read, with a note.
+3. **Fill in the activity:** the type comes from the sport and sub-sport (trail and treadmill runs, stair climbing, strength, yoga…), unless the device's name for the activity matches one of the user's types (a watch profile called "BJJ"); a type the device can't name becomes "other", and a GPX file without one is guessed from speed. The time zone is the profile's, unless the recording happened where the clock differs (travel): then it's the zone where it started, looked up offline from its first position (`tzfpy`; the boundaries are OpenStreetMap-derived data under the ODbL, credited in NOTICE), or, without positions, a zone with the UTC offset a FIT file recorded (`Etc/GMT±n` for whole hours, a zone such as `Asia/Kolkata` for part hours). GPX and TCX files record no offset, so their position is what tells. Values outside the limits manual entry accepts are left out, so every record can be exported and imported again. Gear marked as the default for the type, and in use on that day, is assigned.
+4. **Match it** to an activity already logged for the same session (§8.4), or add a new one; then store the laps and samples, archive the original (§6.9) and link the activity to the plan.
+
+Each recording is committed on its own, so one bad file doesn't stop the rest, and each gets an outcome: new, matched, already imported, skipped or failed, with the reason.
+
+The **import folder** (`/data/import`) is checked every few minutes (`OPENVITAE_IMPORT_INTERVAL_MINUTES`, 0 turns it off). With one account, files go straight into it; with several, into a folder named after the username. Files changed in the last 30 seconds are left for the next look, in case they're still being copied. Afterwards each file is moved to `imported/`, or to `failed/` with a `.txt` note listing what went wrong.
 
 ### 8.4 Matching and merging
 
-The same session can arrive more than once: logged by hand, imported from a spreadsheet, then synced from the watch. The matcher links records of compatible types whose start times overlap. For records without a time of day, it requires the same date and distance within about 5%. The result is one activity:
+The same session can arrive more than once: logged by hand, imported from a spreadsheet, then recorded by the watch, or the same recording as a FIT file and a GPX export. A recording matches an existing activity (within a day of its date) when:
 
-- Measured fields (time, distance, heart rate, cadence, elevation, calories, route) come from the device.
-- Subjective and manual fields (effort, notes, terrain, gear chosen by hand, strength sets, symptoms) are never overwritten.
-- Merges can be undone and re-linked from the UI.
+- the types are compatible: the same type, any two kinds of run, a walk and a hike, or either side "other" (devices use it for what they can't name), which then needs the times to agree;
+- and the times overlap for at least half of the shorter session; an activity with a start time but no duration matches a recording starting within 10 minutes of it;
+- or, for an activity with only a date: the same day, with distances within 5%, else durations within 20%, else nothing to compare.
+
+The best match wins (the most overlap). The result is one activity:
+
+- An activity entered by hand takes the device's measurements (start time, elapsed and moving time, distance, climbing, heart rate, cadence, calories) and its samples and laps.
+- One that already has a recording keeps it; a second recording only fills empty fields and is kept as an extra file.
+- What only the user knows (type, title, effort, notes, gear, terrain, strength sets, symptoms) is never overwritten; empty title, effort and terrain are filled from the file.
+- A match can be undone: the recording keeps the values it replaced (`activity_files.replaced`), and Separate on the activity's recording turns it back into an activity of its own (with its samples and laps) while the other gets its values back.
 
 For example, a strength session logged set-by-set in the app gains heart rate, duration and calories from the watch's recording of the same session.
 
 ### 8.5 Weather and place names (Phase 2)
 
-- Weather at the start of an activity (temperature, humidity, wind, precipitation) comes from Open-Meteo's historical weather API, which is free for non-commercial use and needs no key. Coordinates are rounded to 0.1° (about 10 km) before being sent.
-- Place names ("Town, State") come from an offline reverse geocoder built on the GeoNames cities dataset, so coordinates never leave the server for this purpose.
+- Weather at the start of an activity (temperature, feels-like temperature, humidity, wind, precipitation and conditions) comes from Open-Meteo, which is free for non-commercial use and needs no key: its archive for older days, its forecast service for the last few (the archive lags behind). It's off unless switched on in the profile. Only the start of the route, rounded to 0.1° (about 10 km), and the day are sent; the hour nearest the start is used. A background job (every 15 minutes, `OPENVITAE_WEATHER_INTERVAL_MINUTES`) looks up 20 activities at a time, newest first, one request a second. The result is kept in the activity's `extra.weather` and fills temperature and humidity only when they're empty. A day Open-Meteo has nothing for is marked and not asked again; an outage is retried later.
+- Planned: place names ("Town, State") from an offline reverse geocoder built on the GeoNames cities dataset, so coordinates never leave the server for this purpose.
 
 ### 8.6 Notifications (Phase 3)
 
-Notifications go through ntfy, which is self-hostable and has apps for iOS and Android, including Android without Google services. Apprise can optionally be used for other services. Browser Web Push may come later, but on Android it depends on Google Play services. Example notifications: gear nearing retirement, a missing weigh-in, the weekly summary.
+Notifications go through ntfy, which is self-hostable and has apps for iOS and Android, including Android without Google services. Each person can set an ntfy topic URL (Settings → Connections), with an access token for a protected topic, stored encrypted with the server key. An hourly job sends what's due: the weekly summary (a few lines from the weekly report, on the first day of the week from 7:00 local time, once) an alert when gear passes its retirement distance (once per piece of gear), and two opt-in alerts sent between 7:00 and 21:00 local time: a reminder when the latest weigh-in is a chosen number of days old (once per gap; never without any weigh-in), and a word when the load ratio passes 1.5 (once, then again only after it has been back at 1.3 or under). "Send a test" checks the topic. Messages are short and go only to that topic; a public topic on ntfy.sh is readable by anyone who knows its name, which the settings say. Instead of ntfy, notifications can go through Apprise (pinned 1.x), which reaches Telegram, Pushover, Signal, email and many more: its address carries the service's credentials, so it is stored encrypted, checked by Apprise before saving, never sent back to the browser (only the services' names are), and left out of failure messages; switching channel forgets the other channel's address and token. The third channel is the app's own notifications (Web Push): each phone or computer where they're turned on gives its browser's subscription (an address at Apple's, Google's or Mozilla's push service, and its keys), kept in `push_devices`. The server signs its requests with a P-256 key made on first use (`secrets/vapid.pem`; VAPID, RFC 8292: a 12-hour token for that push service, naming the app's address) and encrypts each message for that browser alone (RFC 8291, aes128gcm, through http-ece), so the push service can't read it; the service worker shows it (`public/push.js`, loaded into the generated one). Messages are cut to fit in 4 KB and kept by the push service for a day while a device is off. A device whose subscription has ended (404 or 410) is forgotten, and a message counts as sent once any device has it, so it isn't repeated. Signing out ends the subscription on that device. On Android, browsers' push goes through Google Play services, which ntfy doesn't need.
 
 ### 8.7 LLM features and MCP (Phase 4)
 
 - **Tool layer:** a set of read-only query functions that return compact summaries: activities in a range, weekly volume, exercise progression, body and recovery trends, plan status, races and goals. Returning summaries instead of raw tables keeps small-context local models usable.
-- **MCP server:** the tool layer exposed over the Model Context Protocol (Python `mcp` SDK) at `/mcp`, authenticated with a personal access token, so any MCP-capable assistant can analyse the data. Write tools (e.g. "log this workout") are off by default.
-- **In-app coach:** a chat with tool calling. Providers are configured in settings: any OpenAI-compatible endpoint (Ollama, LM Studio, llama.cpp, vLLM or a hosted service) or Anthropic's API. API keys are encrypted at rest.
+- **MCP server:** the tool layer exposed over the Model Context Protocol (Python `mcp` SDK, pinned) at `/mcp`, so any MCP-capable assistant can analyse the data. It speaks Streamable HTTP, stateless with JSON responses, and is added as a route at exactly `/mcp` (no redirect). A gate in front checks the personal access token (`Authorization: Bearer ovt_…`; 401 otherwise) and passes the user to the tools, which run their database work in a worker thread with the person's own types and metrics. For an assistant token it also passes the kinds of data the token may see: each tool belongs to one kind and refuses callers without it, and the tools that mix kinds (the weekly report, goals) leave out what isn't shared, as for the coach. Assistant tokens only work at `/mcp`; read and read-and-write tokens also work there, and see everything. The SDK's Host-header check is off: it only allows localhost, and the token already rules out DNS-rebinding attacks. Every tool is read-only and says so in its annotations; write tools (e.g. "log this workout") would come later, off by default.
+- **In-app coach:** a chat with tool calling. Providers are configured in settings: any OpenAI-compatible endpoint (Ollama, LM Studio, llama.cpp, vLLM or a hosted service) or Anthropic's API. API keys are encrypted at rest. The coach calls the MCP server's own tools in-process (the acting user comes from a context variable the coach sets, since there is no MCP request), offering only those of the kinds of data the person shares; each answer keeps the tools used and exactly what they returned, which is what the model saw. Provider calls go through one replaceable function, so tests script the model. Logging from a note uses the same model differently: one forced tool call whose arguments are a form (a workout's sets, other activities, measurements), never run; the server checks the form against the exercise library, the catalog and the usual limits and returns a proposal, with anything left out explained, and nothing is saved until the person confirms. The library's exercise names go to the model only when training or the profile is shared with the coach. Photos work the same way too: a photo of a nutrition label, a supplement label or a meal is made small on the phone (at most 1,600 pixels, as a JPEG), sent to the model with the instructions and nothing from the log, and never stored; the model fills in a new food, a new supplement or an estimate of the meal, which the server checks like any request before returning it to be checked. It needs a model that takes images (with Ollama, a vision model). Plan drafting works the same way: the server sends a compact picture (six weeks of training a week at a time, what's planned in the window, races ahead, the strength templates' names) with the request, and checks the proposed workouts before showing them; only those the person ticks are planned, and only with training and plans shared. An opt-in weekly review runs as an hourly job: from 7:00 on the first day of the week it asks the coach about the week before, keeps the question and answer in the conversation, and sends the answer through the notifications if they're set up; if the model can't be reached it tries again the next hour, until the week is over.
 - **Proposals, not writes:** generated plans and parsed natural-language logs are shown as proposed changes for the user to approve.
 - **Privacy:** per-category sharing controls and a preview of exactly what will be sent. A typical NAS cannot run a useful model, so local models run on another machine on the LAN (e.g. a desktop with a GPU). Cloud providers are used only by explicit opt-in.
 - Responses carry a not-medical-advice notice.
@@ -312,22 +342,30 @@ All data can leave the server in an open format and come back in the same format
 - **Export:** a `.zip` with one CSV file per kind of record (`activities.csv`, `strength_sets.csv`, `exercises.csv`, `templates.csv`, `template_items.csv`, `gear.csv`, `measurements.csv`, `profile.csv`, …) and a `manifest.json` with the format version and export time. Files are UTF-8 with a header row; dates and times are ISO 8601; values are in SI units named in the column (`distance_m`, `duration_s`, `load_kg`); every row keeps its UUID, and references use those ids.
 - **Import:** accepts the whole `.zip` or a single CSV from it. Rows are matched by id: new ids are added, existing ones updated, so importing the same export twice changes nothing. Exercises, templates and supplements are also matched by name, so a fresh server's starter exercises are adopted rather than duplicated; device records are also matched by source and external id. Rows without an id are always added. Tables load in dependency order (exercises and gear before templates and activities; activities before sets, races and planned workouts). Every row is validated like an API request; a preview reports what would be added, updated or rejected, with file and line, and if any row is rejected nothing is saved. Import never deletes.
 - **Spreadsheets:** a training workbook (.xlsx) is converted to the same files on upload and then imported the same way, preview first. Sheets are recognised by name and columns by header; formulas made only of numbers are evaluated exactly (so `=160.5/2.2` is read as pounds), and ids are derived from each row so a second import changes nothing. openpyxl parses the file, with defusedxml guarding against hostile XML.
+- **Other apps' files:** measurements from any CSV file or spreadsheet (Settings → Your data → Measurements from another app). The server reads the columns and guesses which is the date (and time), how dates are written, and which hold which metric in which unit (kg or lb, cm or in, hours or minutes) from the column names; the person checks and changes that, and the readings become rows of `measurements.csv` imported the usual way, checked first, with problems given by the file's own line and column. Each reading is known by its metric and time (source `import`), so importing the same file, or an overlapping one, again changes nothing. Activities work the same way through `activities.csv`: the columns are guessed as fields (type, title, duration, moving time, distance, climb, heart rate, calories, cadence, effort, notes) with units, each value of the type column is matched to an activity type (one of the person's by name, or a common name such as "Ride"; the person can change it), and each activity is known by a hash of its row (source `import`); one that the session matching (§8.4) finds already here from another source is left out and counted.
+- Recordings aren't in the export (they can be gigabytes); they stay in `/data/files`. `activities.csv` keeps each activity's source and external id, so after a restore, putting the original files in the import folder attaches their laps and samples to the restored activities again.
 - Personal access tokens and two-factor secrets are never exported.
 
 ## 9. Security
 
 openVitae holds health data, and is designed to be safe when reachable from the internet through a reverse proxy.
 
-- First-run setup creates the owner account; registration is otherwise closed.
+- First-run setup creates the owner account; registration is otherwise closed. The welcome steps that follow are marked done on the profile, so Home sends a new account there once (accounts from before them count as done).
 - Passwords are hashed with argon2id. Optional TOTP two-factor sign-in, recommended for internet-facing installs, has single-use recovery codes and replay protection. Wrong codes are limited to 10 per day.
 - Sessions are server-side (revocable) and carried in an HttpOnly, Secure, SameSite=Lax cookie with idle and absolute expiry.
-- Failed logins are rate-limited per client address and per username.
+- First-run setup needs a one-time code that the server writes to its log at start (or `OPENVITAE_SETUP_CODE`), so whoever reaches a new install first can't claim it; wrong codes count toward the per-address limit.
+- Failed logins are rate-limited per client address and per username: 10 in 15 minutes. A browser that signed in before carries a signed device cookie, and its failures count on their own, so someone guessing passwords elsewhere can't lock the owner out of the devices they already use (OWASP's "device cookies"); the cookie proves nothing else. Only keys with recent failures are kept in memory. Behind a reverse proxy, the client address is the one the proxy saw (the compose file trusts Docker's networks for `X-Forwarded-For`, never `*`).
 - CSRF protection: on top of SameSite cookies, state-changing requests must carry a custom header that cross-site pages cannot send.
 - Personal access tokens, for scripts and phone shortcuts, are sent as `Authorization: Bearer ovt_…` (a header cross-site pages can't send either, so such requests skip the CSRF header). Making one needs the password; it is shown once and only its SHA-256 is stored. A token is read-only (GET only) or read-and-write, may expire, and can be revoked. Tokens never reach sign-in, two-factor or token settings: those need a browser session.
-- Security headers: a strict Content Security Policy, frame denial, no referrer, and a restrictive permissions policy.
+- Security headers: a strict Content Security Policy (scripts only from the app itself, plus compiling the barcode reader's WebAssembly), frame denial, no referrer, and a restrictive permissions policy.
 - Forwarded headers are trusted only from configured proxy addresses.
-- Secrets kept in the database (two-factor seeds, later LLM keys) are encrypted with a server key generated on first run in `/data/secrets`. Connector tokens are files with owner-only permissions.
+- Secrets kept in the database (two-factor seeds, later LLM keys) are encrypted with a server key generated on first run in `/data/secrets`. Connector tokens are files with owner-only permissions; connector passwords are never stored.
+- Uploads have limits: request bodies are refused past 64 MB (2 GB for recordings, which may come as a .zip of many) before they're read; imports, recordings and photos have their own smaller limits; a .zip that would unpack to more than 512 MB isn't opened, and recordings in a .zip are checked one by one. GPX and TCX files are parsed with DTDs forbidden.
 - Backups contain health data and should be stored encrypted (e.g. an encrypted backup task on the NAS).
+- Nightly backups are lean: `activity_streams.data` is emptied in the copy for streams whose original file is kept (most of the database's size), and at start the server rebuilds empty streams from their files in the background, so restoring one needs the data folder's `files/` too. Pre-migration and manual backups are complete.
+- With more than one account (not yet), addresses a user may set (the coach's model server, notification servers) would let them reach other machines on the server's network; today the one user is the owner, for whom that's the point (a model on the home network).
+
+A first security review (October 2026) ran bandit on the server code and pip-audit and pnpm audit on the dependencies: nothing to fix there. It added the request and .zip limits above. Still to do before a public release: a review by a person, and the multi-user points above.
 
 ## 10. Deployment
 
@@ -337,10 +375,10 @@ openVitae holds health data, and is designed to be safe when reachable from the 
   ```
   /data
   ├── openvitae.db     SQLite database (plus WAL files)
-  ├── files/           original FIT/GPX files and uploads
-  ├── import/          watched folder for FIT files
+  ├── files/           original FIT, GPX and TCX recordings
+  ├── import/          recordings put here are imported, then moved to imported/ or failed/
   ├── backups/         database snapshots
-  └── secrets/         connector tokens and server key
+  └── secrets/         server key, and connector tokens (garmin/<user id>/)
   ```
 
 - Configuration is through environment variables (`OPENVITAE_*`). `PUID`/`PGID` match the NAS user that owns the data folder, and `TZ` sets the timezone.
@@ -354,8 +392,9 @@ openVitae holds health data, and is designed to be safe when reachable from the 
 - Mobile-first layouts, large tap targets for logging mid-workout, and automatic dark mode.
 - Server state lives in TanStack Query; there is no separate client-side store of record.
 - API types are generated from the backend's OpenAPI schema (`scripts/gen-api.sh`). CI fails if they are out of date.
-- PWA: the app shell is cached for instant start. A workout in progress is saved on the device (IndexedDB) after every set and synced when the connection returns. Client-generated IDs mean retries can't duplicate sets. The server remains the source of truth.
+- PWA: the app shell is cached for instant start. The tabs' own screens come with the app's start; the other screens, and the charting library with the first chart, load on first visit (from the offline cache, which keeps them all), so a phone has about a third as much to read when the app opens. A workout in progress is saved on the device (localStorage) after every change and saved to the server when it's finished. The app also keeps a copy of what it needs to open without a connection (who's signed in, the profile and catalogs, templates and exercises, supplements, recent foods and today's views) in localStorage; it's shown only when the server can't be reached, so screens otherwise always start from the server's data. Weigh-ins, readings, supplement ticks and food entries made without a connection go to an outbox on the device and are sent in order once the server answers, even after the app was closed. Client-generated IDs mean retries can't duplicate anything. The server remains the source of truth.
 - Target platforms: iOS Safari (installed with Add to Home Screen) and Chromium-based Android browsers, including GrapheneOS's Vanadium. Both are tested before each release.
+- An activity opens on a read-only summary (`/activities/:id`); its form is at `/activities/:id/edit`. With samples, the summary shows the route drawn as an SVG line from the coordinates, with no map tiles (so positions never reach a map service); pace (speed for rides), heart rate and elevation as small charts on one distance axis that share a hover position; splits per kilometre or mile worked out from the samples, and the device's laps; and time in five heart-rate zones (50–100% of the maximum heart rate from the profile, or estimated from age as 208 − 0.7 × age). The original files can be downloaded from it.
 
 ## 12. Testing
 
@@ -369,4 +408,3 @@ openVitae holds health data, and is designed to be safe when reachable from the 
 
 - **Strength sessions:** is a template usually done as one pass (each line is one set) or as several rounds? The model supports both; the answer decides the logging UI's default.
 - **Stream storage format:** compressed blob in SQLite or Parquet files. To be decided in Phase 2 with real FIT data.
-- **Licence:** AGPL-3.0, GPL-3.0 or MIT. To be decided before the public release.

@@ -12,6 +12,8 @@ const bench: Exercise = {
   per_side: false,
   implements: 2,
   default_unit: null,
+  muscles: ["chest"],
+  secondary_muscles: ["front_delts", "triceps"],
   notes: null,
   archived: false,
 };
@@ -80,5 +82,13 @@ describe("workout drafts", () => {
       implements: 2,
     });
     expect(payload.sets[0].load_kg).toBeCloseTo(20.41, 2);
+  });
+
+  it("ends at the first Finish when the save is tried again later", () => {
+    const draft = draftFromPrefill(template, prefill, "lb", new Date(2026, 9, 9, 7, 30));
+    draft.finishedAt = new Date(2026, 9, 9, 8, 20).toISOString();
+    // Saved hours later, once the phone is back online.
+    const payload = workoutPayload(draft, new Date(2026, 9, 9, 11, 5));
+    expect(payload.duration_s).toBe(50 * 60);
   });
 });

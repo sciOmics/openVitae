@@ -40,3 +40,27 @@ test("making a read-only access token, using it from a script, and revoking it",
   await expect(card.getByText("No tokens.")).toBeVisible();
   expect((await request.get("/api/v1/activities", { headers: auth })).status()).toBe(401);
 });
+
+test("an assistant token, for MCP, with the kinds of data it may look at", async ({ page }) => {
+  await page.goto("/");
+  await openMore(page, "Settings");
+  const card = page.locator(".mantine-Card-root", { hasText: "Access tokens" });
+  await card.getByRole("button", { name: "New token" }).click();
+  const form = page.getByRole("dialog", { name: "New access token" });
+  await form.getByLabel("What it's for").fill("Claude Code");
+  await form.getByText("Assistant", { exact: true }).click();
+  await expect(form.getByText(/^For an assistant such as Claude Code, over MCP/)).toBeVisible();
+  // As the coach: symptoms and food aren't ticked at first.
+  await expect(form.getByRole("checkbox", { name: "Symptoms" })).not.toBeChecked();
+  await expect(form.getByRole("checkbox", { name: "Training" })).toBeChecked();
+  await form.getByRole("checkbox", { name: "Food" }).check();
+  await form.getByLabel("Your password").fill(OWNER.password);
+  await form.getByRole("button", { name: "Make token" }).click();
+
+  const shown = page.getByRole("dialog", { name: "Your new token" });
+  await expect(shown.getByText(/^claude mcp add --transport http openvitae .*\/mcp/)).toBeVisible();
+  await shown.getByRole("button", { name: "Done" }).click();
+  await expectNoModal(page);
+  await expect(card.getByText("Assistant", { exact: true })).toBeVisible();
+  await expect(card.getByText(/^May look at: Profile, Training, .*Food$/)).toBeVisible();
+});

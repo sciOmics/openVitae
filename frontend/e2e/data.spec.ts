@@ -75,3 +75,72 @@ test("exporting, editing a value and importing it back; implausible values are r
   await expect(problems).toContainText("measurements.csv, line 2");
   await expect(page.getByRole("button", { name: /^Import \d/ })).toHaveCount(0);
 });
+
+test("weigh-ins from another app's file, with its columns checked and changed first", async ({ page }) => {
+  const scale = [
+    "Date;Weight (lb);Water (%);Body Fat %",
+    `${localDate(-2)};181.4;54;21.8`,
+    `${localDate(-1)};180.6;;`,
+  ].join("\n");
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "From another app…" }).click();
+  const dialog = page.getByRole("dialog", { name: "From another app" });
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choose a file…" }).click();
+  await (await chooser).setFiles({ name: "scale.csv", mimeType: "text/csv", buffer: Buffer.from(scale) });
+
+  // The guess: the date, weight in pounds and body fat; water is left out.
+  await expect(dialog.getByText("The first 2 of 2 rows.")).toBeVisible();
+  await expect(dialog.getByRole("combobox", { name: "Date column" })).toHaveValue("Date");
+  await expect(dialog.getByRole("combobox", { name: "What Weight (lb) holds" })).toHaveValue("Body weight");
+  await expect(dialog.getByRole("combobox", { name: "Unit of Weight (lb)" })).toHaveValue("lb");
+  await expect(dialog.getByRole("combobox", { name: "What Water (%) holds" })).toHaveValue("Leave out");
+  await dialog.getByRole("button", { name: "Check" }).click();
+  await expect(dialog.getByText(/Adds 3 readings/)).toBeVisible();
+
+  // Body fat left out after all.
+  await dialog.getByRole("combobox", { name: "What Body Fat % holds" }).click();
+  await page.getByRole("option", { name: "Leave out" }).click();
+  await dialog.getByRole("button", { name: "Check" }).click();
+  await dialog.getByRole("button", { name: "Import 2 readings" }).click();
+  await expectToast(page, "Imported 2 readings");
+  const weights = await listMeasurements(page.request, "body_weight");
+  expect(weights.map((w) => Math.round(w.value * 100) / 100).sort()).toEqual([81.92, 82.28]);
+  expect(await listMeasurements(page.request, "body_fat")).toEqual([]);
+});
+
+test("activities from another app's file, with their kinds checked first", async ({ page }) => {
+  const log = [
+    "Activity Type,Date,Title,Distance,Calories,Time,Avg HR,Max HR,Total Ascent",
+    `Running,${localDate(-3)} 06:45:10,Easy morning,8.15,540,00:47:21,129,,46.2`,
+    `Strength Training,${localDate(-2)} 17:30:00,Upper,0.00,250,00:42:10,96,,--`,
+    `Pickleball,${localDate(-1)} 18:00:00,Doubles,,301,01:02:03,,,`,
+  ].join("\n");
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "From another app…" }).click();
+  const dialog = page.getByRole("dialog", { name: "From another app" });
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choose a file…" }).click();
+  await (await chooser).setFiles({ name: "activities.csv", mimeType: "text/csv", buffer: Buffer.from(log) });
+
+  // Recognised as activities: the type, a duration written like a clock, distance in km.
+  await expect(dialog.getByRole("radio", { name: "Activities" })).toBeChecked();
+  await expect(dialog.getByRole("combobox", { name: "What Activity Type holds" })).toHaveValue("Type");
+  await expect(dialog.getByRole("combobox", { name: "What Time holds" })).toHaveValue("Duration");
+  await expect(dialog.getByRole("combobox", { name: "Unit of Time" })).toHaveValue("1:02:03");
+  await expect(dialog.getByRole("combobox", { name: "What Running is" })).toHaveValue("Run");
+  await expect(dialog.getByRole("combobox", { name: "What Pickleball is" })).toHaveValue("Other");
+  await dialog.getByRole("combobox", { name: "What Strength Training is" }).click();
+  await page.getByRole("option", { name: "Strength training" }).click();
+  await dialog.getByRole("button", { name: "Check" }).click();
+  await expect(dialog.getByText(/^Adds 3 activities/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Import 3 activities" }).click();
+  await expectToast(page, "Imported 3 activities");
+  const response = await page.request.get("/api/v1/activities");
+  const activities: { type: string; duration_s: number }[] = await response.json();
+  expect(activities.map((a) => [a.type, a.duration_s]).sort()).toEqual([
+    ["other", 3723],
+    ["run", 2841],
+    ["strength", 2530],
+  ]);
+});

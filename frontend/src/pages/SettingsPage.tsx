@@ -1,7 +1,11 @@
 import { Container, Stack, Title } from "@mantine/core";
+import { AboutCard } from "../components/settings/AboutCard";
 import { AccessTokensCard } from "../components/settings/AccessTokensCard";
 import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
+import { CoachCard } from "../components/settings/CoachCard";
 import { DataCard } from "../components/settings/DataCard";
+import { GarminCard } from "../components/settings/GarminCard";
+import { NotificationsCard } from "../components/settings/NotificationsCard";
 import { OwnCatalogCard } from "../components/settings/OwnCatalogCard";
 import { ProfileCard } from "../components/settings/ProfileCard";
 import { TwoFactorCard } from "../components/settings/TwoFactorCard";
@@ -14,6 +18,12 @@ export function SettingsPage() {
         <ProfileCard />
         <OwnCatalogCard />
         <Title order={4} mt="sm">
+          Connections
+        </Title>
+        <GarminCard />
+        <NotificationsCard />
+        <CoachCard />
+        <Title order={4} mt="sm">
           Security
         </Title>
         <TwoFactorCard />
@@ -23,6 +33,10 @@ export function SettingsPage() {
           Data
         </Title>
         <DataCard />
+        <Title order={4} mt="sm">
+          About
+        </Title>
+        <AboutCard />
       </Stack>
     </Container>
   );

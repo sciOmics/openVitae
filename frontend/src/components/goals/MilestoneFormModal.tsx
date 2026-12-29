@@ -16,21 +16,37 @@ type Values = {
   notes: string;
 };
 
-/** Add a milestone (``milestone`` null) or edit one. */
+type Preset = Partial<Pick<Values, "kind" | "activity_type">>;
+
+/** Add a milestone (``milestone`` null), starting from ``preset`` if given, or edit one. */
 export function MilestoneFormModal({
   opened,
   milestone,
   types,
+  preset,
+  title,
   onClose,
 }: {
   opened: boolean;
   milestone: Milestone | null;
   types: ActivityType[];
+  preset?: Preset;
+  title?: string;
   onClose: () => void;
 }) {
   return (
-    <Modal opened={opened} onClose={onClose} title={milestone ? "Edit milestone" : "New milestone"}>
-      <MilestoneForm key={milestone?.id ?? "new"} milestone={milestone} types={types} onDone={onClose} />
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={title ?? (milestone ? "Edit milestone" : "New milestone")}
+    >
+      <MilestoneForm
+        key={milestone?.id ?? `new-${preset?.kind ?? ""}-${preset?.activity_type ?? ""}`}
+        milestone={milestone}
+        types={types}
+        preset={preset}
+        onDone={onClose}
+      />
     </Modal>
   );
 }
@@ -38,10 +54,12 @@ export function MilestoneFormModal({
 function MilestoneForm({
   milestone,
   types,
+  preset,
   onDone,
 }: {
   milestone: Milestone | null;
   types: ActivityType[];
+  preset?: Preset;
   onDone: () => void;
 }) {
   const create = useCreateMilestone();
@@ -53,9 +71,9 @@ function MilestoneForm({
     initialValues: {
       date: milestone?.date ?? todayIso(),
       end_date: milestone?.end_date ?? "",
-      kind: milestone?.kind ?? "rank",
+      kind: milestone?.kind ?? preset?.kind ?? "rank",
       title: milestone?.title ?? "",
-      activity_type: milestone?.activity_type ?? null,
+      activity_type: milestone?.activity_type ?? preset?.activity_type ?? null,
       notes: milestone?.notes ?? "",
     },
     validate: {
