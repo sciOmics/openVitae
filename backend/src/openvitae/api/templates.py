@@ -107,6 +107,8 @@ class PrefillSet(BaseModel):
     # exercise's most recent set elsewhere, or nothing yet.
     source: Literal["last_time", "template", "history", "empty"]
     last_done_on: dt.date | None
+    # How hard that set was, as reps left in the tank, when it was rated (a logged set only).
+    rir: int | None
 
 
 class Prefill(BaseModel):
@@ -277,17 +279,18 @@ def prefill(template_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Prefill
         exercise = item.exercise
         values = {name: None for name in SET_VALUES}
         last_done_on = None
+        rir = None
         if found := _latest_set(db, user, StrengthSet.template_item_id == item.id):
             source = "last_time"
             values = {name: getattr(found[0], name) for name in SET_VALUES}
-            last_done_on = found[1]
+            last_done_on, rir = found[1], found[0].rir
         elif any(getattr(item, name) is not None for name in SET_VALUES):
             source = "template"
             values = {name: getattr(item, name) for name in SET_VALUES}
         elif found := _latest_set(db, user, StrengthSet.exercise_id == item.exercise_id):
             source = "history"
             values = {name: getattr(found[0], name) for name in SET_VALUES}
-            last_done_on = found[1]
+            last_done_on, rir = found[1], found[0].rir
         else:
             source = "empty"
         values["implements"] = values["implements"] or item.implements or exercise.implements
@@ -300,6 +303,7 @@ def prefill(template_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Prefill
                 notes=item.notes,
                 source=source,
                 last_done_on=last_done_on,
+                rir=rir,
                 **values,
             )
         )

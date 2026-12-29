@@ -27,13 +27,31 @@ The **rotation group** lets templates take turns. Put "Upper" and "Lower" in the
 
 Start a template from Home, where **Start** opens the next one of your rotation straight away, or from **Workouts → Start**. Choose **Empty workout** to build one as you go.
 
-<img src="images/workout-session.png" width="300" alt="A workout in progress: a card per exercise, a line per set with last time, weight and reps">
+<img src="images/workout-session.png" width="300" alt="A workout in progress: a card per exercise, a line per set with last time, weight and reps, and how hard each set was">
 
 A workout has the screen to itself: the tab bar makes way for a bar with **Finish workout**. To leave it running, tap **openVitae** at the top; Home then offers to **Resume** it.
 
 Each exercise has a card, and each set a line: its number, what you did last time (or the template's target), the weight and the reps, and a check mark. The weight and reps start as last time's; change them to what you did, then tap the check mark to mark the set done. A rest timer starts above the Finish bar, its ring running down until the next set; **−** and **+** take off or add 15 seconds.
 
 When the sets came from last time, a button such as **+2.5 kg** (or **+5 lb**) beside the exercise's name adds a step to the sets still to do, for when last time went well.
+
+### How hard was it?
+
+When you mark a set done, a row of choices opens under it: how many more reps you could have done.
+
+- **Easy:** four or more left.
+- **3 left**, **2 left**, **1 left**.
+- **Failure:** you couldn't have done another.
+
+Pick one, or carry on and ignore it: rating is optional. **How hard?** under a done set rates it later, and tapping a rating changes it (tap the chosen one again to take it off).
+
+Next time, the exercise's card says what to aim for, from the hardest set you rated:
+
+- **Every set with 3 or more left:** go up a step, such as "Easy last time: try 22.5 kg". The **+2.5 kg** button is filled in, ready to tap. Without weights, it suggests more reps, a harder level or holding longer.
+- **1 or 2 left:** keep the weight and aim for a rep more.
+- **Failure:** stay at that weight until it feels better.
+
+It's only a suggestion: nothing changes until you change it. Ratings show beside each set on the workout's page, the hardest one of each workout in the exercise's history, and the coach can see them too.
 
 - **Add a set** under an exercise's sets adds one more like the last.
 - **Slide a set to the left** to show **Delete**, or slide it all the way across to delete it at once. A message offers **Undo**.

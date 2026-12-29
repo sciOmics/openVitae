@@ -264,7 +264,9 @@ def test_deleting_an_activity_deletes_its_sets(owner_client: TestClient):
     assert owner_client.delete(f"/api/v1/exercises/{bench_id}").status_code == 204
 
 
-@pytest.mark.parametrize("field", [{"reps": -1}, {"load_kg": 5000}, {"level": ""}])
+@pytest.mark.parametrize(
+    "field", [{"reps": -1}, {"load_kg": 5000}, {"level": ""}, {"rir": -1}, {"rir": 5}]
+)
 def test_implausible_set_values_are_rejected(owner_client: TestClient, field):
     bench_id = exercises(owner_client)["Bench press"]["id"]
     body = {
@@ -273,3 +275,22 @@ def test_implausible_set_values_are_rejected(owner_client: TestClient, field):
         "sets": [{"exercise_id": bench_id, "reps": 5, **field}],
     }
     assert owner_client.post("/api/v1/workouts", json=body).status_code == 422
+
+
+def test_how_hard_each_set_was_is_kept_and_comes_back_next_time(owner_client: TestClient):
+    template = make_template(owner_client, "Upper A", UPPER_A)
+    # Bench felt easy, the row was a grind to failure, the hang wasn't rated.
+    rated = sets_from(template, **{"0": {"rir": 4}, "1": {"rir": 0}})
+    workout = log_workout(owner_client, template, rated)
+    assert [s["rir"] for s in workout["sets"]] == [4, 0, None]
+
+    prefill = owner_client.get(f"/api/v1/templates/{template['id']}/prefill").json()["sets"]
+    assert [s["rir"] for s in prefill] == [4, 0, None]
+
+    # The exercise's history gives each session's hardest rated set.
+    row_id = template["items"][1]["exercise"]["id"]
+    progress = owner_client.get(f"/api/v1/exercises/{row_id}/progress").json()
+    assert progress["sessions"][-1]["hardest_rir"] == 0
+    hang_id = template["items"][2]["exercise"]["id"]
+    hang = owner_client.get(f"/api/v1/exercises/{hang_id}/progress").json()
+    assert hang["sessions"][-1]["hardest_rir"] is None

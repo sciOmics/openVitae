@@ -36,6 +36,7 @@ const prefill: PrefillSet[] = [
     notes: null,
     source: "last_time",
     last_done_on: "2026-10-05",
+    rir: 3,
   },
   {
     template_item_id: "item-2",
@@ -51,6 +52,7 @@ const prefill: PrefillSet[] = [
     notes: null,
     source: "template",
     last_done_on: null,
+    rir: null,
   },
 ];
 
@@ -62,8 +64,14 @@ describe("workout drafts", () => {
     expect(draft.sets[1].values.duration).toBe("0:30");
     expect(draft.sets[1].hint).toBe("Target: 0:30");
     // And short enough for a column, the weight in the set's own unit.
-    expect(draft.sets[0].previous).toEqual({ kind: "last", text: "45 × 10", on: "2026-10-05" });
-    expect(draft.sets[1].previous).toEqual({ kind: "target", text: "0:30", on: null });
+    expect(draft.sets[0].previous).toEqual({
+      kind: "last",
+      text: "45 × 10",
+      on: "2026-10-05",
+      rir: 3,
+      weight: 45,
+    });
+    expect(draft.sets[1].previous).toEqual({ kind: "target", text: "0:30", on: null, rir: null, weight: null });
     expect(draft.sets.every((s) => !s.done)).toBe(true);
   });
 
@@ -72,6 +80,7 @@ describe("workout drafts", () => {
     const draft = draftFromPrefill(template, prefill, "lb", start);
     draft.sets[0].done = true;
     draft.sets[0].values.reps = 11;
+    draft.sets[0].rir = 1;
     const payload = workoutPayload(draft, new Date(2026, 9, 9, 8, 25, 0));
     expect(payload.date).toBe("2026-10-09");
     expect(payload.start_time).toBe("07:30:00");
@@ -83,6 +92,7 @@ describe("workout drafts", () => {
       reps: 11,
       load_unit: "lb",
       implements: 2,
+      rir: 1,
     });
     expect(payload.sets[0].load_kg).toBeCloseTo(20.41, 2);
   });

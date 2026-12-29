@@ -169,6 +169,8 @@ class SessionSummary(BaseModel):
     max_distance_m: float | None
     # Bands or stack positions used, in order.
     levels: list[str]
+    # The hardest rated set, as reps left in the tank (0 is failure), if any set was rated.
+    hardest_rir: int | None
 
 
 class PersonalRecord(BaseModel):
@@ -217,6 +219,7 @@ def _summary(exercise: Exercise, activity: Activity, sets: list[StrengthSet]) ->
         max_duration_s=max(durations, default=None),
         max_distance_m=max(distances, default=None),
         levels=list(dict.fromkeys(s.level for s in sets if s.level)),
+        hardest_rir=min((s.rir for s in sets if s.rir is not None), default=None),
     )
 
 

@@ -113,6 +113,8 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
 - List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles,
   spec, fuel_plan, links) hold JSON.
+- strength_sets.csv rir is how hard the set was, as reps left in the tank: 0 is failure,
+  4 is four or more (easy), empty if not rated.
 - techniques.csv lists each entry after the one it sits under (parent_id).
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
 - planned_workouts.csv linked_by_hand is true for a link to an activity made by hand, which
@@ -614,6 +616,7 @@ SET_VALUES = [
     "level",
     "per_side",
     "notes",
+    "rir",
 ]
 
 

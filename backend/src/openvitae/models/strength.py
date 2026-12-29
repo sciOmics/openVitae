@@ -107,5 +107,7 @@ class StrengthSet(UUIDPrimaryKey, Base):
     level: Mapped[str | None] = mapped_column(String(20))
     per_side: Mapped[bool] = mapped_column(default=False)
     notes: Mapped[str | None] = mapped_column(String(200))
+    # How hard it was, as reps left in the tank: 0 is failure, 4 is four or more (easy).
+    rir: Mapped[int | None]
 
     exercise: Mapped[Exercise] = relationship()

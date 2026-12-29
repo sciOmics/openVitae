@@ -1,6 +1,8 @@
-import { ActionIcon, Box, Button, Card, Group, Menu, NumberInput, Stack, Text, TextInput } from "@mantine/core";
-import { IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
+import { ActionIcon, Box, Button, Card, Group, Menu, NumberInput, Stack, Text, TextInput, UnstyledButton } from "@mantine/core";
+import { IconDots, IconPlus, IconTrash, IconTrendingUp } from "@tabler/icons-react";
+import { useState } from "react";
 import { formatDayLabel } from "../../lib/dates";
+import { EFFORTS, effortLabel, effortWords, nextStep } from "../../lib/effort";
 import type { SetValues } from "../../lib/sets";
 import { weightStep, type DraftSet, type SetRun } from "../../lib/workoutDraft";
 import { Tick } from "../motion/Tick";
@@ -66,6 +68,21 @@ export function ExerciseCard({
   const lastTime = run.sets.some((s) => s.previous?.kind === "last");
   const previousHeading = lastTime ? "Last time" : run.sets.some((s) => s.previous) ? "Target" : "";
   const subtitle = previousLine(run);
+  // What to aim for, from how hard last time's sets were.
+  const last = run.sets.flatMap((s) =>
+    s.previous?.kind === "last" ? [{ rir: s.previous.rir ?? null, weight: s.previous.weight ?? null }] : [],
+  );
+  const suggestion = nextStep(last, run.exercise, unit, step);
+  // Going up is suggested and some set left is still below it: the button does it.
+  const goUp =
+    suggestion?.weight !== undefined && toRaise.some((s) => Number(s.values.weight) < suggestion.weight!);
+  // The set whose "how hard?" choices are open: the one just ticked, or one tapped to change.
+  const [rating, setRating] = useState<string | null>(null);
+
+  function toggleDone(set: DraftSet, index: number) {
+    setRating(set.done ? null : set.key);
+    onToggleDone(index);
+  }
 
   function raise() {
     onChange(
@@ -88,13 +105,21 @@ export function ExerciseCard({
               {subtitle}
             </Text>
           )}
+          {suggestion && (
+            <Group gap={4} wrap="nowrap" align="flex-start">
+              <IconTrendingUp size={14} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />
+              <Text size="xs" c="var(--mantine-primary-color-filled)">
+                {suggestion.text}
+              </Text>
+            </Group>
+          )}
         </Stack>
         <Group gap={4} wrap="nowrap">
           {/* Last time's weights done again: a nudge to go up a step. */}
           {lastTime && toRaise.length > 0 && (
             <Button
               size="compact-xs"
-              variant="light"
+              variant={goUp ? "filled" : "light"}
               aria-label={`Add ${step} ${unit} to the ${toRaise.length === 1 ? "set" : "sets"} left`}
               onClick={raise}
             >
@@ -148,8 +173,13 @@ export function ExerciseCard({
             loadLabel={hasLoad ? loadLabel(run) : null}
             countLabel={countLabel(run)}
             missing={missing.has(set.key)}
-            onChange={(next) => onChange([[run.start + i, next]])}
-            onToggleDone={() => onToggleDone(run.start + i)}
+            rating={set.done && rating === set.key}
+            onRate={() => setRating(rating === set.key ? null : set.key)}
+            onChange={(next) => {
+              onChange([[run.start + i, next]]);
+              if (next.rir !== set.rir) setRating(null);
+            }}
+            onToggleDone={() => toggleDone(set, run.start + i)}
             onDelete={() => onDeleteSet(run.start + i)}
           />
         ))}
@@ -170,6 +200,8 @@ function SetLine({
   loadLabel,
   countLabel,
   missing,
+  rating,
+  onRate,
   onChange,
   onToggleDone,
   onDelete,
@@ -181,6 +213,9 @@ function SetLine({
   loadLabel: string | null;
   countLabel: string;
   missing: boolean;
+  /** Whether the "how hard?" choices are open. */
+  rating: boolean;
+  onRate: () => void;
   onChange: (set: DraftSet) => void;
   onToggleDone: () => void;
   onDelete: () => void;
@@ -275,6 +310,40 @@ function SetLine({
           <Text size="xs" c="red" ta="right" pr={52}>
             {counts === "reps" ? "Reps" : counts === "time" ? "A time" : "A distance"} first
           </Text>
+        )}
+        {set.done && rating && (
+          <Group gap={4} wrap="wrap" pl={32} pb={4} role="group" aria-label={`How hard was ${what}?`}>
+            {EFFORTS.map((effort) => (
+              <Button
+                key={effort.rir}
+                size="compact-xs"
+                variant={set.rir === effort.rir ? "filled" : "default"}
+                aria-pressed={set.rir === effort.rir}
+                title={capitalised(effortWords(effort.rir))}
+                // Tapping the chosen one again takes the rating off.
+                onClick={() => onChange({ ...set, rir: set.rir === effort.rir ? null : effort.rir })}
+              >
+                {effort.label}
+              </Button>
+            ))}
+          </Group>
+        )}
+        {set.done && !rating && (
+          <Box pl={32} pb={2}>
+            <UnstyledButton
+              onClick={onRate}
+              fz="xs"
+              c={set.rir != null ? undefined : "dimmed"}
+              aria-label={
+                set.rir != null
+                  ? // Not "reps", which a field's label already is.
+                    `How hard ${what} was: ${effortLabel(set.rir)}; tap to change`
+                  : `Rate how hard ${what} was`
+              }
+            >
+              {set.rir != null ? effortLabel(set.rir) : "How hard?"}
+            </UnstyledButton>
+          </Box>
         )}
       </Box>
     </SwipeToDelete>

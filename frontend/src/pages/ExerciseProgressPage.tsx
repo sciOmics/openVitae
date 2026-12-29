@@ -26,6 +26,7 @@ import { BackLink } from "../components/BackLink";
 import { ExerciseFormModal } from "../components/strength/ExerciseFormModal";
 import { useUnits } from "../hooks/useUnits";
 import { formatDayLabel } from "../lib/dates";
+import { effortLabel } from "../lib/effort";
 import { progressMetric, progressUnit, type ProgressMetric } from "../lib/progress";
 import { formatDuration, kgToUnit, roundTo, type MassUnit } from "../lib/units";
 
@@ -188,6 +189,7 @@ export function ExerciseProgressPage() {
                             session.title && formatDayLabel(session.date),
                             `${session.sets} ${session.sets === 1 ? "set" : "sets"}`,
                             session.levels.length > 0 && session.levels.join(", "),
+                            session.hardest_rir !== null && `hardest: ${effortLabel(session.hardest_rir)}`,
                           ]
                             .filter(Boolean)
                             .join(" · ")}

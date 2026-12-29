@@ -12,6 +12,9 @@ MassUnit = Literal["kg", "lb"]
 Implements = Annotated[int, Field(ge=1, le=4)]
 Level = Annotated[str, Field(min_length=1, max_length=20, description="e.g. #7 or red band")]
 SetNote = Annotated[str, Field(max_length=200)]
+RepsInReserve = Annotated[
+    int, Field(ge=0, le=4, description="Reps left in the tank: 0 is failure, 4 is four or more")
+]
 
 ExerciseCategory = Literal["push", "pull", "legs", "core", "mobility", "rehab", "cardio", "other"]
 Equipment = Literal[

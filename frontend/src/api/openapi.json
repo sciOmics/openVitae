@@ -18216,6 +18216,17 @@
               }
             ],
             "title": "Last Done On"
+          },
+          "rir": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rir"
           }
         },
         "type": "object",
@@ -18232,7 +18243,8 @@
           "per_side",
           "notes",
           "source",
-          "last_done_on"
+          "last_done_on",
+          "rir"
         ],
         "title": "PrefillSet",
         "description": "A starting point for one line of a new workout."
@@ -20471,6 +20483,17 @@
             },
             "type": "array",
             "title": "Levels"
+          },
+          "hardest_rir": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardest Rir"
           }
         },
         "type": "object",
@@ -20488,7 +20511,8 @@
           "total_reps",
           "max_duration_s",
           "max_distance_m",
-          "levels"
+          "levels",
+          "hardest_rir"
         ],
         "title": "SessionSummary",
         "description": "What one workout did with the exercise. Loads are per implement, in kilograms."
@@ -20623,6 +20647,20 @@
               }
             ],
             "title": "Notes"
+          },
+          "rir": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "description": "Reps left in the tank: 0 is failure, 4 is four or more"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rir"
           }
         },
         "type": "object",
@@ -20762,6 +20800,20 @@
             ],
             "title": "Notes"
           },
+          "rir": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "description": "Reps left in the tank: 0 is failure, 4 is four or more"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rir"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -20789,6 +20841,7 @@
           "level",
           "per_side",
           "notes",
+          "rir",
           "id",
           "position",
           "exercise_name"
