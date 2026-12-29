@@ -84,7 +84,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Fuel library: gels, chews, bars, drink mixes and real food, with carbs, sodium, caffeine and calories per serving, a rating and a buy-again verdict.
 - [x] Today view (Home): today's planned and scheduled workouts with Start or Log, the next template in the rotation, the countdown to the next race, shoes near the end of their planned life, supplements to take, and the latest body and recovery numbers with their 30-day trend. A row of quick-log buttons (weigh-in, food, journal, activity) opens each as a sheet over Home.
 - [x] Charts: weekly running distance (planned vs done), weight and body fat with trend and goal lines, and lift progression per exercise (estimated 1RM and top set per workout, records and history, from the exercise library or any logged set). Every chart has a table view.
-- [x] Personal access tokens for scripts and phone shortcuts (Settings → Security): read-only or read-and-write, with an optional expiry; made with the password, shown once, stored only as a hash, revocable, and never usable for sign-in, two-factor or token settings.
+- [x] Personal access tokens for scripts and phone shortcuts (Settings → Sign-in and security): read-only or read-and-write, with an optional expiry; made with the password, shown once, stored only as a hash, revocable, and never usable for sign-in, two-factor or token settings.
 
 ## Phase 2: Automatic data
 
@@ -92,7 +92,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Matching recordings to activities logged by hand or imported from the spreadsheet: same session when times overlap (or, for date-only entries, same day with distance within 5%). Device measurements fill in the activity; effort, notes, gear and type stay.
 - [x] Undoing a match: Separate on an activity's recording makes it an activity of its own again and restores what was there before. Synced Garmin activities go through the same matching, so the history backfill meets the imported spreadsheet history.
 - [x] Activity detail page: the numbers, the route (drawn without map tiles), pace or speed, heart rate and elevation charts with a shared hover, splits per kilometre or mile and the device's laps, time in heart-rate zones (from a max heart rate in Settings, or estimated from age), notes, sets, symptoms and the original files.
-- [x] Connections: a link per person with status, cursors, last sync and errors; a record of what was fetched, so nothing comes twice and deleted activities stay deleted; Settings → Connections with Sync now.
+- [x] Connections: a link per person with status, cursors, last sync and errors; a record of what was fetched, so nothing comes twice and deleted activities stay deleted; Settings → Garmin Connect with Sync now.
 - [x] Garmin Connect: sign-in with two-step verification in the web UI (password never stored; tokens in the secrets folder), hourly and on-demand sync, one request a second, pausing when Garmin asks, history back to a chosen day in batches.
 - [x] Activities from Garmin Connect as their original FIT files (matched with what was logged by hand), or from the summary for ones typed in on the website.
 - [x] Daily wellness from Garmin Connect: resting HR, HRV, sleep duration and score, Body Battery, stress, steps, VO2 max, training readiness; a reading entered by hand wins.
@@ -119,7 +119,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Goal projections: a measurement goal shows when its smoothed trend would reach the target at the rate of the last four weeks, and whether that's before its deadline.
 - [x] Martial arts (More → Martial arts): mat time per week, and per discipline the current rank (the latest rank milestone), how long ago it was awarded, the sessions and hours since, and the ranks before with how long each was held.
 - [x] Weekly report (More → Weekly report): sessions, time, running distance and load against the four weeks before, the kinds of training, the plan done, new running records, the weight trend, daily averages of sleep, HRV, resting heart rate and steps against the usual, and the week's symptoms; any week back.
-- [x] Notifications through ntfy (Settings → Connections): the weekly summary on Monday morning (or Sunday), and gear past its retirement distance; the topic's token is stored encrypted.
+- [x] Notifications through ntfy (Settings → Notifications): the weekly summary on Monday morning (or Sunday), and gear past its retirement distance; the topic's token is stored encrypted.
 - [x] More alerts, each opt-in and sent in the daytime: a weigh-in reminder after a chosen number of days, and a word when the training load jumps (load ratio over 1.5).
 - [x] Notifications through Apprise as well as ntfy (Telegram, Pushover, Signal, email and many more); its address carries the service's credentials, so it's stored encrypted and never shown again, only the services' names.
 - [x] Notifications from the app itself (Web Push), turned on for each phone or computer: each message is encrypted for that device alone and signed with the server's own key; on an iPhone, for the app added to the Home Screen.

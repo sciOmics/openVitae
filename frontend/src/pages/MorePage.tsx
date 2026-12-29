@@ -24,7 +24,7 @@ export function MorePage() {
             />
           ))}
         </Card>
-        <Anchor component={Link} to="/settings#features" size="sm" ta="center">
+        <Anchor component={Link} to="/settings/screens" size="sm" ta="center">
           Show or hide screens
         </Anchor>
       </Stack>

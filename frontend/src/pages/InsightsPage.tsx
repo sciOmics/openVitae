@@ -107,7 +107,7 @@ function RecoveryCard({ metric }: { metric: RecoveryMetric }) {
         ) : (
           <Text size="sm" c="dimmed">
             No readings in this period. They come from a watch (link{" "}
-            <Anchor component={Link} to="/settings" inherit>
+            <Anchor component={Link} to="/settings/garmin" inherit>
               Garmin Connect
             </Anchor>
             ) or can be added on the{" "}

@@ -34,6 +34,9 @@ const WeeklyReportPage = lazy(() =>
 );
 const SchedulePage = lazy(() => import("./pages/SchedulePage").then((m) => ({ default: m.SchedulePage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const SettingsSectionPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsSectionPage })),
+);
 const SupplementsPage = lazy(() =>
   import("./pages/SupplementsPage").then((m) => ({ default: m.SupplementsPage })),
 );
@@ -164,6 +167,7 @@ export function App() {
         <Route path="gear" element={<GearPage />} />
         <Route path="fuel" element={<FuelPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/:section" element={<SettingsSectionPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

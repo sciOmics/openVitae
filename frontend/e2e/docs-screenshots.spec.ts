@@ -259,6 +259,7 @@ test("the user guide's screenshots", async ({ page }) => {
 
   await page.goto("/settings");
   await shot("settings");
+  await page.goto("/settings/data");
   await page.getByRole("button", { name: "From another app…" }).click();
   const sheet = page.getByRole("dialog", { name: "From another app" });
   const chooser = page.waitForEvent("filechooser");

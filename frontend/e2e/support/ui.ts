@@ -22,6 +22,16 @@ export async function openMore(page: Page, screen: string): Promise<void> {
     .click();
 }
 
+/** Opens a section of Settings, from More: "Profile and units", "Sign-in and security"… */
+export async function openSettings(page: Page, section: string): Promise<void> {
+  await openMore(page, "Settings");
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: new RegExp(`^${section}`) })
+    .click();
+  await expect(page.getByRole("heading", { name: section, exact: true })).toBeVisible();
+}
+
 export async function signOut(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();

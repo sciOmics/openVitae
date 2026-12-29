@@ -75,7 +75,7 @@ The container port is published on `127.0.0.1` only, so the app can be reached o
 ## 5. First run
 
 1. Open `https://fitness.example.com` and create the owner account. The first field asks for a setup code, so nobody who finds the server before you can claim it: the container writes it to its log when it starts (Container Manager → Container → openvitae → Log, or `docker logs openvitae`), as "First-run setup: in a browser, enter this setup code: …". A restart makes a new one. After that, registration is closed. A few welcome steps follow (units, a few facts about you, a goal, where your data comes from); each can be skipped and changed later.
-2. Go to Settings → Security and turn on two-factor sign-in, especially if the address is reachable from the internet. Save the recovery codes it shows you.
+2. Go to Settings → Sign-in and security and turn on two-factor sign-in, especially if the address is reachable from the internet. Save the recovery codes it shows you.
 3. The [user guide](guide/README.md) walks through the rest.
 
 ## 6. Install the app on your phone
@@ -85,7 +85,7 @@ The container port is published on `127.0.0.1` only, so the app can be reached o
 
 ## 7. Scripts and phone shortcuts (optional)
 
-To log a weigh-in from an iPhone shortcut or fetch your data from a script, make a token in Settings → Security → Access tokens. It's shown once; keep it like a password. Make it read only unless it needs to change things. Send it in a header:
+To log a weigh-in from an iPhone shortcut or fetch your data from a script, make a token in Settings → Sign-in and security → Access tokens. It's shown once; keep it like a password. Make it read only unless it needs to change things. Send it in a header:
 
 ```sh
 curl -H "Authorization: Bearer ovt_…" https://fitness.example.com/api/v1/measurements/summary
@@ -96,7 +96,7 @@ curl -X POST -H "Authorization: Bearer ovt_…" -H "Content-Type: application/js
 
 In the Shortcuts app, use "Get contents of URL" with the same header. The API is described at `/api/openapi.json` on your server; with `OPENVITAE_API_DOCS_ENABLED=true` you can also browse it at `/api/docs`.
 
-Assistants that speak MCP (the Model Context Protocol), such as Claude, can read your data through `https://fitness.example.com/mcp` with an assistant token (Settings → Security → Access tokens, **It can: Assistant**), which only reaches the kinds of data you tick for it. In Claude Code, for example:
+Assistants that speak MCP (the Model Context Protocol), such as Claude, can read your data through `https://fitness.example.com/mcp` with an assistant token (Settings → Sign-in and security → Access tokens, **It can: Assistant**), which only reaches the kinds of data you tick for it. In Claude Code, for example:
 
 ```sh
 claude mcp add --transport http openvitae https://fitness.example.com/mcp \
@@ -117,13 +117,13 @@ openVitae keeps its own copy of every recording in `data/files`, so the files in
 
 ## 9. Garmin Connect (optional)
 
-In Settings → Connections, sign in with your Garmin Connect email and password, and the code Garmin sends if you use two-step verification. The password goes to Garmin and isn't stored; openVitae keeps only the sign-in Garmin gives back, in `data/secrets/garmin`. From then on, new activities (as their original FIT files) and daily numbers (resting heart rate, HRV, sleep, steps and more) arrive about once an hour, or when you press Sync now. A new link fetches the last 30 days; to fetch more, pick a "fetch history since" day and it's fetched a batch at each sync.
+In Settings → Garmin Connect, sign in with your Garmin Connect email and password, and the code Garmin sends if you use two-step verification. The password goes to Garmin and isn't stored; openVitae keeps only the sign-in Garmin gives back, in `data/secrets/garmin`. From then on, new activities (as their original FIT files) and daily numbers (resting heart rate, HRV, sleep, steps and more) arrive about once an hour, or when you press Sync now. A new link fetches the last 30 days; to fetch more, pick a "fetch history since" day and it's fetched a batch at each sync.
 
 Garmin offers no official access for individuals, so this uses an unofficial library that signs in like Garmin's app. If Garmin changes something and syncing stops, the card says so; files exported from Garmin Connect can still be imported (section 8).
 
 ## 10. Coach (optional)
 
-The coach (More → Coach) answers questions by looking things up in your log with a language model you choose in Settings → Connections → Coach:
+The coach (More → Coach) answers questions by looking things up in your log with a language model you choose in Settings → Coach:
 
 - **On your network:** a NAS can't run a useful model, but another computer can, with Ollama, LM Studio, llama.cpp or vLLM. Pick "OpenAI-compatible" and give its address, e.g. `http://192.168.1.20:11434/v1` for Ollama, and the model's name. Nothing leaves your network.
 - **A hosted service:** any OpenAI-compatible service, or Anthropic. What the coach looks up for your questions is sent to that service, so choose what it may look at in the same card.

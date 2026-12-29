@@ -1,10 +1,10 @@
 import { expect, test } from "./support/fixtures";
-import { openMore, openTab } from "./support/ui";
+import { openSettings, openTab } from "./support/ui";
 
 test("hiding screens you don't use, and showing one again from its own page", async ({ page }) => {
   await page.goto("/");
-  await openMore(page, "Settings");
-  const card = page.locator("#features");
+  await openSettings(page, "Screens");
+  const card = page.locator(".mantine-Card-root", { hasText: "Hide what you don't track" });
   // From the keyboard: at phone size the fixed header and tab bar can cover a switch.
   for (const name of ["Food", "Supplements"]) {
     await card.getByRole("switch", { name }).focus();

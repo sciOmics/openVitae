@@ -47,6 +47,7 @@ test("exporting, editing a value and importing it back; implausible values are r
 
   await page.goto("/");
   await page.getByRole("navigation").getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("main").getByRole("link", { name: /^Your data/ }).click();
   // "Import…" opens a file chooser through a hidden file input.
   const fileInput = page.locator('input[type="file"]');
   await fileInput.setInputFiles({
@@ -82,7 +83,7 @@ test("weigh-ins from another app's file, with its columns checked and changed fi
     `${localDate(-2)};181.4;54;21.8`,
     `${localDate(-1)};180.6;;`,
   ].join("\n");
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await page.getByRole("button", { name: "From another app…" }).click();
   const dialog = page.getByRole("dialog", { name: "From another app" });
   const chooser = page.waitForEvent("filechooser");
@@ -116,7 +117,7 @@ test("activities from another app's file, with their kinds checked first", async
     `Strength Training,${localDate(-2)} 17:30:00,Upper,0.00,250,00:42:10,96,,--`,
     `Pickleball,${localDate(-1)} 18:00:00,Doubles,,301,01:02:03,,,`,
   ].join("\n");
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await page.getByRole("button", { name: "From another app…" }).click();
   const dialog = page.getByRole("dialog", { name: "From another app" });
   const chooser = page.waitForEvent("filechooser");

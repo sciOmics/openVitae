@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { OWNER } from "./support/api";
 import { expect, test } from "./support/fixtures";
 import { currentStep, totp, wrongCode } from "./support/totp";
-import { openMore, signOut } from "./support/ui";
+import { openSettings, signOut } from "./support/ui";
 
 /** Types a code into the six boxes, the way a person would; the last digit submits it. */
 async function enterCode(boxes: Locator, code: string): Promise<void> {
@@ -27,7 +27,7 @@ test("turning on two-factor sign-in, then signing in with a recovery code and an
 }) => {
   await page.goto("/");
   await expect(page.getByText("Protect your health data")).toBeVisible();
-  await openMore(page, "Settings");
+  await openSettings(page, "Sign-in and security");
   const card = page.locator(".mantine-Card-root").filter({ has: page.getByText("Two-factor sign-in", { exact: true }) });
   await expect(card.getByText("Off", { exact: true })).toBeVisible();
   await card.getByRole("button", { name: "Set up" }).click();
@@ -68,7 +68,7 @@ test("turning on two-factor sign-in, then signing in with a recovery code and an
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("heading", { name: "Hello, Sam" })).toBeVisible();
   await expect(page.getByText("Protect your health data")).toHaveCount(0);
-  await openMore(page, "Settings");
+  await openSettings(page, "Sign-in and security");
   await expect(card).toContainText("9 recovery codes left");
 
   // With the app: the next step's code, since the one used to turn it on can't be replayed.

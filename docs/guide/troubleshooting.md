@@ -6,7 +6,7 @@
 
 **"Incorrect username or password"**, then **"Too many failed attempts. Try again later."**: after a few wrong passwords, sign-in pauses for a while to stop guessing. Wait a few minutes and try again. If someone else is guessing, devices you've signed in on before keep working: only new ones wait. To sign in on a new phone meanwhile, whoever runs the server can make a link for it with `openvitae trust-device <username>` (see [Deploying](../DEPLOYMENT.md#maintenance-commands)); open it on the phone within 15 minutes, then sign in as usual. If you've forgotten your password, whoever runs the server can set a new one with a command; see [Deploying](../DEPLOYMENT.md#maintenance-commands).
 
-**Lost the phone with your authenticator app:** choose **Use a recovery code instead** when asked for a code. Then, in Settings, turn two-factor sign-in off and on again with your new phone. If you've lost the recovery codes too, the server's owner can turn it off with a command.
+**Lost the phone with your authenticator app:** choose **Use a recovery code instead** when asked for a code. Then, in Settings → Sign-in and security, turn two-factor sign-in off and on again with your new phone. If you've lost the recovery codes too, the server's owner can turn it off with a command.
 
 **You keep landing back on the sign-in page:** use the `https://` address. The sign-in is only kept over a secure connection.
 
@@ -44,7 +44,7 @@
 
 **An activity has no effort, so it doesn't count toward load:** open it, **Edit**, and set its effort.
 
-**Garmin Connect stopped syncing:** Settings → Connections → Garmin Connect says why. If Garmin asked openVitae to slow down, it tries again later by itself. If the sign-in expired, sign in again. Files exported from Garmin Connect can always be imported meanwhile.
+**Garmin Connect stopped syncing:** Settings → Garmin Connect says why. If Garmin asked openVitae to slow down, it tries again later by itself. If the sign-in expired, sign in again. Files exported from Garmin Connect can always be imported meanwhile.
 
 ## Scanning and photos
 
