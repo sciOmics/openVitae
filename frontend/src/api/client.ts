@@ -140,6 +140,9 @@ export type FuelUpdate = components["schemas"]["FuelUpdate"];
 export type Symptom = components["schemas"]["SymptomOut"];
 export type SymptomInput = components["schemas"]["SymptomIn"];
 export type SymptomUpdate = components["schemas"]["SymptomUpdate"];
+export type JournalEntry = components["schemas"]["JournalEntryOut"];
+export type JournalEntryInput = components["schemas"]["JournalEntryIn"];
+export type JournalEntryUpdate = components["schemas"]["JournalEntryUpdate"];
 
 /**
  * Typed client for the openVitae API. Paths, request bodies and responses are checked against

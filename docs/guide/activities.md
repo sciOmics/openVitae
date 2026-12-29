@@ -79,6 +79,8 @@ Turn on **Look up the weather for activities with a route** in Settings, and eac
 
 On an activity, the **Fuel** card records what you took and when: something from the library, or anything else with its carbohydrate. It shows the totals and carbohydrate and sodium per hour, and what you took counts toward that day's food. To plan fuel for a race, see [Fueling plans](plans-races-and-goals.md#fueling-plans).
 
-## Symptoms
+## Journal and symptoms
 
-**More → Symptoms** records aches, injuries, illness and fatigue: what it is, where, how bad (from 1, barely, to 10, the worst), and when it started and ended. A symptom's page shows what came before it, such as your load and longest run in the weeks leading up to it, to help spot causes.
+**More → Journal** keeps notes on how things are going, in your own words: sleep, energy, a recovery, how training felt. **Write** adds an entry for a day (today at first), and a day can have several; tap an entry to change or delete it.
+
+**Log symptom** on the same screen records aches, injuries, illness and fatigue: what it is, where, how bad (from 1, barely, to 10, the worst), and when it started and ended. Ongoing symptoms show at the top of the journal and past ones below the entries. A symptom's page shows what came before it, such as your load and longest run in the weeks leading up to it, to help spot causes.

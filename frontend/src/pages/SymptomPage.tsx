@@ -161,7 +161,7 @@ export function SymptomPage() {
   const [editing, setEditing] = useState(false);
 
   if (context.error instanceof ApiError && context.error.status === 404) {
-    return <Navigate to="/symptoms" replace />;
+    return <Navigate to="/journal" replace />;
   }
   if (context.isError) return <Alert color="red">{context.error.message}</Alert>;
   if (!context.data || !units.ready) {
@@ -179,7 +179,7 @@ export function SymptomPage() {
   return (
     <Container size="sm" p={0}>
       <Stack>
-        <BackLink to="/symptoms" label="Symptoms" />
+        <BackLink to="/journal" label="Journal" />
         <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Stack gap={4} style={{ minWidth: 0 }}>
             <Title order={2}>{symptomName(symptom)}</Title>

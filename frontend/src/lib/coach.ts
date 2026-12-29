@@ -12,6 +12,7 @@ const TOOL_LABELS: Record<string, string> = {
   running_records: "running records",
   goals_and_milestones: "goals and milestones",
   plan: "the plan",
+  list_journal: "the journal",
   list_symptoms: "symptoms",
   symptom_context: "what came before a symptom",
   running: "running",

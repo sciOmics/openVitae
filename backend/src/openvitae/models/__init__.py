@@ -9,6 +9,7 @@ from openvitae.models.connection import Connection, ConnectorItem
 from openvitae.models.food import Food, FoodEntry, RecipeIngredient
 from openvitae.models.fuel import FuelProduct, FuelTaken
 from openvitae.models.goals import Goal, Milestone
+from openvitae.models.journal import JournalEntry
 from openvitae.models.measurement import Measurement
 from openvitae.models.notification import NotificationSettings, PushDevice
 from openvitae.models.planning import PlannedWorkout, Race, ScheduleSlot, TrainingPlan
@@ -41,6 +42,7 @@ __all__ = [
     "FuelTaken",
     "Gear",
     "Goal",
+    "JournalEntry",
     "Measurement",
     "Milestone",
     "NotificationSettings",

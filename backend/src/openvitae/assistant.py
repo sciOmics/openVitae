@@ -38,6 +38,7 @@ from openvitae.api import (
     fuel_taken,
     goals,
     insights,
+    journal,
     measurements,
     planning,
     profile,
@@ -100,9 +101,9 @@ CATEGORIES: dict[str, Category] = {
         ("measurement_series", "latest_measurements", "recovery", "series"),
     ),
     "symptoms": Category(
-        "Symptoms",
-        "Pain, injuries and illness, and what came before them",
-        ("list_symptoms", "symptom_context"),
+        "Journal and symptoms",
+        "Your journal, and pain, injuries and illness with what came before them",
+        ("list_journal", "list_symptoms", "symptom_context"),
     ),
     "plans": Category(
         "Plans and goals",
@@ -416,6 +417,14 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
             }
 
         return await run(ctx, work)
+
+    @shared_tool
+    async def list_journal(
+        ctx: Context, start: dt.date | None = None, end: dt.date | None = None
+    ) -> list[dict[str, Any]]:
+        """The person's journal: dated notes in their own words on how things are going, such as
+        a recovery, sleep or mood. The newest first."""
+        return await run(ctx, lambda db, user: _dump(journal.list_entries(user, db, start, end)))
 
     @shared_tool
     async def list_symptoms(ctx: Context) -> list[dict[str, Any]]:
