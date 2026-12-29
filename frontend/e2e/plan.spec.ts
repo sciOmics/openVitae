@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { createTemplate, listExercises, listPlanned, listPlans, listRaces } from "./support/api";
+import {
+  createPlanned,
+  createTemplate,
+  listExercises,
+  listPlanned,
+  listPlans,
+  listRaces,
+  logWorkout,
+} from "./support/api";
 import { dayLabel, localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { expectNoModal, expectToast, openMore, openTab, selectOption } from "./support/ui";
@@ -129,4 +137,44 @@ test("races, planning workouts, logging one from the plan, and the plan on Home"
   await page.getByRole("dialog", { name: "Planned workout" }).getByRole("button", { name: "Mark done" }).click();
   await expectNoModal(page);
   await expect(workout(page, "Upper A").getByText("Done")).toBeVisible();
+});
+
+test("a hard leg day the day before a long run is flagged on both", async ({ page }) => {
+  const library = new Map((await listExercises(page.request)).map((e) => [e.name, e.id]));
+  const legs = [library.get("Back squat")!, library.get("Back squat")!, library.get("Romanian deadlift")!];
+  const lower = await createTemplate(page.request, {
+    name: "Lower",
+    activity_type: "strength",
+    archived: false,
+    items: legs.map((exercise_id) => ({ exercise_id, reps: 6 })),
+  });
+  // Last time it was hard.
+  await logWorkout(page.request, {
+    id: crypto.randomUUID(),
+    type: "strength",
+    title: "Lower",
+    template_id: lower.id,
+    date: localDate(-3),
+    duration_s: 3000,
+    rpe: 8,
+    sets: lower.items.map((item) => ({ exercise_id: item.exercise.id, template_item_id: item.id, reps: 6, per_side: false })),
+  });
+  await createPlanned(page.request, [
+    { date: localDate(1), time_of_day: "any", type: "strength", template_id: lower.id },
+    { date: localDate(2), time_of_day: "any", type: "run", title: "Long run" },
+    { date: localDate(4), time_of_day: "any", type: "run", title: "Easy run" },
+  ]);
+
+  await page.goto("/plan");
+  await expect(workout(page, "Long run").getByText("Heavy legs the day before: Lower, effort 8 last time")).toBeVisible();
+  await expect(workout(page, "Lower").getByText("Heavy legs the day before Long run")).toBeVisible();
+  await expect(workout(page, "Easy run").getByText(/Heavy legs/)).toHaveCount(0);
+
+  // Moved two days earlier, the leg day no longer clashes.
+  await workout(page, "Lower").getByRole("button").first().click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Date").fill(localDate(0));
+  await form.getByRole("button", { name: "Save" }).click();
+  await expectNoModal(page);
+  await expect(page.getByText(/Heavy legs/)).toHaveCount(0);
 });

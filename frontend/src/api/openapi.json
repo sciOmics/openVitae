@@ -9203,6 +9203,10 @@
             "type": "integer",
             "title": "Set Count"
           },
+          "leg_sets": {
+            "type": "integer",
+            "title": "Leg Sets"
+          },
           "has_stream": {
             "type": "boolean",
             "title": "Has Stream"
@@ -9255,6 +9259,7 @@
           "external_id",
           "pace_s_per_km",
           "set_count",
+          "leg_sets",
           "has_stream",
           "has_route",
           "created_at",
@@ -24482,6 +24487,17 @@
             ],
             "title": "Last Done On"
           },
+          "last_effort": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Effort"
+          },
           "up_next": {
             "type": "boolean",
             "title": "Up Next"
@@ -24497,6 +24513,7 @@
           "archived",
           "items",
           "last_done_on",
+          "last_effort",
           "up_next"
         ],
         "title": "TemplateOut"

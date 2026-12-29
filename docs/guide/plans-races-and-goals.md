@@ -28,6 +28,16 @@ With the [coach](coach.md) set up, **Draft** asks it for the next weeks of a pla
 
 **Plans → Weekly schedule** is for the week that repeats: strength on Mondays and Thursdays, a long run on Saturdays. A slot is a day, a time of day and a workout: a type, a template, or a **rotation**, which suggests whichever of its templates you did least recently. The schedule fills in the plan and Home with the next workout of each slot, without your having to plan every week.
 
+### Heavy legs before a key run
+
+The plan warns you when a hard leg session comes too close before a key run, so tired legs don't spoil the run. A warning shows on both workouts, such as "Heavy legs the day before: Lower, effort 8 last time".
+
+- A **key run** is a run whose tags or title say long run, intervals or race (an **Easy** tag keeps it off the list). Only runs still to come are checked.
+- A **hard leg session** is a strength session where at least half of the sets are leg exercises, at effort 7 or more. A session you've logged goes by its own effort and sets. A planned one goes by its template, and by the effort you gave the template last time; a template you've never rated isn't flagged.
+- **Too close** means the day before, or the same day with the legs in the morning and the run in the evening.
+
+Planned workouts and the weekly schedule are both checked. For a rotation slot, only today's suggestion is certain, so later days of a rotation aren't checked. Moving either workout clears the warning.
+
 ## Races
 
 <img src="images/races.png" width="300" alt="An upcoming race with its countdown, goal time and fueling plan">

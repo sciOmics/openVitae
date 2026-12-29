@@ -2804,6 +2804,8 @@ export interface components {
             pace_s_per_km: number | null;
             /** Set Count */
             set_count: number;
+            /** Leg Sets */
+            leg_sets: number;
             /** Has Stream */
             has_stream: boolean;
             /** Has Route */
@@ -7106,6 +7108,8 @@ export interface components {
             items: components["schemas"]["TemplateItemOut"][];
             /** Last Done On */
             last_done_on: string | null;
+            /** Last Effort */
+            last_effort: number | null;
             /** Up Next */
             up_next: boolean;
         };

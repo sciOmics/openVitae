@@ -294,3 +294,28 @@ def test_how_hard_each_set_was_is_kept_and_comes_back_next_time(owner_client: Te
     hang_id = template["items"][2]["exercise"]["id"]
     hang = owner_client.get(f"/api/v1/exercises/{hang_id}/progress").json()
     assert hang["sessions"][-1]["hardest_rir"] is None
+
+
+def test_leg_sets_and_a_templates_last_effort_for_the_clash_check(owner_client: TestClient):
+    lower = make_template(
+        owner_client,
+        "Lower",
+        [("Back squat", {"reps": 5}), ("Romanian deadlift", {"reps": 8}), ("Pull-up", {"reps": 6})],
+    )
+    first = log_workout(owner_client, lower, sets_from(lower), date="2026-10-01")
+    assert first["activity"]["set_count"] == 3 and first["activity"]["leg_sets"] == 2
+    for date, rpe in (("2026-10-01", 6), ("2026-10-05", 8)):
+        workout = (
+            first
+            if date == "2026-10-01"
+            else log_workout(owner_client, lower, sets_from(lower), date=date)
+        )
+        owner_client.patch(f"/api/v1/activities/{workout['activity']['id']}", json={"rpe": rpe})
+    listed = owner_client.get("/api/v1/activities", params={"start": "2026-10-05"}).json()
+    assert listed[0]["leg_sets"] == 2
+    (template,) = [t for t in owner_client.get("/api/v1/templates").json() if t["name"] == "Lower"]
+    assert template["last_effort"] == 8
+    # A later session without an effort doesn't hide the last one given.
+    log_workout(owner_client, lower, sets_from(lower), date="2026-10-08")
+    (template,) = [t for t in owner_client.get("/api/v1/templates").json() if t["name"] == "Lower"]
+    assert template["last_effort"] == 8
