@@ -26,6 +26,8 @@ class CoachSettings(Timestamps, Base):
     api_key_encrypted: Mapped[str | None] = mapped_column(Text)
     # The kinds of data the coach may look at (keys of openvitae.coach.CATEGORIES).
     shared: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Kinds it may look at only once the person says so, each time it wants to.
+    ask: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     # A review of each week, written on the first morning of the next, and the week (its first
     # day) last reviewed.
     weekly_review: Mapped[bool] = mapped_column(default=False, server_default=false())

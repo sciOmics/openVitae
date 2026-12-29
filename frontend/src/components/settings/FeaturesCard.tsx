@@ -1,6 +1,7 @@
 import { Alert, Card, Skeleton, Stack, Switch, Text } from "@mantine/core";
 import { useProfile } from "../../api/profile";
 import { FEATURES, useFeatures, useToggleFeature, type FeatureGroup } from "../../lib/features";
+import { CardTitle } from "./CardTitle";
 
 const GROUPS: FeatureGroup[] = ["Training", "Health", "Connections"];
 
@@ -16,7 +17,7 @@ export function FeaturesCard() {
     <Card withBorder>
       <Stack gap="sm">
         <div>
-          <Text fw={500}>Screens</Text>
+          <CardTitle>Screens</CardTitle>
           <Text size="sm" c="dimmed">
             Hide what you don't track. Its data is kept, and showing it again brings it all back.
           </Text>

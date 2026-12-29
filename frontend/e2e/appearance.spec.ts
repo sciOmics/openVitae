@@ -7,7 +7,7 @@ test("appearance: dark on this device, a theme that follows the account, colour 
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await openSettings(page, "Appearance");
-  const card = page.locator(".mantine-Card-root", { hasText: "Appearance" });
+  const card = page.locator(".mantine-Card-root", { hasText: "Light or dark" });
   const html = page.locator("html");
 
   // Light or dark, kept on this device from the moment the app starts.

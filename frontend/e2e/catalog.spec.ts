@@ -4,7 +4,7 @@ import { expectNoModal, openSettings, openTab, selectOption } from "./support/ui
 test("adding your own activity type and measurement, then using them", async ({ page }) => {
   await page.goto("/");
   await openSettings(page, "Your own types and measurements");
-  const card = page.locator(".mantine-Card-root", { hasText: "Your own activity types" });
+  const card = page.locator(".mantine-Card-root", { hasText: "For anything the built-in lists" });
 
   await card.getByRole("button", { name: "Add" }).first().click();
   const typeForm = page.getByRole("dialog", { name: "New activity type" });

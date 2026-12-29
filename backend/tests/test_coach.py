@@ -277,3 +277,81 @@ def test_a_model_that_never_answers_runs_out_of_time(client: TestClient, monkeyp
     assert late.status_code == 502 and "no answer within" in late.json()["detail"]
     assert time.monotonic() - started < 0.9  # didn't wait for the model
     assert c.get("/api/v1/coach/messages").json() == []
+
+
+def test_the_coach_asks_before_looking_at_a_kind_it_should_ask_about(client: TestClient):
+    c = client
+    c.post("/api/v1/journal", json={"date": "2026-10-05", "text": "Slept badly, knee sore"})
+    c.post("/api/v1/symptoms", json={"kind": "illness", "started_on": "2026-10-05"})
+    c.put("/api/v1/coach/settings", json={**OPENAI, "shared": ["training"], "ask": ["symptoms"]})
+    assert c.get("/api/v1/coach/settings").json()["ask"] == ["symptoms"]
+    fake = model(
+        c,
+        says(None, call("c1", "list_activities"), call("c2", "list_journal")),
+        says("Your knee was sore on the 5th."),
+    )
+    first = c.post("/api/v1/coach/messages", json={"text": "How's my knee?"})
+    assert first.status_code == 200, first.text
+    pending = first.json()["pending"]
+    assert first.json()["answer"] is None
+    assert (pending["kind"], pending["label"], pending["tool"]) == (
+        "symptoms",
+        "Journal and symptoms",
+        "list_journal",
+    )
+    assert len(fake.requests) == 1  # stopped part-way through the round
+    assert c.get("/api/v1/coach/messages").json() == []  # nothing kept yet
+
+    # Allowed this once: it goes on from where it stopped, with the journal.
+    done = c.post(f"/api/v1/coach/pending/{pending['id']}", json={"choice": "once"}).json()
+    assert done["answer"]["text"] == "Your knee was sore on the 5th."
+    assert [t["name"] for t in done["answer"]["tools"]] == ["list_activities", "list_journal"]
+    assert "knee sore" in done["answer"]["tools"][1]["result"]
+    assert len(fake.requests) == 2
+    sent = fake.requests[1][2]["messages"]
+    assert [m["role"] for m in sent[-3:]] == ["assistant", "tool", "tool"]
+    # A choice is used once.
+    again = c.post(f"/api/v1/coach/pending/{pending['id']}", json={"choice": "once"})
+    assert again.status_code == 410
+
+    # Next time it asks again; declined, it answers without, and isn't shown the journal.
+    model(c, says(None, call("c3", "list_journal")), says("I can't see your journal."))
+    pending = c.post("/api/v1/coach/messages", json={"text": "And now?"}).json()["pending"]
+    done = c.post(f"/api/v1/coach/pending/{pending['id']}", json={"choice": "deny"}).json()
+    assert "chose not to share" in done["answer"]["tools"][0]["result"]
+
+    # Always: kept in the settings, and not asked about again.
+    model(c, says(None, call("c4", "list_symptoms")), says("You were ill on the 5th."))
+    pending = c.post("/api/v1/coach/messages", json={"text": "Ill lately?"}).json()["pending"]
+    c.post(f"/api/v1/coach/pending/{pending['id']}", json={"choice": "always"})
+    saved = c.get("/api/v1/coach/settings").json()
+    assert (saved["shared"], saved["ask"]) == (["training", "symptoms"], [])
+    model(c, says(None, call("c5", "list_symptoms")), says("Still just the 5th."))
+    assert c.post("/api/v1/coach/messages", json={"text": "Sure?"}).json()["answer"]
+
+
+def test_mixed_tools_leave_out_a_kind_to_ask_about_until_its_allowed(client: TestClient):
+    c = client
+    c.post("/api/v1/symptoms", json={"kind": "illness", "started_on": "2026-10-05"})
+    c.put("/api/v1/coach/settings", json={**OPENAI, "shared": ["training"], "ask": ["symptoms"]})
+    model(c, says(None, call("c1", "weekly_report", week_of="2026-10-05")), says("Noted."))
+    reply = c.post("/api/v1/coach/messages", json={"text": "My week?"}).json()
+    # The weekly report is training: no asking, and no symptoms in it.
+    assert "symptoms" not in json.loads(reply["answer"]["tools"][0]["result"])
+
+
+def test_a_choice_from_someone_else_or_too_late_is_refused(client: TestClient, monkeypatch):
+    from openvitae.api import coach as coach_api
+
+    c = client
+    c.put("/api/v1/coach/settings", json={**OPENAI, "shared": [], "ask": ["profile"]})
+    model(c, says(None, call("c1", "get_profile")), says("Done."))
+    pending = c.post("/api/v1/coach/messages", json={"text": "Who am I?"}).json()["pending"]
+    monkeypatch.setattr(coach_api, "PAUSE_S", -1)
+    # A new question replaces one still waiting.
+    model(c, says(None, call("c2", "get_profile")), says("Done."))
+    newer = c.post("/api/v1/coach/messages", json={"text": "Who am I?"}).json()["pending"]
+    gone = c.post(f"/api/v1/coach/pending/{pending['id']}", json={"choice": "once"})
+    assert gone.status_code == 410
+    late = c.post(f"/api/v1/coach/pending/{newer['id']}", json={"choice": "once"})
+    assert late.status_code == 410

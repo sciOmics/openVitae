@@ -7497,7 +7497,7 @@
           "coach"
         ],
         "summary": "Ask Coach",
-        "description": "Ask the coach. It looks things up with the tools for the kinds of data shared with it;\nthe question and answer are kept only once it has answered.",
+        "description": "Ask the coach. It looks things up with the tools for the kinds of data shared with it,\nand stops to ask before looking at a kind the person wants to be asked about (answer with\nPOST /coach/pending/{id}). The question and answer are kept only once it has answered.",
         "operationId": "ask_coach_api_v1_coach_messages_post",
         "requestBody": {
           "content": {
@@ -7541,6 +7541,60 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/coach/pending/{pending_id}": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Choose",
+        "description": "Whether the coach may look at what it asked for: this once, always (kept in the\nsettings), or not, when it answers with what it has. It then goes on, and may stop again\nfor another kind.",
+        "operationId": "choose_api_v1_coach_pending__pending_id__post",
+        "parameters": [
+          {
+            "name": "pending_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pending Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoiceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -9625,17 +9679,37 @@
       "AskOut": {
         "properties": {
           "question": {
-            "$ref": "#/components/schemas/CoachMessageOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachMessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "answer": {
-            "$ref": "#/components/schemas/CoachMessageOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachMessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
-        "required": [
-          "question",
-          "answer"
-        ],
         "title": "AskOut"
       },
       "AuthStatus": {
@@ -10184,6 +10258,24 @@
         "type": "object",
         "title": "ChartUpdate"
       },
+      "ChoiceIn": {
+        "properties": {
+          "choice": {
+            "type": "string",
+            "enum": [
+              "once",
+              "always",
+              "deny"
+            ],
+            "title": "Choice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "choice"
+        ],
+        "title": "ChoiceIn"
+      },
       "CoachMessageOut": {
         "properties": {
           "id": {
@@ -10287,6 +10379,22 @@
               "plans"
             ]
           },
+          "ask": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "profile",
+                "training",
+                "body",
+                "symptoms",
+                "plans",
+                "food"
+              ]
+            },
+            "type": "array",
+            "title": "Ask",
+            "default": []
+          },
           "weekly_review": {
             "type": "boolean",
             "title": "Weekly Review",
@@ -10362,6 +10470,21 @@
             "type": "array",
             "title": "Shared"
           },
+          "ask": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "profile",
+                "training",
+                "body",
+                "symptoms",
+                "plans",
+                "food"
+              ]
+            },
+            "type": "array",
+            "title": "Ask"
+          },
           "weekly_review": {
             "type": "boolean",
             "title": "Weekly Review"
@@ -10382,6 +10505,7 @@
           "model",
           "has_key",
           "shared",
+          "ask",
           "weekly_review",
           "categories"
         ],
@@ -17424,6 +17548,60 @@
           "password"
         ],
         "title": "PasswordIn"
+      },
+      "PendingOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "profile",
+              "training",
+              "body",
+              "symptoms",
+              "plans",
+              "food"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tool": {
+            "type": "string",
+            "title": "Tool"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "kind",
+          "label",
+          "description",
+          "tool",
+          "arguments"
+        ],
+        "title": "PendingOut",
+        "description": "A question stopped until the person says whether the coach may look at a kind of data."
       },
       "PersonalRecord": {
         "properties": {

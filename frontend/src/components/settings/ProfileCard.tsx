@@ -8,7 +8,6 @@ import {
   Skeleton,
   Stack,
   Switch,
-  Text,
   TextInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
@@ -16,6 +15,7 @@ import { notifications } from "@mantine/notifications";
 import type { Profile } from "../../api/client";
 import { useProfile, useUpdateProfile } from "../../api/profile";
 import { Choice } from "./Choice";
+import { CardTitle } from "./CardTitle";
 
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
 
@@ -73,7 +73,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         )}
       >
         <Stack gap="sm">
-          <Text fw={500}>Profile and units</Text>
+          <CardTitle>Profile and units</CardTitle>
           {save.isError && <Alert color="red">{save.error.message}</Alert>}
           <SimpleGrid cols={2}>
             <TextInput label="Name" {...form.getInputProps("display_name")} />

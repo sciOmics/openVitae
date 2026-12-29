@@ -247,6 +247,7 @@ test("the user guide's screenshots", async ({ page }) => {
       base_url: model.url,
       model: "local-model",
       shared: ["profile", "training", "body", "plans"],
+      ask: [],
       weekly_review: false,
     });
     await page.goto("/coach");

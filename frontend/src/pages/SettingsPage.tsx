@@ -6,6 +6,7 @@ import { BackLink } from "../components/BackLink";
 import { AboutCard } from "../components/settings/AboutCard";
 import { AccessTokensCard } from "../components/settings/AccessTokensCard";
 import { AppearanceCard } from "../components/settings/AppearanceCard";
+import { NamedByPage } from "../components/settings/namedByPage";
 import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
 import { CoachCard } from "../components/settings/CoachCard";
 import { DataCard } from "../components/settings/DataCard";
@@ -74,7 +75,8 @@ export function SettingsSectionPage() {
       <Stack>
         <BackLink to="/settings" label="Settings" />
         <Title order={2}>{section.label}</Title>
-        {CONTENT[section.key]()}
+        {/* Sign-in and security holds several cards, each with its own title. */}
+        <NamedByPage.Provider value={section.key !== "security"}>{CONTENT[section.key]()}</NamedByPage.Provider>
       </Stack>
     </Container>
   );

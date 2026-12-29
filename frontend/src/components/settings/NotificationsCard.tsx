@@ -28,6 +28,7 @@ import {
 import { usePushDevices, useRemovePushDevice, useThisDevice, useTurnOnHere } from "../../api/push";
 import { formatDayLabel } from "../../lib/dates";
 import { onAppleMobile, pushSupported } from "../../lib/push";
+import { CardTitle } from "./CardTitle";
 
 /** The phones and computers where the app's own notifications are on, and turning them on here. */
 function AppDevices({ switching }: { switching: boolean }) {
@@ -278,7 +279,7 @@ export function NotificationsCard() {
   return (
     <Card withBorder>
       <Stack gap="sm">
-        <Text fw={500}>Notifications</Text>
+        <CardTitle>Notifications</CardTitle>
         <Text size="sm" c="dimmed">
           A summary of your week and the alerts you choose: from this app, on your phones and
           computers; through ntfy (an app for iPhone and Android that works without Google

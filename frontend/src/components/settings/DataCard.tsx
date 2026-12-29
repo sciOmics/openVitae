@@ -4,6 +4,7 @@ import { IconDownload, IconTableImport, IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
 import { useApplyImport, usePreviewImport, type ImportResult } from "../../api/data";
 import { SheetImportModal } from "./SheetImportModal";
+import { CardTitle } from "./CardTitle";
 
 const records = (n: number) => `${n} ${n === 1 ? "record" : "records"}`;
 
@@ -65,7 +66,7 @@ export function DataCard() {
   return (
     <Card withBorder>
       <Stack gap="sm">
-        <Text fw={500}>Your data</Text>
+        <CardTitle>Your data</CardTitle>
         <Text size="sm" c="dimmed">
           Export everything as CSV files in a .zip that opens in any spreadsheet app. Import an
           export (or a single CSV from one) to restore a backup or move to another server, or a

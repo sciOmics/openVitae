@@ -138,6 +138,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] A weekly review generated on a schedule (opt-in on the coach card): from 7:00 on the first day of the week, the coach reviews the week before; it joins the conversation and, if they're set up, the notifications, and is tried again hourly through the week if the model can't be reached.
 - [x] Plan drafting as proposals the user approves (Plan → Draft): the coach gets the last six weeks a week at a time, what's planned in the window and races ahead, and proposes workouts in one form; they're checked (dates in the window, known kinds, strength templates by name, the usual limits), and only those ticked are added, with client ids. Needs training and plans shared with the coach.
 - [x] Natural-language logging ("bench 3×8 @ 135 lb") with confirmation (Coach → Log a note): the model fills in one form from the note; the server matches exercises to the library (same name, singular or plural, or nearly the same spelling), converts units and checks every value; the person ticks what to keep and picks any exercise that wasn't found, then it's saved through the usual endpoints with client ids, so a retried save logs nothing twice.
+- [x] The coach asks before it looks: each kind of data is Always, Ask (the first setting) or Never; asked, the person allows it once, always, or not, and the coach goes on from where it stopped.
 - [ ] Optional: push planned workouts to the watch.
 
 ## Phase 5: Food and calorie tracking
