@@ -1,6 +1,7 @@
 import {
   IconActivity,
   IconBarbell,
+  IconBook2,
   IconBottle,
   IconCalendarStats,
   IconChartDots,
@@ -90,6 +91,13 @@ export const MORE_NAV: NavEntry[] = [
     label: "Martial arts",
     description: "Mat time per week, your ranks and the training since",
     icon: IconKarate,
+  },
+  {
+    to: "/martial-arts/techniques",
+    label: "Techniques",
+    description: "Your library of positions and moves, and class plans",
+    icon: IconBook2,
+    also: ["/martial-arts/plans"],
   },
   {
     to: "/records",

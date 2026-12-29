@@ -45,6 +45,7 @@ from openvitae.api import (
     recordings,
     records,
     symptoms,
+    techniques,
     workouts,
 )
 from openvitae.catalog import bind_user_catalog, metrics
@@ -92,6 +93,7 @@ CATEGORIES: dict[str, Category] = {
             "strength_trends",
             "strength_progress",
             "martial_arts",
+            "list_techniques",
         ),
     ),
     "body": Category(
@@ -417,6 +419,15 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
             }
 
         return await run(ctx, work)
+
+    @shared_tool
+    async def list_techniques(ctx: Context, discipline: str | None = None) -> list[dict[str, Any]]:
+        """The person's martial-arts library: positions, techniques and drills, each under its
+        parent (parent_id), with a level, notes and links, and how many sessions covered it and
+        when last. discipline is an activity type such as bjj."""
+        return await run(
+            ctx, lambda db, user: _dump(techniques.list_techniques(user, db, discipline))
+        )
 
     @shared_tool
     async def list_journal(

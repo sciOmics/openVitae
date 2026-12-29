@@ -23,3 +23,12 @@ export function groupedTypeOptions(types: ActivityType[], keep?: string | null) 
   }
   return [...groups].map(([category, items]) => ({ group: CATEGORY_LABELS[category], items }));
 }
+
+/** Martial-arts types for a Select (BJJ first, as the default), archived ones left out except
+ * ``keep``. */
+export function martialArtsOptions(types: ActivityType[], keep?: string | null) {
+  return types
+    .filter((t) => t.category === "martial_arts" && (!t.archived || t.key === keep))
+    .sort((a, b) => Number(b.key === "bjj") - Number(a.key === "bjj"))
+    .map((t) => ({ value: t.key, label: t.name }));
+}
