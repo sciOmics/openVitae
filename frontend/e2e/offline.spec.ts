@@ -40,24 +40,30 @@ async function savedDuration(page: Page): Promise<number> {
   return workout.duration_s;
 }
 
-test("a workout that couldn't be saved keeps its end when Finish is tapped again", async ({
-  page,
-}) => {
-  await startWorkout(page, "2026-10-09T06:30:00Z");
-  // Fifty minutes later, with the server out of reach.
-  await page.clock.fastForward("50:00");
-  await page.route("**/api/v1/workouts", (route) => route.abort("internetdisconnected"));
-  await page.getByRole("button", { name: "Finish workout" }).click();
-  await expect(page.getByText(/^Couldn't reach the server/)).toBeVisible();
-  await expect(page.getByText(/^Started .* · 50:0\d$/)).toBeVisible(); // the clock stopped
+test.describe("with the server out of reach", () => {
+  // Stands in for the server with page.route, which can't see requests that pass through the
+  // service worker in WebKit (it controls the page from its first load).
+  test.use({ serviceWorkers: "block" });
 
-  // Two hours after that, it can be reached again.
-  await page.clock.fastForward("02:00:00");
-  await page.unroute("**/api/v1/workouts");
-  await page.getByRole("button", { name: "Finish workout" }).click();
-  await expectToast(page, "Workout saved");
-  expect(await savedDuration(page)).toBeGreaterThanOrEqual(50 * 60);
-  expect(await savedDuration(page)).toBeLessThan(55 * 60);
+  test("a workout that couldn't be saved keeps its end when Finish is tapped again", async ({
+    page,
+  }) => {
+    await startWorkout(page, "2026-10-09T06:30:00Z");
+    // Fifty minutes later, with the server out of reach.
+    await page.clock.fastForward("50:00");
+    await page.route("**/api/v1/workouts", (route) => route.abort("internetdisconnected"));
+    await page.getByRole("button", { name: "Finish workout" }).click();
+    await expect(page.getByText(/^Couldn't reach the server/)).toBeVisible();
+    await expect(page.getByText(/^Started .* · 50:0\d$/)).toBeVisible(); // the clock stopped
+
+    // Two hours after that, it can be reached again.
+    await page.clock.fastForward("02:00:00");
+    await page.unroute("**/api/v1/workouts");
+    await page.getByRole("button", { name: "Finish workout" }).click();
+    await expectToast(page, "Workout saved");
+    expect(await savedDuration(page)).toBeGreaterThanOrEqual(50 * 60);
+    expect(await savedDuration(page)).toBeLessThan(55 * 60);
+  });
 });
 
 test("offline, a finished workout is saved by itself once the phone is back online", async ({
