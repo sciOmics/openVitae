@@ -2,6 +2,7 @@ import { Anchor, Badge, Card, Group, Table, Text } from "@mantine/core";
 import { Link } from "react-router";
 import { useBestEfforts } from "../../api/recordings";
 import { rankLabel } from "../../lib/records";
+import { Trophy } from "../motion/Trophy";
 import { formatDuration, formatPace, type DistanceUnit } from "../../lib/units";
 
 /** The fastest 400 m, 1 km, mile, 5 km… within this activity, and how each ranks. */
@@ -11,7 +12,10 @@ export function BestEffortsCard({ activityId, unit }: { activityId: string; unit
   return (
     <Card withBorder padding="sm">
       <Group justify="space-between" mb={4}>
-        <Text fw={600}>Best efforts</Text>
+        <Group gap="xs">
+          {efforts.data.some((effort) => effort.rank === 1) && <Trophy size={24} />}
+          <Text fw={600}>Best efforts</Text>
+        </Group>
         <Anchor component={Link} to="/records" size="sm">
           All records
         </Anchor>
@@ -29,7 +33,7 @@ export function BestEffortsCard({ activityId, unit }: { activityId: string; unit
                 </Table.Td>
                 <Table.Td ta="right" w={110}>
                   {label && effort.rank! <= 3 && (
-                    <Badge size="sm" variant="light" color={effort.rank === 1 ? "teal" : "gray"}>
+                    <Badge size="sm" variant="light" color={effort.rank === 1 ? "primary" : "gray"}>
                       {label}
                     </Badge>
                   )}

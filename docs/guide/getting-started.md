@@ -26,7 +26,7 @@ Once installed, it opens full screen from its icon. It starts quickly even on a 
 
 ### Without a connection
 
-The app keeps a copy of what it needs on your phone: your profile, templates and exercises, supplements, recent foods and what Home shows. When it can't reach the server, because you have no signal or the server is down, it opens from that copy and says so at the top. As soon as the server can be reached again, it fetches everything afresh.
+The app keeps a copy of what it needs on your phone: your profile, templates and exercises, supplements, recent foods and what Home shows. When it can't reach the server, because you have no signal or the server is down, it opens from that copy, and a cloud with a line through it shows in the header; tap it to see what that means. As soon as the server can be reached again, it fetches everything afresh.
 
 Meanwhile you can still:
 
@@ -35,7 +35,7 @@ Meanwhile you can still:
 - tick off supplements on Home;
 - log food you've had before, or a quick entry.
 
-These changes wait on the phone, listed at the top of the screen, and are sent in order once there's a connection, even if the app was closed in between. Nothing is sent twice. Anything else, such as charts, editing or new foods, needs a connection.
+These changes wait on the phone, counted on the cloud in the header (tap it for the list), and are sent in order once there's a connection, even if the app was closed in between. The cloud shows a check for a moment once they're all sent. Nothing is sent twice. Anything else, such as charts, editing or new foods, needs a connection.
 
 Signing out clears the copy. Changes that are still waiting stay on the phone and are sent when you next sign in, and openVitae asks first.
 

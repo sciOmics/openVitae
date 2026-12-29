@@ -108,3 +108,272 @@ body {
   --chip-color: var(--mantine-primary-color-contrast);
   --radio-icon-color: var(--mantine-primary-color-contrast);
 }
+
+/*
+ * Motion: only where it confirms something or shows time passing. A device set to reduce motion
+ * gets each end state at once (the rules at the bottom).
+ */
+:root {
+  --ov-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A tick: the circle fills from the centre, then the mark draws itself (Tick.tsx). */
+.ov-tick {
+  display: block;
+  overflow: visible;
+}
+.ov-tick .ring {
+  fill: none;
+  stroke: var(--mantine-color-default-border);
+  stroke-width: 2;
+}
+.ov-tick .fill {
+  fill: var(--mantine-primary-color-filled);
+  transform-origin: center;
+  transform: scale(0);
+  transition: transform 220ms var(--ov-ease-out);
+}
+.ov-tick .mark {
+  fill: none;
+  stroke: var(--mantine-color-dimmed);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.45;
+  transition:
+    stroke 120ms,
+    opacity 120ms;
+}
+.ov-tick[data-done] .fill {
+  transform: scale(1);
+}
+.ov-tick[data-done] .mark {
+  stroke: var(--mantine-primary-color-contrast);
+  opacity: 1;
+  animation: ov-draw 200ms 120ms var(--ov-ease-out) backwards;
+}
+@keyframes ov-draw {
+  from {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+  }
+  to {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* The rest between sets runs down as a ring (RestTimer.tsx sets --p, the share left). */
+.ov-rest {
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+}
+.ov-rest circle {
+  fill: none;
+  stroke-width: 5;
+}
+.ov-rest .track {
+  stroke: var(--mantine-color-default-border);
+}
+.ov-rest .left {
+  stroke: var(--mantine-primary-color-filled);
+  stroke-linecap: round;
+  stroke-dasharray: 150.8;
+  stroke-dashoffset: calc(150.8 * (1 - var(--p, 1)));
+  transition:
+    stroke-dashoffset 250ms linear,
+    stroke 300ms;
+}
+.ov-rest[data-ending] .left {
+  stroke: var(--mantine-color-orange-6);
+}
+.ov-rest[data-done] {
+  animation: ov-pulse 600ms var(--ov-ease-out);
+}
+@keyframes ov-pulse {
+  35% {
+    transform: rotate(-90deg) scale(1.15);
+  }
+}
+
+/* Changes waiting to be sent, in the header (SyncStatus.tsx). */
+.ov-sync {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ov-sync .check,
+.ov-sync .slash {
+  opacity: 0;
+}
+.ov-sync[data-state="sending"] .arrow {
+  animation: ov-lift 900ms var(--ov-ease-out) infinite;
+}
+.ov-sync[data-state="sent"] .arrow,
+.ov-sync[data-state="offline"] .arrow {
+  opacity: 0;
+}
+.ov-sync[data-state="sent"] .check {
+  opacity: 1;
+  animation: ov-draw 220ms var(--ov-ease-out) backwards;
+}
+.ov-sync[data-state="offline"] .slash {
+  opacity: 1;
+}
+@keyframes ov-lift {
+  0% {
+    transform: translateY(3px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-3px);
+    opacity: 0;
+  }
+}
+.ov-sync-sent {
+  color: var(--mantine-primary-color-filled);
+  animation: ov-fade-out 300ms 1200ms forwards;
+}
+@keyframes ov-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* A streak's flame, brighter the longer it is (Flame.tsx). */
+.ov-flame {
+  flex-shrink: 0;
+  overflow: visible;
+  vertical-align: -3px;
+}
+.ov-flame .outer {
+  fill: #f59f00;
+  transform-origin: 12px 21px;
+  animation: ov-flicker 1.6s ease-in-out infinite;
+}
+.ov-flame .inner {
+  fill: #ffe066;
+  transform-origin: 12px 19px;
+  animation: ov-flicker 1.1s ease-in-out infinite reverse;
+}
+.ov-flame[data-tier="2"] .outer {
+  fill: #e8590c;
+}
+.ov-flame[data-tier="3"] .outer {
+  fill: #e03131;
+  filter: drop-shadow(0 0 3px rgba(224, 49, 49, 0.6));
+}
+@keyframes ov-flicker {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(0);
+  }
+  30% {
+    transform: scale(0.96, 1.05) skewX(-2deg);
+  }
+  60% {
+    transform: scale(1.03, 0.97) skewX(2deg);
+  }
+}
+
+/* A new best: the cup drops in and confetti bursts (Trophy.tsx). */
+.ov-trophy {
+  position: relative;
+  flex-shrink: 0;
+  color: #f2b100;
+}
+.ov-trophy svg {
+  display: block;
+  animation: ov-drop 420ms var(--ov-ease-out) both;
+}
+.ov-trophy i {
+  position: absolute;
+  left: calc(50% - 2.5px);
+  top: calc(50% - 2.5px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ov-run, #1971c2);
+  opacity: 0;
+  animation: ov-burst 700ms 300ms var(--ov-ease-out) both;
+}
+.ov-trophy i:nth-child(odd) {
+  background: var(--ov-strength, #c2410c);
+}
+.ov-trophy i:nth-child(3n) {
+  background: var(--ov-martial, #c2255c);
+}
+@keyframes ov-drop {
+  0% {
+    transform: translateY(-14px) scale(0.6);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(2px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes ov-burst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-26px);
+  }
+}
+
+/* The phone tab bar's pill slides to the tab that's open (AppLayout.tsx). */
+.ov-tabs {
+  position: relative;
+}
+.ov-tab-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--mantine-primary-color-filled);
+  transition: transform 220ms var(--ov-ease-out);
+  pointer-events: none;
+}
+.ov-tab-icon[data-active] {
+  animation: ov-tab-pop 220ms var(--ov-ease-out);
+}
+@keyframes ov-tab-pop {
+  0% {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-tick *,
+  .ov-rest,
+  .ov-rest *,
+  .ov-sync *,
+  .ov-flame *,
+  .ov-trophy *,
+  .ov-tab-pill,
+  .ov-tab-icon {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ov-sync-sent {
+    animation: ov-fade-out 1ms 1200ms forwards !important;
+  }
+}

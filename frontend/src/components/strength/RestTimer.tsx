@@ -1,4 +1,4 @@
-import { ActionIcon, Affix, Button, Group, Paper, Text } from "@mantine/core";
+import { ActionIcon, Affix, Button, Group, Paper, Text, VisuallyHidden } from "@mantine/core";
 import { IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { adjustPreferredRest, restEndsAt } from "../../lib/rest";
@@ -15,16 +15,25 @@ export function RestTimer({
   until: number | null;
   onChange: (until: number | null) => void;
 }) {
-  const [now, setNow] = useState(() => Date.now());
+  // The time now, and the length of this rest (for the ring): from when it began or last changed.
+  const [clock, setClock] = useState(() => ({ now: Date.now(), total: 0 }));
 
   useEffect(() => {
     if (until === null) return;
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
+    const total = Math.max(1000, until - Date.now());
+    const tick = () => setClock({ now: Date.now(), total });
+    const first = setTimeout(tick, 0);
+    const timer = setInterval(tick, 250);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [until]);
 
+  const { now, total } = clock;
   const remaining = until === null ? 0 : Math.ceil((until - now) / 1000);
   const finished = until !== null && remaining <= 0;
+  const share = until === null || total === 0 ? 1 : Math.min(1, Math.max(0, (until - now) / total));
 
   useEffect(() => {
     if (!finished) return;
@@ -48,9 +57,26 @@ export function RestTimer({
     >
       <Paper shadow="md" withBorder p="xs" radius="md" maw={420} mx="auto">
         <Group justify="space-between" wrap="nowrap">
-          <Text fw={600} size="lg" c={finished ? "primary" : undefined} aria-live="polite">
-            {finished ? "Rest done" : `Rest ${formatDuration(remaining)}`}
-          </Text>
+          <Group gap="sm" wrap="nowrap">
+            <svg
+              className="ov-rest"
+              width={36}
+              height={36}
+              viewBox="0 0 56 56"
+              data-ending={(!finished && remaining <= 10) || undefined}
+              data-done={finished || undefined}
+              style={{ "--p": share } as React.CSSProperties}
+              aria-hidden
+            >
+              <circle className="track" cx="28" cy="28" r="24" />
+              <circle className="left" cx="28" cy="28" r="24" />
+            </svg>
+            <Text fw={600} size="lg" c={finished ? "primary" : undefined}>
+              {finished ? "Rest done" : `Rest ${formatDuration(remaining)}`}
+            </Text>
+          </Group>
+          {/* Read out once at the end, not every second. */}
+          <VisuallyHidden aria-live="polite">{finished ? "Rest done" : ""}</VisuallyHidden>
           <Group gap={4} wrap="nowrap">
             <ActionIcon variant="default" aria-label="15 seconds less" onClick={() => adjust(-15)}>
               <IconMinus size={16} />

@@ -29,6 +29,7 @@ import { LapsAndSplits } from "../components/activities/LapsAndSplits";
 import { RecordingFilesCard } from "../components/activities/RecordingFilesCard";
 import { RouteMap } from "../components/activities/RouteMap";
 import { StreamCharts } from "../components/activities/StreamCharts";
+import { NewBestsCard } from "../components/strength/NewBestsCard";
 import { WorkoutSetsCard } from "../components/strength/WorkoutSetsCard";
 import { ActivitySymptomsCard } from "../components/symptoms/ActivitySymptomsCard";
 import { CoveredCard } from "../components/techniques/CoveredCard";
@@ -199,6 +200,7 @@ function ActivityView({
 
         {type?.category === "endurance" && <FuelTakenCard activity={activity} />}
         {type?.category === "martial_arts" && <CoveredCard activity={activity} />}
+        {strength && <NewBestsCard activity={activity} unit={units.lifting} />}
         {strength && <WorkoutSetsCard activity={activity} profileUnit={units.lifting} />}
         {activity.notes && (
           <Card withBorder padding="sm">

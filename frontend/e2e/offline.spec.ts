@@ -20,6 +20,17 @@ async function waitForKeptCopy(page: Page, ...roots: string[]) {
     .toMatch(new RegExp(roots.map((root) => `(?=.*\\["${root}")`).join("")));
 }
 
+/** Says what the cloud in the header says when tapped: that there's no connection, and what's
+ * waiting to be sent. */
+async function expectSyncDetails(page: Page, text: RegExp) {
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: /^(Offline|Can't reach the server|\d+ changes? waiting)/ })
+    .click();
+  await expect(page.getByRole("dialog").getByText(text)).toBeVisible();
+  await page.keyboard.press("Escape");
+}
+
 /** An empty workout with one timed set, done, started at a faked ``start``. */
 async function startWorkout(page: Page, start: string) {
   // The browser's clock is faked, so the hours in between don't have to pass.
@@ -104,7 +115,7 @@ test("without a connection, the app opens from what's kept on the phone, workout
   // The phone closed the app in the background; it's opened again in a gym with no signal.
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByText(/^Offline: you're seeing what's kept on/)).toBeVisible();
+  await expectSyncDetails(page, /^Offline: you're seeing what's kept on/);
   await expect(page.getByRole("button", { name: "Set 1 done; tap to undo" })).toBeVisible();
   // More exercises come from the library kept on the phone.
   await page.getByRole("button", { name: "Add exercise" }).click();
@@ -128,7 +139,7 @@ test("ticks and weigh-ins without a connection are kept, and sent once back onli
   await context.setOffline(true);
   await page.getByRole("button", { name: "Magnesium: tap to log" }).click();
   await expect(page.getByRole("button", { name: "Magnesium: taken today, tap to undo" })).toBeVisible();
-  await expect(page.getByText(/^1 change waiting to be sent: Magnesium: 200 mg/)).toBeVisible();
+  await expectSyncDetails(page, /^1 change waiting to be sent: Magnesium: 200 mg/);
   await openTab(page, "Body");
   await page.getByLabel(/^Weight/).fill("81.3");
   await page.getByRole("button", { name: "Save weigh-in" }).click();
@@ -136,12 +147,13 @@ test("ticks and weigh-ins without a connection are kept, and sent once back onli
 
   // Closed and opened again, still offline: nothing is lost.
   await page.reload();
-  await expect(page.getByText(/^2 changes waiting to be sent/)).toBeVisible();
+  await expectSyncDetails(page, /^2 changes waiting to be sent/);
   await openTab(page, "Home");
   await expect(page.getByRole("button", { name: "Magnesium: taken today, tap to undo" })).toBeVisible();
 
   await context.setOffline(false);
-  await expect(page.getByText(/waiting to be sent/)).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "All changes sent" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /waiting/ })).toHaveCount(0);
   const intakes = await (await page.request.get("/api/v1/supplements/intakes")).json();
   expect(intakes).toHaveLength(1);
   const weights = await listMeasurements(page.request, "body_weight");
@@ -183,7 +195,7 @@ test.describe(() => {
   // Wi-Fi without a way to the server: requests to it fail.
   await page.route("**/api/**", (route) => route.abort("connectionrefused"));
   await page.reload();
-  await expect(page.getByText(/^Can't reach the openVitae server: you're seeing what's kept/)).toBeVisible();
+  await expectSyncDetails(page, /^Can't reach the openVitae server: you're seeing what's kept/);
   await expect(page.getByRole("heading", { name: /^Hello/ })).toBeVisible();
   });
 });
@@ -199,5 +211,5 @@ test("signing out with changes still waiting asks first", async ({ page, context
   const confirm = page.getByRole("dialog", { name: "Sign out?" });
   await expect(confirm).toContainText("1 change made without a connection hasn't been sent yet");
   await confirm.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByText(/^1 change waiting to be sent/)).toBeVisible();
+  await expectSyncDetails(page, /^1 change waiting to be sent/);
 });
