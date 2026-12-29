@@ -11,9 +11,11 @@ import {
   ScrollArea,
   Stack,
   Text,
+  TextInput,
   Title,
 } from "@mantine/core";
-import { IconPlus, IconUpload } from "@tabler/icons-react";
+import { useDebouncedValue } from "@mantine/hooks";
+import { IconPlus, IconSearch, IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useActivities, useActivityTypes } from "../api/activities";
@@ -23,8 +25,14 @@ import { ActivityRow } from "../components/activities/ActivityRow";
 import { ImportFilesModal } from "../components/activities/ImportFilesModal";
 import { useUnits } from "../hooks/useUnits";
 import { CATEGORY_LABELS, type Category } from "../lib/activityTypes";
-import { formatWeekLabel, weekStartOf, type WeekStart } from "../lib/dates";
+import { addDays, formatDayLabel, formatWeekLabel, todayIso, weekStartOf, type WeekStart } from "../lib/dates";
 import { formatDistance, formatHoursMinutes } from "../lib/units";
+
+// The list starts with half a year, and goes back half a year at a time: whole weeks, so each
+// week's totals are whole too.
+const WEEKS_AT_A_TIME = 26;
+// A search lists at most this many, newest first.
+const SEARCH_LIMIT = 500;
 
 type Week = { start: string; activities: Activity[]; distanceM: number; durationS: number };
 
@@ -43,10 +51,21 @@ function groupByWeek(activities: Activity[], weekStart: WeekStart): Week[] {
 
 export function ActivitiesPage() {
   const units = useUnits();
-  const activities = useActivities();
   const types = useActivityTypes();
   const [category, setCategory] = useState<Category | "all">("all");
   const [importing, setImporting] = useState(false);
+  const [search, setSearch] = useState("");
+  const [words] = useDebouncedValue(search.trim(), 300);
+  const thisWeek = weekStartOf(todayIso(), units.weekStart);
+  const [weeksShown, setWeeksShown] = useState(WEEKS_AT_A_TIME);
+  const since = addDays(thisWeek, -7 * (weeksShown - 1));
+  const activities = useActivities(
+    words ? { q: words, limit: SEARCH_LIMIT } : { start: since, limit: 2000 },
+    units.ready,
+    true,
+  );
+  // Whether there's anything before what's shown.
+  const earlier = useActivities({ end: addDays(since, -1), limit: 1 }, units.ready && !words);
 
   const typeByKey = new Map(types.data?.map((t) => [t.key, t]));
   const visible = (activities.data ?? []).filter(
@@ -89,6 +108,15 @@ export function ActivitiesPage() {
           </Chip.Group>
         </ScrollArea>
 
+        <TextInput
+          aria-label="Search activities"
+          placeholder="Search titles, notes and places"
+          leftSection={<IconSearch size={16} />}
+          value={search}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+          type="search"
+        />
+
         {activities.isPending && (
           <Center py="xl">
             <Loader />
@@ -97,7 +125,13 @@ export function ActivitiesPage() {
         {activities.isError && <Alert color="red">{activities.error.message}</Alert>}
         {activities.isSuccess && visible.length === 0 && (
           <Text c="dimmed" ta="center" py="xl">
-            {category === "all" ? "No activities yet." : "No activities of this kind yet."}
+            {words
+              ? "Nothing matches."
+              : earlier.data?.length
+                ? `None${category === "all" ? "" : " of this kind"} since ${formatDayLabel(since)}.`
+                : category === "all"
+                  ? "No activities yet."
+                  : "No activities of this kind yet."}
           </Text>
         )}
 
@@ -129,6 +163,21 @@ export function ActivitiesPage() {
             </Stack>
           </Card>
         ))}
+
+        {words && activities.data?.length === SEARCH_LIMIT && (
+          <Text size="sm" c="dimmed" ta="center">
+            The {SEARCH_LIMIT} newest that match. Add a word to narrow it down.
+          </Text>
+        )}
+        {!words && Boolean(earlier.data?.length) && (
+          <Button
+            variant="default"
+            loading={activities.isPlaceholderData}
+            onClick={() => setWeeksShown((weeks) => weeks + WEEKS_AT_A_TIME)}
+          >
+            Show earlier
+          </Button>
+        )}
       </Stack>
       <ImportFilesModal opened={importing} onClose={() => setImporting(false)} />
     </Container>

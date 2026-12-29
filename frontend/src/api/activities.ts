@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type ActivityInput, type ActivityUpdate } from "./client";
 
 const activitiesKey = ["activities"] as const;
@@ -7,7 +7,9 @@ const activitiesKey = ["activities"] as const;
 const gearKey = ["gear"] as const;
 const plannedKey = ["planned-workouts"] as const;
 
-export type ActivityFilters = { start?: string; end?: string; type?: string };
+/** Which activities: by local date, type, words in the title, notes or place; and how many at most
+ * (the server's default is 500), newest first. */
+export type ActivityFilters = { start?: string; end?: string; type?: string; q?: string; limit?: number };
 
 export function useActivityTypes() {
   return useQuery({
@@ -17,11 +19,13 @@ export function useActivityTypes() {
   });
 }
 
-export function useActivities(filters: ActivityFilters = {}, enabled = true) {
+/** ``keepShowing``: while other filters load, the list for the last ones stays on screen. */
+export function useActivities(filters: ActivityFilters = {}, enabled = true, keepShowing = false) {
   return useQuery({
     queryKey: [...activitiesKey, filters],
     queryFn: () => unwrap(api.GET("/api/v1/activities", { params: { query: filters } })),
     enabled,
+    placeholderData: keepShowing ? keepPreviousData : undefined,
   });
 }
 

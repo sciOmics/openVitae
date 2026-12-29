@@ -1,7 +1,7 @@
 import { ActionIcon, Button, Group, Paper, Text, VisuallyHidden } from "@mantine/core";
 import { IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { adjustPreferredRest, restEndsAt } from "../../lib/rest";
+import { adjustPreferredRest, nudgedEnd } from "../../lib/rest";
 import { formatDuration } from "../../lib/units";
 
 /**
@@ -45,8 +45,10 @@ export function RestTimer({
   if (until === null) return null;
 
   function adjust(by: number) {
-    adjustPreferredRest(by);
-    onChange(restEndsAt(Math.max(remaining, 0) + by));
+    if (until === null) return;
+    // A rest that's over doesn't change what you prefer.
+    if (!finished) adjustPreferredRest(by);
+    onChange(nudgedEnd(until, by));
   }
 
   return (
@@ -73,7 +75,12 @@ export function RestTimer({
         {/* Read out once at the end, not every second. */}
         <VisuallyHidden aria-live="polite">{finished ? "Rest done" : ""}</VisuallyHidden>
         <Group gap={4} wrap="nowrap">
-          <ActionIcon variant="default" aria-label="15 seconds less" onClick={() => adjust(-15)}>
+          <ActionIcon
+            variant="default"
+            aria-label="15 seconds less"
+            disabled={finished}
+            onClick={() => adjust(-15)}
+          >
             <IconMinus size={16} />
           </ActionIcon>
           <ActionIcon variant="default" aria-label="15 seconds more" onClick={() => adjust(15)}>

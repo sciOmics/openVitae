@@ -203,6 +203,25 @@ function toPayload(values: FormValues, units: Units, hasDistance: boolean) {
   };
 }
 
+/**
+ * Fields left as they were keep their stored values. The form shows them rounded (a distance to
+ * two decimals, a start time to the minute), and reading that back would change them a little
+ * on every save, even one that only edits the notes.
+ */
+function keepUnchanged(
+  payload: ReturnType<typeof toPayload>,
+  before: ReturnType<typeof toPayload>,
+  activity: Activity,
+): void {
+  // (Not when the new type has no distance: then it goes.)
+  if (payload.distance_m !== null && payload.distance_m === before.distance_m) {
+    payload.distance_m = activity.distance_m;
+  }
+  if (payload.temperature_c === before.temperature_c) payload.temperature_c = activity.temperature_c;
+  if (payload.start_time === before.start_time) payload.start_time = activity.start_time;
+  if (payload.duration_s === before.duration_s) payload.duration_s = activity.duration_s;
+}
+
 export function ActivityFormPage() {
   const { activityId } = useParams();
   const units = useUnits();
@@ -247,7 +266,7 @@ function ActivityForm({
   const create = useCreateActivity();
   const update = useUpdateActivity();
   const remove = useDeleteActivity();
-  const recent = useActivities();
+  const recent = useActivities({ limit: 200 }); // for the places you've been
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const initial = activity ? valuesFrom(activity, units) : presetValues(params, types, gear);
@@ -292,6 +311,7 @@ function ActivityForm({
 
   function save(formValues: FormValues) {
     const payload = toPayload(formValues, units, hasDistance);
+    if (activity) keepUnchanged(payload, toPayload(initial, units, hasDistance), activity);
     const done = () => {
       notifications.show({ message: "Activity saved" });
       // An edit goes back to the activity; a new one to the list (or where it was logged from).

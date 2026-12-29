@@ -313,7 +313,7 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
         )  # fmt: skip
 
         def work(db: Session, user: User) -> list[dict[str, Any]]:
-            found = activities.list_activities(user, db, start, end, type, min(limit, 500))
+            found = activities.list_activities(user, db, start, end, type, limit=min(limit, 500))
             return [
                 _compact({k: v for k, v in a.model_dump(mode="json").items() if k in keep})
                 for a in found

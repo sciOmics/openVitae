@@ -20,6 +20,8 @@
 
 **A cloud with a number in the header:** changes made without a connection. They are sent by themselves once the server can be reached; you don't have to do anything. See [Without a connection](getting-started.md#without-a-connection).
 
+**"No room left on this device":** the storage the browser gives openVitae is full, so a workout under way and changes made without a connection can't be kept on the phone. They're kept while the app stays open, so leave it open until they're saved. The app's offline copy of your data makes way first, so this is rare; freeing up space on the phone, or clearing other sites' data in the browser, makes room.
+
 **"Not saved: the server refused these":** a change made without a connection that the server didn't accept, for example a value it considers implausible. Its reason is shown next to it; **Discard** it and enter it again.
 
 **Times or "today" look wrong:** check the time zone in [Settings](settings-and-security.md#profile-and-units). It decides when your day starts.

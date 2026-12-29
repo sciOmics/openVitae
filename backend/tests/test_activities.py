@@ -68,6 +68,24 @@ def test_list_is_newest_first_and_filters(owner_client: TestClient):
     assert [a["date"] for a in window] == ["2026-09-02"]
 
 
+def test_search_finds_every_word_in_title_notes_or_place(owner_client: TestClient):
+    create(owner_client, date="2026-09-01", title="Long run", notes="Hot, hilly")
+    create(owner_client, date="2026-09-02", title="Easy run", location="Track")
+    create(owner_client, date="2026-09-03", title="100% effort_test")
+
+    def found(q: str) -> list[str]:
+        return [a["date"] for a in owner_client.get("/api/v1/activities", params={"q": q}).json()]
+
+    assert found("run") == ["2026-09-02", "2026-09-01"]
+    assert found("LONG hilly") == ["2026-09-01"]  # every word, in any of the fields
+    assert found("track") == ["2026-09-02"]
+    assert found("long track") == []
+    # % and _ are only themselves.
+    assert found("100%") == ["2026-09-03"]
+    assert found("t_st") == []
+    assert found("   ") == ["2026-09-03", "2026-09-02", "2026-09-01"]
+
+
 def test_update_changes_only_sent_fields(owner_client: TestClient):
     run = create(owner_client)
     updated = owner_client.patch(

@@ -48,7 +48,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 ### 1a. Logging
 
 - [x] Profile and display units: distance, body weight, lifting weights, temperature, week start, time zone and height.
-- [x] Activities of any type, from a seeded list. Manual entry parses durations (`52:17`) and units, shows pace live, and takes effort (RPE), heart rate, conditions, terrain, location and notes.
+- [x] Activities of any type, from a seeded list. Manual entry parses durations (`52:17`) and units, shows pace live, and takes effort (RPE), heart rate, conditions, terrain, location and notes. The list goes back half a year at a time, and a search finds activities from any time by the words in their title, notes or place.
 - [x] User-defined activity types (Settings): a name, a kind and whether it has a distance; usable everywhere a type is, renamed without losing what was logged, archived when no longer used.
 - [x] Gear: shoes with a retirement threshold, a default per activity type, aliases and merging; mileage is derived.
 - [x] Measurements: quick entry for weight (lb or kg) and body fat together; resting HR, HRV and waist; smoothed trends, 30-day change and BMI; chart with a readings table.
