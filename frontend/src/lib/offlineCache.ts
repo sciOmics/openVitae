@@ -14,10 +14,14 @@ import {
   type PersistedClient,
   type Persister,
 } from "@tanstack/react-query-persist-client";
+import { CACHE_KEY } from "./storage";
 
 const DAY_MS = 86_400_000;
 const KEEP_FOR_MS = 7 * DAY_MS;
-const STORAGE_KEY = "openvitae.cache";
+const STORAGE_KEY = CACHE_KEY;
+// At most this much of the browser's few megabytes (in characters), leaving room for a workout
+// under way and changes waiting to be sent.
+const MAX_CHARS = 1_500_000;
 // Raise when a kept response changes shape, so an older copy isn't read as the new one. Not
 // the build: the copy has to survive an update that's first opened without a connection.
 const CACHE_VERSION = "1";
@@ -78,10 +82,15 @@ function merge(previous: PersistedClient | undefined, next: PersistedClient): Pe
 }
 
 function write(client: PersistedClient): void {
-  // Newest first, so a full storage drops the oldest.
-  let queries: DehydratedState["queries"] = [...client.clientState.queries].sort(
+  // Newest first, so a full storage drops the oldest; and no more than MAX_CHARS of them.
+  const newestFirst = [...client.clientState.queries].sort(
     (a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt,
   );
+  let used = 0;
+  let queries: DehydratedState["queries"] = newestFirst.filter((query) => {
+    used += JSON.stringify(query).length;
+    return used <= MAX_CHARS;
+  });
   for (;;) {
     try {
       const clientState = { ...client.clientState, queries };

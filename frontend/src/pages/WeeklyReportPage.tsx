@@ -209,9 +209,12 @@ function Symptoms({ report }: { report: WeekReport }) {
 /** One week in one place: training, body and recovery, and symptoms, against the usual. */
 export function WeeklyReportPage() {
   const units = useUnits();
-  const [day, setDay] = useState(todayIso());
+  const [picked, setDay] = useState<string | null>(null);
+  // On a week's first day there's nothing yet to show for it: last week is the one to read.
+  const today = todayIso();
+  const day = picked ?? (weekStartOf(today, units.weekStart) === today ? addDays(today, -1) : today);
   const report = useWeekReport(day);
-  const thisWeek = weekStartOf(todayIso(), units.weekStart);
+  const thisWeek = weekStartOf(today, units.weekStart);
   const start = report.data?.start ?? weekStartOf(day, units.weekStart);
 
   return (

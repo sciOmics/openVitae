@@ -12,7 +12,7 @@ openVitae turns what you log into a few views, each answering one question. They
 - **Body and recovery:** the change in your weight trend, and your sleep, heart rate variability and resting heart rate against your usual.
 - **Plan:** how much of what you planned you did.
 
-The arrows move between weeks. With [notifications](notifications.md) set up, a summary of it arrives at the start of each week.
+It opens on this week, except on the first day of a week, when there's little to show yet: then it opens on the week just ended. The arrows move between weeks. With [notifications](notifications.md) set up, a summary of it arrives at the start of each week.
 
 ## Load and recovery
 

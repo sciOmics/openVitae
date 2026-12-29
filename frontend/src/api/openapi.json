@@ -977,6 +977,25 @@
             "description": "Only this activity type"
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words that must all appear in the title, notes or place",
+              "title": "Q"
+            },
+            "description": "Words that must all appear in the title, notes or place"
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,

@@ -6,6 +6,7 @@
 import type { Exercise, LoggedSet, PrefillSet, SetInput, Workout, WorkoutTemplate } from "../api/client";
 import { formatDayLabel } from "./dates";
 import { compactSet, describeSet, setUnit, valuesFromApi, valuesToApi, type SetValues } from "./sets";
+import { keep } from "./storage";
 import type { MassUnit } from "./units";
 
 export type DraftExercise = Pick<
@@ -73,12 +74,9 @@ export function loadDraft(mode: WorkoutDraft["mode"]): WorkoutDraft | null {
   }
 }
 
+/** Keep the draft on the device. If there's no room, it still works for as long as the app is open. */
 export function saveDraft(draft: WorkoutDraft): void {
-  try {
-    localStorage.setItem(STORAGE_KEYS[draft.mode], JSON.stringify(draft));
-  } catch {
-    // Private browsing or full storage: the workout still works for this session.
-  }
+  keep(STORAGE_KEYS[draft.mode], JSON.stringify(draft));
 }
 
 export function clearDraft(mode: WorkoutDraft["mode"]): void {

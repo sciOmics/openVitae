@@ -4,6 +4,7 @@
  * so sending one twice (when an answer is lost on its way back) can't create it twice.
  */
 import { ApiError, describeError } from "../api/client";
+import { keep as store } from "./storage";
 
 export type OutboxEntry = {
   /** Unique in the outbox: the new record's own id, or the record's for an undo. */
@@ -51,11 +52,8 @@ function read(): OutboxEntry[] {
 
 function write(next: OutboxEntry[]): void {
   entries = next;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Private browsing or full storage: kept for as long as the app is open.
-  }
+  // If there's no room, kept for as long as the app is open.
+  store(STORAGE_KEY, JSON.stringify(next));
   listeners.forEach((listener) => listener());
 }
 

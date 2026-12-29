@@ -4,7 +4,7 @@ Activities are everything you do: runs, rides, swims, classes, hikes and strengt
 
 <img src="images/activities.png" width="300" alt="The Activities screen: this week's activities with their effort">
 
-**Activities** lists them by week, with each week's count, distance and time. The chips filter by kind (cardio, strength, martial arts and so on); **Plan** switches to [the plan](plans-races-and-goals.md#the-plan).
+**Activities** lists them by week, with each week's count, distance and time, half a year at a time: **Show earlier** at the bottom goes back another half year. The search box finds activities from any time by the words in their title, notes or place; give several words to find only those with all of them. The chips filter by kind (cardio, strength, martial arts and so on); **Plan** switches to [the plan](plans-races-and-goals.md#the-plan).
 
 ## Logging an activity by hand
 

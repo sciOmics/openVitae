@@ -32,7 +32,7 @@ import { useFeatures } from "../lib/features";
 export function HomePage({ user }: { user: User }) {
   const { on } = useFeatures();
   const units = useUnits();
-  const activities = useActivities();
+  const activities = useActivities({ limit: 5 });
   const types = useActivityTypes();
   const typeByKey = new Map(types.data?.map((t) => [t.key, t]));
   const recent = activities.data?.slice(0, 5) ?? [];

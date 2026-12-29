@@ -7936,6 +7936,8 @@ export interface operations {
                 end?: string | null;
                 /** @description Only this activity type */
                 type?: string | null;
+                /** @description Words that must all appear in the title, notes or place */
+                q?: string | null;
                 limit?: number;
             };
             header?: never;

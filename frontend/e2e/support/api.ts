@@ -118,6 +118,10 @@ export function createActivity(request: APIRequestContext, activity: Schemas["Ac
   return call<Schemas["ActivityOut"]>(request, "POST", "/api/v1/activities", activity);
 }
 
+export function getActivity(request: APIRequestContext, id: string) {
+  return call<Schemas["ActivityOut"]>(request, "GET", `/api/v1/activities/${id}`);
+}
+
 export function createMilestone(request: APIRequestContext, milestone: Schemas["MilestoneIn"]) {
   return call<Schemas["MilestoneOut"]>(request, "POST", "/api/v1/milestones", milestone);
 }
