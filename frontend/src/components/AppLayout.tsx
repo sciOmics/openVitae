@@ -10,6 +10,7 @@ import {
   Menu,
   Modal,
   NavLink,
+  ScrollArea,
   Stack,
   Text,
   Title,
@@ -17,26 +18,7 @@ import {
   em,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import {
-  IconActivity,
-  IconBarbell,
-  IconBottle,
-  IconCalendarStats,
-  IconChartLine,
-  IconDots,
-  IconFirstAidKit,
-  IconFlag,
-  IconHome,
-  IconTrophy,
-  IconLogout,
-  IconPill,
-  IconRun,
-  IconScale,
-  IconSettings,
-  IconShoe,
-  IconTarget,
-  type Icon,
-} from "@tabler/icons-react";
+import { IconDots, IconLogout, IconSettings } from "@tabler/icons-react";
 import { Suspense, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { useLogout } from "../api/auth";
@@ -46,39 +28,22 @@ import { useOutbox, useOutboxSender } from "../hooks/useOutbox";
 import { changes } from "../lib/outbox";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { KeepForOffline, OfflineBanner } from "./OfflineBanner";
+import { MORE_NAV, PRIMARY_NAV, type NavEntry } from "./navigation";
+import { activeEntry } from "../lib/navigation";
 
-// ``also`` lists other paths that light up the item, e.g. the screens behind "More".
-type NavItem = { to: string; label: string; icon: Icon; also?: string[] };
-
-const PRIMARY: NavItem[] = [
-  { to: "/", label: "Home", icon: IconHome },
-  { to: "/activities", label: "Activities", icon: IconActivity, also: ["/plan"] },
-  { to: "/workouts", label: "Workouts", icon: IconBarbell },
-  { to: "/body", label: "Body", icon: IconScale },
-];
-const SECONDARY: NavItem[] = [
-  { to: "/report", label: "Weekly report", icon: IconCalendarStats },
-  { to: "/insights", label: "Load and recovery", icon: IconChartLine },
-  { to: "/running", label: "Running", icon: IconRun },
-  { to: "/goals", label: "Goals", icon: IconTarget },
-  { to: "/races", label: "Races", icon: IconFlag },
-  { to: "/records", label: "Records", icon: IconTrophy },
-  { to: "/supplements", label: "Supplements", icon: IconPill },
-  { to: "/symptoms", label: "Symptoms", icon: IconFirstAidKit },
-  { to: "/gear", label: "Gear", icon: IconShoe },
-  { to: "/fuel", label: "Fuel", icon: IconBottle },
-  { to: "/settings", label: "Settings", icon: IconSettings },
-];
 // Wide screens list everything; the phone tab bar keeps four and puts the rest under More.
-const SIDEBAR_ITEMS = [...PRIMARY, ...SECONDARY];
-const TAB_ITEMS: NavItem[] = [
-  ...PRIMARY,
-  { to: "/more", label: "More", icon: IconDots, also: ["/report", "/insights", "/running", "/goals", "/races", "/records", "/gear", "/fuel", "/settings", "/supplements", "/symptoms"] },
+const SIDEBAR_ITEMS: NavEntry[] = [...PRIMARY_NAV, ...MORE_NAV];
+const TAB_ITEMS: NavEntry[] = [
+  ...PRIMARY_NAV,
+  { to: "/more", label: "More", icon: IconDots, also: MORE_NAV.map((entry) => entry.to) },
 ];
 
-function isActive(item: NavItem, pathname: string): boolean {
-  if (item.to === "/") return pathname === "/";
-  return [item.to, ...(item.also ?? [])].some((path) => pathname.startsWith(path));
+/** The index of the entry to light up for ``pathname``, or -1. */
+function activeIndex(items: NavEntry[], pathname: string): number {
+  return activeEntry(
+    items.map((item) => [item.to, ...(item.also ?? [])]),
+    pathname,
+  );
 }
 
 function initials(name: string): string {
@@ -102,6 +67,8 @@ export function AppLayout({ user }: { user: User }) {
   useOutboxSender(user.id);
   const unsent = useOutbox(user.id).filter((entry) => !entry.refused).length;
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const sidebarActive = activeIndex(SIDEBAR_ITEMS, pathname);
+  const tabActive = activeIndex(TAB_ITEMS, pathname);
   const isPhone = useMediaQuery(`(max-width: ${em(767)})`, false, {
     getInitialValueInEffect: false,
   });
@@ -156,24 +123,28 @@ export function AppLayout({ user }: { user: User }) {
           and would still be read out and reachable with Tab. */}
       {!isPhone && (
         <AppShell.Navbar p="xs">
-          {SIDEBAR_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              component={Link}
-              to={item.to}
-              label={item.label}
-              leftSection={<item.icon size={18} />}
-              active={isActive(item, pathname)}
-            />
-          ))}
+          {/* Scrolls when the window is too short for every screen. */}
+          <AppShell.Section grow component={ScrollArea}>
+            {SIDEBAR_ITEMS.map((item, index) => (
+              <NavLink
+                key={item.to}
+                component={Link}
+                to={item.to}
+                label={item.label}
+                leftSection={<item.icon size={18} />}
+                active={index === sidebarActive}
+                aria-current={index === sidebarActive ? "page" : undefined}
+              />
+            ))}
+          </AppShell.Section>
         </AppShell.Navbar>
       )}
 
       {isPhone && (
         <AppShell.Footer>
           <Group h="100%" grow gap={0}>
-            {TAB_ITEMS.map((item) => {
-              const active = isActive(item, pathname);
+            {TAB_ITEMS.map((item, index) => {
+              const active = index === tabActive;
               return (
                 <UnstyledButton
                   key={item.to}
