@@ -6,24 +6,32 @@
 
 The arrows at the top move between days. Each meal (breakfast, lunch, dinner and snacks) lists what you had with its calories. Tap an entry to change how many servings you had or which meal it was, or to remove it.
 
+### The same again
+
+- **An empty meal you had the day before** shows **Same as yesterday**, with what was in it: one tap logs it all again, with the same servings and numbers.
+- **A meal's ⋯ menu** can copy that meal from the day before at any time, or **Save as a meal…**: its foods are kept together under a name, such as "Usual breakfast", to add again in one go from **Meals** (below).
+
 ## Adding food
 
-**Add**, or the **+** on a meal, opens a dialog with four ways in:
+**Add**, or the **+** on a meal, opens a dialog with five ways in:
 
-<img src="images/add-food.png" width="300" alt="The Add food dialog on its New food tab">
+<img src="images/add-food.png" width="300" alt="The Add food dialog on its New tab">
 
 - **Recent:** the foods you've logged most over the last 60 days, with the servings you had last time. Usually the quickest.
 - **Search:** your own foods by name or brand. When none match, **Search USDA FoodData Central** looks the words up among generic foods (rice, apples, chicken breast and so on), per 100 g. Only your search words are sent. Picking a result fills in a new food for you to check.
-- **New food:** a food you'll have again: its name, brand, what one serving is ("1 cup", "1 bar", "100 g") and the numbers for one serving. It's kept for next time.
+- **Meals:** your saved meals. Tap one to pick all its foods; take off any you didn't have today. The trash can deletes a saved meal (what you logged with it stays).
+- **New:** a food you'll have again: its name, brand, what one serving is ("1 cup", "1 bar", "100 g") and the numbers for one serving. It's kept for next time.
 - **Quick:** a one-off entry with a name and its numbers, kept nowhere else.
 
-Pick a food, say how many servings you had, and it's logged. The numbers are copied into the entry, so editing or deleting a food later never changes what you already logged.
+Tap foods to pick them: several at once if you like, from any tab. They gather at the top, each with its servings (tap **×** to take one off), with the total, and **Add** logs them all to the meal. Tapping a picked food again takes it off. A new food or a quick entry made while others are picked joins them. The numbers are copied into each entry, so editing or deleting a food later never changes what you already logged.
+
+<img src="images/add-several.png" width="300" alt="Two recent foods picked, with their servings and the total, ready to add">
 
 Without a connection, foods from **Recent** and **Search** (the ones kept on your phone) and **Quick** entries are kept on the phone and sent later; they're listed under the day until then. New foods need a connection.
 
 ### Barcodes
 
-On the **New food** tab, type a packet's barcode and tap **Look up**, or tap **Scan** to use the camera. A barcode you've saved before finds your own food. Otherwise only the barcode is sent to Open Food Facts, and what it knows fills in the new food: per serving when the packet says what a serving is, per 100 g otherwise. Always check it against the packet before saving.
+On the **New** tab, type a packet's barcode and tap **Look up**, or tap **Scan** to use the camera. A barcode you've saved before finds your own food. Otherwise only the barcode is sent to Open Food Facts, and what it knows fills in the new food: per serving when the packet says what a serving is, per 100 g otherwise. Always check it against the packet before saving.
 
 Scanning works in current browsers on iPhone and Android, including on phones without Google's services. The first scan loads the barcode reader, which takes a moment.
 
@@ -31,7 +39,7 @@ Scanning works in current browsers on iPhone and Android, including on phones wi
 
 With the [coach](coach.md) set up with a model that takes images, two more buttons appear:
 
-- **Read a label** (New food): photograph the nutrition label, and the model fills in the new food.
+- **Read a label** (New): photograph the nutrition label, and the model fills in the new food.
 - **Estimate from a photo** (Quick): photograph your meal, and the model names it and estimates its numbers. Add a few words about anything the photo won't show, such as "cooked in butter" or "half the plate".
 
 The photo is shrunk on your phone and sent only to your coach's model, and it isn't kept. Nothing is saved until you check the numbers and tap Save or Add.

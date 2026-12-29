@@ -255,7 +255,7 @@ test("coach: photos of a label and of a meal fill in food to check, and so does 
     await page.goto("/food");
     await page.getByRole("button", { name: "Add to snacks" }).click();
     const add = page.getByRole("dialog", { name: "Add food" });
-    await add.getByText("New food", { exact: true }).click();
+    await add.getByText("New", { exact: true }).click();
     await expect(add.getByText("The photo goes to fake-model, and isn't kept.")).toBeVisible();
     const label = page.waitForEvent("filechooser");
     await add.getByRole("button", { name: "Read a label" }).click();

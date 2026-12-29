@@ -6,6 +6,7 @@ import {
   type FoodEntryUpdate,
   type FoodInput,
   type RecipeInput,
+  type SavedMealInput,
 } from "./client";
 import { sendOrKeep } from "../lib/outbox";
 import { useAuthStatus } from "./auth";
@@ -84,6 +85,39 @@ export function useCreateEntry() {
   });
 }
 
+/**
+ * Log several entries together (foods picked at once, a saved meal, a meal copied), each sent
+ * now or kept on this device like one entry. ``kept`` if any has to wait for a connection.
+ */
+export function useCreateEntries() {
+  const onSuccess = useRefresh();
+  const userId = useAuthStatus().data?.user?.id ?? "";
+  return useMutation({
+    networkMode: "always",
+    mutationFn: async (items: { entry: FoodEntryInput; label: string }[]) => {
+      let kept = false;
+      // One at a time, in order, so they're listed as picked.
+      for (const { entry, label } of items) {
+        const id = entry.id ?? crypto.randomUUID();
+        const result = await sendOrKeep({
+          id,
+          userId,
+          method: "POST",
+          path: "/api/v1/food-entries",
+          body: { ...entry, id },
+          kind: "food-entry",
+          label,
+          date: entry.date,
+          refresh: [[...foodKey]],
+        });
+        kept ||= result.kept;
+      }
+      return { kept };
+    },
+    onSuccess: ({ kept }) => (kept ? undefined : onSuccess()),
+  });
+}
+
 export function useUpdateEntry() {
   const onSuccess = useRefresh();
   return useMutation({
@@ -151,6 +185,34 @@ export function useDeleteRecipe() {
   return useMutation({
     mutationFn: (id: string) =>
       unwrap(api.DELETE("/api/v1/recipes/{recipe_id}", { params: { path: { recipe_id: id } } })),
+    onSuccess,
+  });
+}
+
+/** Foods often eaten together, to log in one go. */
+export function useSavedMeals() {
+  return useQuery({
+    queryKey: [...foodKey, "saved-meals"],
+    queryFn: () => unwrap(api.GET("/api/v1/saved-meals")),
+  });
+}
+
+export function useSaveMeal() {
+  const onSuccess = useRefresh();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string | null; body: SavedMealInput }) =>
+      id
+        ? unwrap(api.PUT("/api/v1/saved-meals/{meal_id}", { params: { path: { meal_id: id } }, body }))
+        : unwrap(api.POST("/api/v1/saved-meals", { body })),
+    onSuccess,
+  });
+}
+
+export function useDeleteSavedMeal() {
+  const onSuccess = useRefresh();
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE("/api/v1/saved-meals/{meal_id}", { params: { path: { meal_id: id } } })),
     onSuccess,
   });
 }
