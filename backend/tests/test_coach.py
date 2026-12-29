@@ -74,6 +74,15 @@ def test_settings_keep_the_key_secret(client: TestClient):
     )
     assert "sk-made-up" not in c.get("/api/v1/coach/settings").text
     assert [k["key"] for k in saved["categories"]] == list(CATEGORIES)
+    # Nor does it go to another server unless it's given again.
+    keyless = {k: v for k, v in OPENAI.items() if k != "api_key"}
+    same = c.put("/api/v1/coach/settings", json={**keyless, "model": "other-model"}).json()
+    assert same["has_key"] is True
+    moved = c.put(
+        "/api/v1/coach/settings", json={**keyless, "base_url": "https://elsewhere.example/v1"}
+    ).json()
+    assert moved["has_key"] is False
+    c.put("/api/v1/coach/settings", json=OPENAI)
     # A key belongs to one provider: switching without a new one drops it.
     switched = c.put(
         "/api/v1/coach/settings", json={"provider": "anthropic", "model": "claude-opus-5-5"}

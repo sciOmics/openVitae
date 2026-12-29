@@ -52,6 +52,8 @@ Then edit three values:
 
 Finish the wizard, and Container Manager pulls the image and starts the container. Your data lives in `/volume1/docker/openvitae/data`.
 
+The compose file also limits what the container may do (`security_opt` and `cap_drop`): it keeps only what it needs to start. If you set the project up before these lines were added, paste them into your `docker-compose.yml` (Project → openvitae → YAML configurations), then build the project again.
+
 ## 4. Add a reverse-proxy rule
 
 In Control Panel → Login Portal → Advanced → Reverse Proxy → Create:

@@ -21,6 +21,7 @@ def test_security_headers(client: TestClient):
     headers = client.get("/api/health").headers
     assert headers["x-content-type-options"] == "nosniff"
     assert headers["x-frame-options"] == "DENY"
+    assert headers["cache-control"] == "no-store"  # API replies aren't kept by the browser
     policy = headers["content-security-policy"]
     assert "default-src 'self'" in policy
     # Scripts only from the app; WebAssembly (the barcode reader) may be compiled, never eval.

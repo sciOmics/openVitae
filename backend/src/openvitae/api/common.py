@@ -3,6 +3,7 @@
 import datetime as dt
 import uuid
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException, status
@@ -54,3 +55,14 @@ def utc_to_local_time(instant: dt.datetime | None, timezone: str | None) -> dt.t
     if instant is None:
         return None
     return instant.astimezone(ZoneInfo(timezone or "UTC")).time()
+
+
+def same_host(before: str | None, after: str | None) -> bool | None:
+    """Whether two addresses are on the same server (scheme, host and port); None when there
+    was none before, so there's nothing to compare."""
+    if not before:
+        return None
+    if not after:
+        return False
+    a, b = urlsplit(before), urlsplit(after)
+    return (a.scheme, a.hostname, a.port) == (b.scheme, b.hostname, b.port)
