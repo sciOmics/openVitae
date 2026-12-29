@@ -105,7 +105,7 @@ def enable(
     user.totp_pending_secret = None
     user.totp_enabled_at = utcnow()
     user.totp_last_counter = counter
-    codes = replace_recovery_codes(db, user)
+    codes = replace_recovery_codes(db, user, settings)
     # Browsers signed in without the second factor are signed out.
     revoke_other_sessions(db, user, keep=auth)
     db.commit()
@@ -141,6 +141,6 @@ def regenerate_recovery_codes(
         raise _conflict("Two-factor sign-in is off")
     require_password(request, user, body.password)
     require_second_factor(request, db, user, body.code, settings)
-    codes = replace_recovery_codes(db, user)
+    codes = replace_recovery_codes(db, user, settings)
     db.commit()
     return RecoveryCodes(recovery_codes=codes)

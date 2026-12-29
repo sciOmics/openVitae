@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from openvitae import __version__
+from openvitae.outgoing import fetch
 
 FIELDS = "code,product_name,brands,serving_size,serving_quantity,nutriments"
 # What each nutrient is called there.
@@ -36,8 +37,7 @@ def get_json(url: str) -> dict[str, Any] | None:
         url, headers={"User-Agent": f"openVitae/{__version__} (self-hosted fitness log)"}
     )
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            return json.loads(response.read())
+        return json.loads(fetch(request, timeout=15, follow_redirects=True))
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return None

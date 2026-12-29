@@ -143,7 +143,8 @@ export interface paths {
         put?: never;
         /**
          * Change Password
-         * @description Change the password and sign out every other browser.
+         * @description Change the password and sign out every other browser; and, unless asked not to, revoke
+         *     the access tokens.
          */
         post: operations["change_password_api_v1_auth_password_post"];
         delete?: never;
@@ -5115,6 +5116,12 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+            /**
+             * Revoke Tokens
+             * @description Revoke every access token too: whoever had the password could have made one
+             * @default true
+             */
+            revoke_tokens: boolean;
         };
         /** PasswordIn */
         PasswordIn: {

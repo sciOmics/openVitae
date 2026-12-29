@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from openvitae import __version__
 from openvitae.config import Settings
 from openvitae.models import Activity, ActivityStream, Profile
+from openvitae.outgoing import fetch
 from openvitae.services import streams
 
 log = logging.getLogger(__name__)
@@ -55,8 +56,7 @@ def http_get(url: str, params: dict[str, str]) -> dict[str, Any]:
         headers={"User-Agent": f"openVitae/{__version__}"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            return json.loads(response.read())
+        return json.loads(fetch(request, timeout=20, follow_redirects=True))
     except urllib.error.HTTPError as error:
         if 400 <= error.code < 500:
             return {"error": True, "reason": f"HTTP {error.code}"}

@@ -6,11 +6,21 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from openvitae.config import Settings
-from openvitae.crypto import decrypt
-from openvitae.models import AuthSession, RecoveryCode, User
+from openvitae.crypto import decrypt, sign
+from openvitae.models import AccessToken, AuthSession, RecoveryCode, User
 from openvitae.models.base import utcnow
 from openvitae.security import hash_token, new_session_token
-from openvitae.totp import hash_recovery_code, match_totp, new_recovery_codes
+from openvitae.totp import match_totp, new_recovery_codes, recovery_code_digest
+
+# What a recovery code's hash is signed for (crypto.sign); the migration that signed the old
+# hashes uses the same.
+RECOVERY_CODE_PURPOSE = "recovery-code"
+
+
+def hash_recovery_code(settings: Settings, code: str) -> str:
+    """A recovery code as it's stored: signed with the server key, so the database alone (a
+    leaked backup, say) is no help in guessing the codes, which are short enough to try."""
+    return sign(settings.secrets_dir, RECOVERY_CODE_PURPOSE, recovery_code_digest(code))
 
 
 def create_session(db: Session, user: User, user_agent: str | None, settings: Settings) -> str:
@@ -37,6 +47,11 @@ def revoke_other_sessions(db: Session, user: User, keep: AuthSession | None = No
     if keep is not None:
         query = query.where(AuthSession.id != keep.id)
     db.execute(query)
+
+
+def revoke_access_tokens(db: Session, user: User) -> int:
+    """Revoke every access token the user has made. Returns how many there were."""
+    return db.execute(delete(AccessToken).where(AccessToken.user_id == user.id)).rowcount
 
 
 def verify_second_factor(db: Session, user: User, code: str, settings: Settings) -> bool:
@@ -66,7 +81,7 @@ def verify_second_factor(db: Session, user: User, code: str, settings: Settings)
         update(RecoveryCode)
         .where(
             RecoveryCode.user_id == user.id,
-            RecoveryCode.code_hash == hash_recovery_code(code),
+            RecoveryCode.code_hash == hash_recovery_code(settings, code),
             RecoveryCode.used_at.is_(None),
         )
         .values(used_at=utcnow())
@@ -76,11 +91,13 @@ def verify_second_factor(db: Session, user: User, code: str, settings: Settings)
     return used.rowcount == 1
 
 
-def replace_recovery_codes(db: Session, user: User) -> list[str]:
+def replace_recovery_codes(db: Session, user: User, settings: Settings) -> list[str]:
     """Issue a fresh set of recovery codes, invalidating the old ones. Returns the plain codes."""
     db.execute(delete(RecoveryCode).where(RecoveryCode.user_id == user.id))
     codes = new_recovery_codes()
-    db.add_all(RecoveryCode(user_id=user.id, code_hash=hash_recovery_code(c)) for c in codes)
+    db.add_all(
+        RecoveryCode(user_id=user.id, code_hash=hash_recovery_code(settings, c)) for c in codes
+    )
     return codes
 
 

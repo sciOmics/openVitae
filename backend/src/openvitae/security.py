@@ -163,6 +163,27 @@ def known_device(secrets_dir: Path, username: str, token: str | None) -> str | N
     return nonce if nonce and hmac.compare_digest(signature, expected) else None
 
 
+# How long a link from `openvitae trust-device` works.
+TRUST_LINK_SECONDS = 15 * 60
+
+
+def new_trust_link_token(secrets_dir: Path, username: str, now: float | None = None) -> str:
+    """For a link that makes a browser a known device for ``username`` (see failure_key): a way
+    in when someone else's guesses are holding up every new device. Made only on the server,
+    with the command line; it still takes the password (and code) to sign in."""
+    expires = int((time.time() if now is None else now) + TRUST_LINK_SECONDS)
+    return f"{expires}.{sign(secrets_dir, 'trust-link', f'{username}|{expires}')}"
+
+
+def trust_link_valid(
+    secrets_dir: Path, username: str, token: str, now: float | None = None
+) -> bool:
+    expires, _, signature = token.partition(".")
+    if not expires.isdigit() or int(expires) < (time.time() if now is None else now):
+        return False
+    return hmac.compare_digest(signature, sign(secrets_dir, "trust-link", f"{username}|{expires}"))
+
+
 @dataclass
 class PendingSignIn:
     user_id: uuid.UUID

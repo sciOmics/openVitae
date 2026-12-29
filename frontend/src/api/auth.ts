@@ -92,8 +92,11 @@ export function useLogout() {
 }
 
 export function useChangePassword() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: PasswordChangeBody) =>
       unwrap(api.POST("/api/v1/auth/password", { body })),
+    // The access tokens may have gone with the old password.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tokens"] }),
   });
 }
