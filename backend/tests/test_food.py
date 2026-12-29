@@ -1,5 +1,6 @@
 """The food log: foods, what was eaten, and daily totals against targets."""
 
+import datetime as dt
 import uuid
 
 import pytest
@@ -107,9 +108,11 @@ def test_recent_foods_most_often_first(client: TestClient):
     c = client
     oats = food(c, **OATS)
     banana = food(c, name="Banana", serving="1 medium", calories=105, carbs_g=27)
-    for day in ("2026-10-06", "2026-10-07", "2026-10-08"):
+    # "Recent" means the last 60 days, so the entries are dated from today.
+    days = [(dt.date.today() - dt.timedelta(days=n)).isoformat() for n in (3, 2, 1)]
+    for day in days:
         eat(c, date=day, meal="breakfast", food_id=oats["id"], servings=1)
-    eat(c, date="2026-10-08", meal="snack", food_id=banana["id"], servings=2)
+    eat(c, date=days[-1], meal="snack", food_id=banana["id"], servings=2)
     recent = c.get("/api/v1/foods/recent").json()
     assert [(r["food"]["name"], r["times"], r["servings"], r["meal"]) for r in recent] == [
         ("Rolled oats", 3, 1, "breakfast"),
