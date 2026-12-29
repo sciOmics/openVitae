@@ -1,7 +1,6 @@
 import {
   ActionIcon,
   Alert,
-  Anchor,
   Card,
   Center,
   Container,
@@ -13,13 +12,13 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { IconChevronLeft, IconPlus } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
-import { Link } from "react-router";
 import { useActivityTypes } from "../api/activities";
 import type { ScheduleSlot } from "../api/client";
 import { useSchedule } from "../api/planning";
 import { useTemplates } from "../api/strength";
+import { BackLink } from "../components/BackLink";
 import { ActivityIcon } from "../components/activities/ActivityIcon";
 import { SlotFormModal } from "../components/planning/SlotFormModal";
 import { useUnits } from "../hooks/useUnits";
@@ -48,12 +47,7 @@ export function SchedulePage() {
   return (
     <Container size="sm" p={0}>
       <Stack>
-        <Anchor component={Link} to="/plan" size="sm">
-          <Group gap={4}>
-            <IconChevronLeft size={14} />
-            Plan
-          </Group>
-        </Anchor>
+        <BackLink to="/plan" label="Plan" />
         <Title order={2}>Weekly schedule</Title>
         <Text size="sm" c="dimmed">
           Your usual week. On days without a planned workout of the same kind, these show up in your

@@ -20,6 +20,7 @@ import { Link, Navigate, useParams } from "react-router";
 import { ApiError, type SymptomContext } from "../api/client";
 import { useSymptomContext } from "../api/insights";
 import { useSymptoms } from "../api/symptoms";
+import { BackLink } from "../components/BackLink";
 import { RunningAroundChart } from "../components/symptoms/RunningAroundChart";
 import { SymptomFormModal } from "../components/symptoms/SymptomFormModal";
 import { useUnits } from "../hooks/useUnits";
@@ -178,6 +179,7 @@ export function SymptomPage() {
   return (
     <Container size="sm" p={0}>
       <Stack>
+        <BackLink to="/symptoms" label="Symptoms" />
         <Group justify="space-between" align="flex-start" wrap="nowrap">
           <Stack gap={4} style={{ minWidth: 0 }}>
             <Title order={2}>{symptomName(symptom)}</Title>

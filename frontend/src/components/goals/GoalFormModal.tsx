@@ -249,7 +249,7 @@ function GoalForm({
                 inputMode="decimal"
                 {...form.getInputProps("distance")}
               />
-              <TextInput label="In (time)" placeholder="h:mm:ss" {...form.getInputProps("time")} />
+              <TextInput label="In (time)" placeholder="h:mm:ss" inputMode="decimal" {...form.getInputProps("time")} />
             </SimpleGrid>
             <Group gap={6}>
               {RACE_DISTANCES.slice(0, 4).map((preset) => (

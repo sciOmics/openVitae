@@ -39,9 +39,12 @@ export function checklist(day: SupplementDay, outbox: OutboxEntry[]): ChecklistR
   const undone = new Set(waiting.filter((e) => e.kind === "intake-undo").map((e) => e.ref));
   return day.items.map(({ supplement, intakes }) => ({
     supplement,
+    // An intake just sent is both on the server and still in the outbox: counted once.
     intakeIds: [
-      ...intakes.map((intake) => intake.id).filter((id) => !undone.has(id)),
-      ...waiting.filter((e) => e.kind === "intake" && e.ref === supplement.id).map((e) => e.id),
+      ...new Set([
+        ...intakes.map((intake) => intake.id).filter((id) => !undone.has(id)),
+        ...waiting.filter((e) => e.kind === "intake" && e.ref === supplement.id).map((e) => e.id),
+      ]),
     ],
   }));
 }

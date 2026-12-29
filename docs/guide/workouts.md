@@ -25,7 +25,7 @@ The **rotation group** lets templates take turns. Put "Upper" and "Lower" in the
 
 <img src="images/workouts.png" width="300" alt="The Workouts screen with a template marked Up next">
 
-Start a template from Home or from **Workouts → Start**. Choose **Empty workout** to build one as you go.
+Start a template from Home, where **Start** opens the next one of your rotation straight away, or from **Workouts → Start**. Choose **Empty workout** to build one as you go.
 
 <img src="images/workout-session.png" width="300" alt="A workout in progress: each set with its target, reps and weight">
 

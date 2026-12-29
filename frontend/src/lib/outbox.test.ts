@@ -110,6 +110,13 @@ describe("the outbox", () => {
       ["c", null],
     ]);
     await outbox.flush("u1");
+    // Sent changes still show until the screens have refreshed.
+    expect(outbox.snapshot().map((e) => [e.id, e.sent ?? false])).toEqual([
+      ["a", false],
+      ["b", true],
+      ["c", true],
+    ]);
+    outbox.forgetSent("u1");
     // A refused change stays, to show, until it's discarded.
     expect(outbox.snapshot().map((e) => e.id)).toEqual(["a"]);
     expect(outbox.discard("a")).toBe(true);
@@ -128,6 +135,21 @@ describe("the outbox", () => {
     answers = [404];
     const undo = entry("i1:undo", { method: "DELETE", path: "/api/v1/supplements/intakes/i1" });
     expect(await outbox.sendOrKeep(undo)).toEqual({ kept: false });
+  });
+
+  it("keeps a sent change until the screens refresh, without sending it again", async () => {
+    online = false;
+    const outbox = await openApp();
+    await outbox.sendOrKeep(entry("a"));
+    online = true;
+    await outbox.flush("u1");
+    expect(outbox.waiting("u1")).toEqual([]);
+    expect(outbox.snapshot().map((e) => e.id)).toEqual(["a"]);
+    await outbox.flush("u1");
+    expect(sent).toEqual(["POST /api/v1/measurements"]);
+    // Undoing it now has to go to the server: it's there already.
+    expect(outbox.discard("a")).toBe(false);
+    expect(outbox.snapshot()).toEqual([]);
   });
 
   it("only sends a person's own changes", async () => {
