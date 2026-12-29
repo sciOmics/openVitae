@@ -5391,6 +5391,8 @@ export interface components {
             source: "last_time" | "template" | "history" | "empty";
             /** Last Done On */
             last_done_on: string | null;
+            /** Rir */
+            rir: number | null;
         };
         /** ProfileOut */
         ProfileOut: {
@@ -6005,6 +6007,8 @@ export interface components {
             max_distance_m: number | null;
             /** Levels */
             levels: string[];
+            /** Hardest Rir */
+            hardest_rir: number | null;
         };
         /** SetIn */
         SetIn: {
@@ -6036,6 +6040,8 @@ export interface components {
             per_side: boolean;
             /** Notes */
             notes?: string | null;
+            /** Rir */
+            rir?: number | null;
         };
         /** SetOut */
         SetOut: {
@@ -6067,6 +6073,8 @@ export interface components {
             per_side: boolean;
             /** Notes */
             notes: string | null;
+            /** Rir */
+            rir: number | null;
             /**
              * Id
              * Format: uuid

@@ -205,6 +205,11 @@ test("the user guide's screenshots", async ({ page }) => {
   await page.goto("/workouts");
   await page.locator(".mantine-Card-root", { hasText: "Upper" }).getByRole("button", { name: "Start" }).click();
   await expect(page.getByText("Bench press").first()).toBeVisible();
+  // One set rated, and the next just ticked, its "how hard?" choices open.
+  await page.getByRole("button", { name: "Mark set 1 of Bench press done" }).click();
+  await page.getByRole("group", { name: "How hard was set 1 of Bench press?" }).getByRole("button", { name: "2 left" }).click();
+  await page.getByRole("button", { name: "Mark set 2 of Bench press done" }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await shot("workout-session");
   await page.goto("/workouts/trends");
   await shot("strength-trends");

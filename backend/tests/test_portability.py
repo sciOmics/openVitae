@@ -55,7 +55,7 @@ def seed_everything(client: TestClient) -> None:
         ],
     )
     template = make_template(client, "Upper A", UPPER_A, rotation_group="Upper")
-    log_workout(client, template, sets_from(template))
+    log_workout(client, template, sets_from(template, **{"0": {"rir": 2}}))
     slot = {"weekday": 1, "time_of_day": "morning", "type": "strength", "rotation_group": "Upper"}
     client.post("/api/v1/schedule", json=slot)
     goal = {"title": "Under 70 kg", "kind": "metric", "metric": "body_weight"}
@@ -221,6 +221,7 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
         "Cable upright row",
         "Dead hang",
     ]
+    assert [s["rir"] for s in sets] == [2, None, None]  # how hard each set was
     # Sets point at the fresh server's exercises, and keep their template lines.
     fresh_names = {e["id"]: e["name"] for e in fresh_client.get("/api/v1/exercises").json()}
     assert all(s["exercise_id"] in fresh_names for s in sets)

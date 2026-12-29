@@ -99,6 +99,15 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
 
   await page.getByRole("button", { name: "Mark set 1 of Dumbbell shoulder press done" }).click();
   await expect(page.getByRole("button", { name: "Set 1 of Dumbbell shoulder press done; tap to undo" })).toBeVisible();
+  // How hard it was: the choices open under the set just ticked, and close once one is picked.
+  const howHard = setLine(page, "Dumbbell shoulder press", 1).getByRole("group", {
+    name: "How hard was set 1 of Dumbbell shoulder press?",
+  });
+  await howHard.getByRole("button", { name: "Easy" }).click();
+  await expect(howHard).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "How hard set 1 of Dumbbell shoulder press was: Easy; tap to change" }),
+  ).toBeVisible();
   await expect(page.getByText(/^Rest \d+:\d\d$/)).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
 
@@ -109,6 +118,8 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   await setLine(page, "Lat pulldown", 1).getByLabel("Reps").fill("12");
   await expect(setLine(page, "Lat pulldown", 1).getByText("Reps first")).toHaveCount(0);
   await page.getByRole("button", { name: "Mark set 1 of Lat pulldown done" }).click();
+  await setLine(page, "Lat pulldown", 1).getByRole("button", { name: "Failure" }).click();
+  // Rating is optional: the plank isn't, and can be rated later.
   await page.getByRole("button", { name: "Mark set 1 of Plank done" }).click();
   await page.getByRole("button", { name: "Skip" }).click();
 
@@ -144,9 +155,10 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   const sets = page
     .locator(".mantine-Card-root")
     .filter({ has: page.getByText("Sets", { exact: true }) });
-  await expect(sets).toContainText("1. Dumbbell shoulder press · 10 × 30 lb each");
-  await expect(sets).toContainText("2. Lat pulldown · 12 × #8");
+  await expect(sets).toContainText("1. Dumbbell shoulder press · 10 × 30 lb each · Easy");
+  await expect(sets).toContainText("2. Lat pulldown · 12 × #8 · Failure");
   await expect(sets).toContainText("3. Plank · 0:45");
+  await expect(sets).not.toContainText("0:45 ·");
   await expect(sets).not.toContainText("Spider curl");
 
   // Correcting the sets afterwards.
@@ -155,7 +167,7 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   await setLine(page, "Dumbbell shoulder press", 1).getByLabel("Reps").fill("8");
   await page.getByRole("button", { name: "Save sets" }).click();
   await expectToast(page, "Sets updated");
-  await expect(sets).toContainText("1. Dumbbell shoulder press · 8 × 30 lb each");
+  await expect(sets).toContainText("1. Dumbbell shoulder press · 8 × 30 lb each · Easy");
 
   // Upper A was done today, so Upper B is next; Upper A now starts from what was done.
   await openTab(page, "Workouts");
@@ -167,6 +179,14 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   );
   await expect(setLine(page, "Dumbbell shoulder press", 1)).toContainText("30 × 8");
   await expect(setLine(page, "Dumbbell shoulder press", 1).getByLabel("Reps")).toHaveValue("8");
+  // How hard last time was says what to aim for.
+  await expect(page.getByRole("group", { name: "Dumbbell shoulder press", exact: true })).toContainText(
+    "Easy last time: try 35 lb",
+  );
+  await expect(page.getByRole("group", { name: "Lat pulldown", exact: true })).toContainText(
+    "Failure last time: stay at this level until it feels better",
+  );
+  await expect(page.getByRole("group", { name: "Plank", exact: true })).not.toContainText("last time:");
   // Last time's weight done again: a step up is a tap away.
   await page.getByRole("button", { name: "Add 5 lb to the set left" }).click();
   await expect(setLine(page, "Dumbbell shoulder press", 1).getByLabel("lb each")).toHaveValue("35");

@@ -224,8 +224,10 @@ class Demo:
         position = 0
         for name, sets, reps, start, step in UPPER if kind == "upper" else LOWER:
             exercise = self.exercise(name)
-            for _ in range(sets):
+            for index in range(sets):
                 load = None if start is None else start + step * (week // 2)
+                # A new weight feels hard; the second week at it, easy enough to go up.
+                rir = ([4, 3, 3] if week % 2 else [2, 1, 1])[min(index, 2)] if reps else None
                 self.add(
                     "strength_sets.csv",
                     activity_id=activity,
@@ -236,6 +238,7 @@ class Demo:
                     load_kg=load,
                     load_unit="kg" if load is not None else None,
                     per_side=STARTERS[name].per_side,
+                    rir=rir,
                 )
                 position += 1
 

@@ -27,6 +27,7 @@ from openvitae.api.strength_fields import (
     LoadKg,
     MassUnit,
     Reps,
+    RepsInReserve,
     SetMetres,
     SetNote,
     SetSeconds,
@@ -56,6 +57,7 @@ class SetIn(BaseModel):
     level: Level | None = None
     per_side: bool = False
     notes: SetNote | None = None
+    rir: RepsInReserve | None = None
 
     @model_validator(mode="after")
     def _counts_something(self) -> "SetIn":

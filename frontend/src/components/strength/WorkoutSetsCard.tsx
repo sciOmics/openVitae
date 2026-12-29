@@ -3,6 +3,7 @@ import { IconPencil } from "@tabler/icons-react";
 import { Link, useNavigate } from "react-router";
 import type { Activity } from "../../api/client";
 import { useExercises, useWorkout } from "../../api/strength";
+import { effortLabel } from "../../lib/effort";
 import { describeSet } from "../../lib/sets";
 import type { MassUnit } from "../../lib/units";
 import { draftFromWorkout, saveDraft } from "../../lib/workoutDraft";
@@ -47,6 +48,7 @@ export function WorkoutSetsCard({ activity, profileUnit }: { activity: Activity;
                   <Text span c="dimmed">
                     {" · "}
                     {describeSet(set, exercise)}
+                    {set.rir !== null && ` · ${effortLabel(set.rir)}`}
                   </Text>
                 )}
               </Text>

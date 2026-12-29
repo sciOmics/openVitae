@@ -7,7 +7,7 @@ import type { Exercise, LoggedSet, PrefillSet, SetInput, Workout, WorkoutTemplat
 import { formatDayLabel } from "./dates";
 import { compactSet, describeSet, setUnit, valuesFromApi, valuesToApi, type SetValues } from "./sets";
 import { keep } from "./storage";
-import type { MassUnit } from "./units";
+import { kgToUnit, roundTo, type MassUnit } from "./units";
 
 export type DraftExercise = Pick<
   Exercise,
@@ -25,6 +25,8 @@ export type DraftSet = {
   hint: string | null;
   /** The same, short enough for a column; missing from drafts kept before there was one. */
   previous?: Previous | null;
+  /** How hard it was, as reps left in the tank (0 is failure, 4 is four or more), if rated. */
+  rir?: number | null;
 };
 
 /** What a set was last time, or what the template asks for. */
@@ -34,6 +36,10 @@ export type Previous = {
   text: string;
   /** When it was done, if last time. */
   on: string | null;
+  /** How hard it was last time, as reps left, if rated. */
+  rir?: number | null;
+  /** Its weight last time, in the set's unit, for weighing up the next step. */
+  weight?: number | null;
 };
 
 export type WorkoutDraft = {
@@ -121,6 +127,8 @@ function previousOf(prefill: PrefillSet, unit: MassUnit): Previous | null {
     kind: prefill.source === "template" ? "target" : "last",
     text: compactSet(prefill, prefill.exercise, unit),
     on: prefill.last_done_on,
+    rir: prefill.source === "template" ? null : prefill.rir,
+    weight: prefill.load_kg !== null ? roundTo(kgToUnit(prefill.load_kg, unit), 2) : null,
   };
 }
 
@@ -188,6 +196,7 @@ export function prefillFromTemplate(template: WorkoutTemplate): PrefillSet[] {
       notes: item.notes,
       source: hasTargets ? "template" : "empty",
       last_done_on: null,
+      rir: null,
     };
   });
 }
@@ -237,6 +246,7 @@ export function draftFromWorkout(
           values: valuesFromApi(s, setUnit(s.load_unit, exercise, profileUnit)),
           done: true,
           hint: null,
+          rir: s.rir,
         },
       ];
     }),
@@ -271,6 +281,7 @@ export function setsPayload(draft: WorkoutDraft): SetInput[] {
       template_item_id: s.templateItemId,
       implements: s.exercise.load === "weight" ? s.implements : null,
       per_side: s.exercise.per_side,
+      rir: s.rir ?? null,
       ...valuesToApi(s.values, s.exercise),
     }));
 }
