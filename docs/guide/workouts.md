@@ -27,9 +27,18 @@ The **rotation group** lets templates take turns. Put "Upper" and "Lower" in the
 
 Start a template from Home, where **Start** opens the next one of your rotation straight away, or from **Workouts → Start**. Choose **Empty workout** to build one as you go.
 
-<img src="images/workout-session.png" width="300" alt="A workout in progress: each set with its target, reps and weight">
+<img src="images/workout-session.png" width="300" alt="A workout in progress: a card per exercise, a line per set with last time, weight and reps">
 
-Each set shows its target. Enter what you did, then tap the check mark to mark the set done. A rest timer starts above the tab bar, its ring running down until the next set; **−** and **+** take off or add 15 seconds. The **⋯** menu on a set has **Add another set of this** and **Remove**. **Add exercise** at the bottom adds an exercise from the library.
+A workout has the screen to itself: the tab bar makes way for a bar with **Finish workout**. To leave it running, tap **openVitae** at the top; Home then offers to **Resume** it.
+
+Each exercise has a card, and each set a line: its number, what you did last time (or the template's target), the weight and the reps, and a check mark. The weight and reps start as last time's; change them to what you did, then tap the check mark to mark the set done. A rest timer starts above the Finish bar, its ring running down until the next set; **−** and **+** take off or add 15 seconds.
+
+When the sets came from last time, a button such as **+2.5 kg** (or **+5 lb**) beside the exercise's name adds a step to the sets still to do, for when last time went well.
+
+- **Add a set** under an exercise's sets adds one more like the last.
+- **Slide a set to the left** to show **Delete**, or slide it all the way across to delete it at once. A message offers **Undo**.
+- The **⋯** menu on an exercise can remove it, all its sets together.
+- **Add exercise** at the bottom adds an exercise from the library.
 
 There are two ways to work through a workout:
 

@@ -5,7 +5,7 @@
  */
 import type { Exercise, LoggedSet, PrefillSet, SetInput, Workout, WorkoutTemplate } from "../api/client";
 import { formatDayLabel } from "./dates";
-import { describeSet, setUnit, valuesFromApi, valuesToApi, type SetValues } from "./sets";
+import { compactSet, describeSet, setUnit, valuesFromApi, valuesToApi, type SetValues } from "./sets";
 import type { MassUnit } from "./units";
 
 export type DraftExercise = Pick<
@@ -22,6 +22,17 @@ export type DraftSet = {
   done: boolean;
   // What was done last time, shown as a reminder.
   hint: string | null;
+  /** The same, short enough for a column; missing from drafts kept before there was one. */
+  previous?: Previous | null;
+};
+
+/** What a set was last time, or what the template asks for. */
+export type Previous = {
+  kind: "last" | "target";
+  /** As compactSet gives it: "30 × 10". */
+  text: string;
+  /** When it was done, if last time. */
+  on: string | null;
 };
 
 export type WorkoutDraft = {
@@ -106,6 +117,15 @@ export function blankSet(exercise: Exercise, profileUnit: MassUnit): DraftSet {
   };
 }
 
+function previousOf(prefill: PrefillSet, unit: MassUnit): Previous | null {
+  if (prefill.source === "empty") return null;
+  return {
+    kind: prefill.source === "template" ? "target" : "last",
+    text: compactSet(prefill, prefill.exercise, unit),
+    on: prefill.last_done_on,
+  };
+}
+
 function hintFor(prefill: PrefillSet): string | null {
   if (prefill.source === "empty") return null;
   const what = describeSet(prefill, prefill.exercise);
@@ -131,15 +151,19 @@ export function draftFromPrefill(
     startedAt: now.toISOString(),
     rpe: null,
     notes: "",
-    sets: prefill.map((p) => ({
-      key: crypto.randomUUID(),
-      exercise: exerciseOf(p.exercise),
-      templateItemId: p.template_item_id,
-      implements: p.implements ?? p.exercise.implements,
-      values: valuesFromApi(p, setUnit(p.load_unit, p.exercise, profileUnit)),
-      done: false,
-      hint: hintFor(p),
-    })),
+    sets: prefill.map((p) => {
+      const unit = setUnit(p.load_unit, p.exercise, profileUnit);
+      return {
+        key: crypto.randomUUID(),
+        exercise: exerciseOf(p.exercise),
+        templateItemId: p.template_item_id,
+        implements: p.implements ?? p.exercise.implements,
+        values: valuesFromApi(p, unit),
+        done: false,
+        hint: hintFor(p),
+        previous: previousOf(p, unit),
+      };
+    }),
   };
 }
 
@@ -219,6 +243,25 @@ export function draftFromWorkout(
       ];
     }),
   };
+}
+
+/** A run of sets in a row of the same exercise, shown together; ``start`` is the first's index. */
+export type SetRun = { exercise: DraftExercise; start: number; sets: DraftSet[] };
+
+/** The sets as runs of one exercise each. A superset (A, B, A, B) stays in its order. */
+export function setRuns(sets: DraftSet[]): SetRun[] {
+  const runs: SetRun[] = [];
+  sets.forEach((set, index) => {
+    const last = runs.at(-1);
+    if (last && last.exercise.id === set.exercise.id) last.sets.push(set);
+    else runs.push({ exercise: set.exercise, start: index, sets: [set] });
+  });
+  return runs;
+}
+
+/** The usual step up in weight: 2.5 kg, or 5 lb. */
+export function weightStep(unit: MassUnit): number {
+  return unit === "kg" ? 2.5 : 5;
 }
 
 /** The sets marked done, as the API expects them. */

@@ -97,3 +97,22 @@ export function describeSet(
   }
   return [count, load].filter(Boolean).join(" × ");
 }
+
+/**
+ * A set in as few characters as a narrow column allows, with the weight in ``unit`` and no unit
+ * named (the column says it): "30 × 10", "#8 × 12", "0:45", "12/side".
+ */
+export function compactSet(values: ApiSetValues, shape: SetShape, unit: MassUnit): string {
+  const side = shape.per_side ? "/side" : "";
+  const count =
+    values.reps !== null
+      ? `${values.reps}${side}`
+      : values.duration_s !== null
+        ? `${formatDuration(values.duration_s)}${side}`
+        : values.distance_m !== null
+          ? `${trim(values.distance_m)} m`
+          : "";
+  const load =
+    values.load_kg !== null ? trim(kgToUnit(values.load_kg, unit)) : (values.level ?? "");
+  return [load, count].filter(Boolean).join(" × ");
+}

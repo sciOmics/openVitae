@@ -86,13 +86,15 @@ export function AppLayout({ user }: { user: User }) {
   const isPhone = useMediaQuery(`(max-width: ${em(767)})`, false, {
     getInitialValueInEffect: false,
   });
+  // A workout keeps the whole screen: its own bar, with Finish, takes the tab bar's place.
+  const tabBar = isPhone && !pathname.startsWith("/workouts/session");
 
   return (
     <AppShell
       // Taller by the iPhone's notch and home bar, if any (global.css pads them out).
       header={{ height: "calc(56px + env(safe-area-inset-top, 0px))" }}
       navbar={{ width: 220, breakpoint: "sm", collapsed: { mobile: true } }}
-      footer={{ height: "calc(64px + env(safe-area-inset-bottom, 0px))", collapsed: !isPhone }}
+      footer={{ height: "calc(64px + env(safe-area-inset-bottom, 0px))", collapsed: !tabBar }}
       padding="md"
     >
       <AppShell.Header>
@@ -163,7 +165,7 @@ export function AppLayout({ user }: { user: User }) {
         </AppShell.Navbar>
       )}
 
-      {isPhone && (
+      {tabBar && (
         <AppShell.Footer>
           <Box h="100%" className="ov-tabs">
             {/* Slides to the tab that's open. */}
