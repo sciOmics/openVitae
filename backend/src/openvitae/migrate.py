@@ -54,6 +54,8 @@ def upgrade_database(engine: Engine, settings: Settings) -> Path | None:
     if current:  # an existing database (not a fresh install): keep a copy before changing it
         backup = create_backup(settings.db_path, settings.backups_dir, label="pre-migration")
     logger.info("Applying database migrations")
+    # Some migrations need the server key (in the data folder) as well as the database.
+    config.attributes["settings"] = settings
     command.upgrade(config, "head")
     return backup
 

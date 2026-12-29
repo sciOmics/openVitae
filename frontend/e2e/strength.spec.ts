@@ -24,6 +24,13 @@ function line(page: Page, number: number): Locator {
   return page.locator(".mantine-Card-root").filter({ hasText: new RegExp(`^${number}\\. `) });
 }
 
+/** A set's line in a workout: the ``number``th set of ``exercise``. */
+function setLine(page: Page, exercise: string, number: number): Locator {
+  return page
+    .getByRole("group", { name: exercise, exact: true })
+    .getByRole("group", { name: `Set ${number}`, exact: true });
+}
+
 function templateCard(page: Page, name: string): Locator {
   return page.locator(".mantine-Card-root").filter({ has: page.getByText(name, { exact: true }) });
 }
@@ -80,23 +87,53 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   await expect(templateCard(page, "Upper B").getByText("Up next")).toHaveCount(0);
   await templateCard(page, "Upper A").getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("heading", { name: "Upper A" })).toBeVisible();
-  await expect(line(page, 1)).toContainText("Target: 10 × 30 lb each");
-  await expect(line(page, 2)).toContainText("Target: 12 × #8");
-  await expect(line(page, 3)).toContainText("Target: 0:45");
+  // A card per exercise, a line per set: the targets beside the weight and reps to do.
+  const press = page.getByRole("group", { name: "Dumbbell shoulder press", exact: true });
+  await expect(press).toContainText("Targets from the template");
+  await expect(setLine(page, "Dumbbell shoulder press", 1)).toContainText("30 × 10");
+  await expect(setLine(page, "Dumbbell shoulder press", 1).getByLabel("lb each")).toHaveValue("30");
+  await expect(setLine(page, "Lat pulldown", 1)).toContainText("#8 × 12");
+  await expect(setLine(page, "Plank", 1)).toContainText("0:45");
+  // The tab bar makes way for Finish.
+  await expect(page.getByRole("link", { name: "Workouts" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Mark set 1 done" }).click();
-  await expect(page.getByRole("button", { name: "Set 1 done; tap to undo" })).toBeVisible();
+  await page.getByRole("button", { name: "Mark set 1 of Dumbbell shoulder press done" }).click();
+  await expect(page.getByRole("button", { name: "Set 1 of Dumbbell shoulder press done; tap to undo" })).toBeVisible();
   await expect(page.getByText(/^Rest \d+:\d\d$/)).toBeVisible();
   await page.getByRole("button", { name: "Skip" }).click();
 
   // A set can't be marked done without its count.
-  await line(page, 2).getByLabel("Reps").fill("");
-  await page.getByRole("button", { name: "Mark set 2 done" }).click();
-  await expect(line(page, 2).getByText("Required")).toBeVisible();
-  await line(page, 2).getByLabel("Reps").fill("12");
-  await expect(line(page, 2).getByText("Required")).toHaveCount(0);
-  await page.getByRole("button", { name: "Mark set 2 done" }).click();
-  await page.getByRole("button", { name: "Mark set 3 done" }).click();
+  await setLine(page, "Lat pulldown", 1).getByLabel("Reps").fill("");
+  await page.getByRole("button", { name: "Mark set 1 of Lat pulldown done" }).click();
+  await expect(setLine(page, "Lat pulldown", 1).getByText("Reps first")).toBeVisible();
+  await setLine(page, "Lat pulldown", 1).getByLabel("Reps").fill("12");
+  await expect(setLine(page, "Lat pulldown", 1).getByText("Reps first")).toHaveCount(0);
+  await page.getByRole("button", { name: "Mark set 1 of Lat pulldown done" }).click();
+  await page.getByRole("button", { name: "Mark set 1 of Plank done" }).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+
+  // A set too many, slid away; and one more of the press, taken out and put back.
+  await page.getByRole("button", { name: "Options for Plank" }).click();
+  await page.getByRole("menuitem", { name: "Add a set" }).click();
+  await expect(setLine(page, "Plank", 2)).toBeVisible();
+  // Mid-screen, clear of the Finish bar.
+  await setLine(page, "Plank", 2).evaluate((line) => line.scrollIntoView({ block: "center" }));
+  const extra = await setLine(page, "Plank", 2).boundingBox();
+  await page.mouse.move(extra!.x + extra!.width - 20, extra!.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(extra!.x + extra!.width - 120, extra!.y + 14, { steps: 4 });
+  await page.mouse.move(extra!.x + 20, extra!.y + 14, { steps: 4 });
+  await page.mouse.up();
+  await expect(setLine(page, "Plank", 2)).toHaveCount(0);
+  await expectToast(page, "Set 2 of Plank removed");
+  await page.getByRole("button", { name: "Delete set 1 of Spider curl" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("group", { name: "Spider curl", exact: true })).toHaveCount(0);
+  await page
+    .locator(".mantine-Notification-root", { hasText: "Set 1 of Spider curl removed" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(setLine(page, "Spider curl", 1)).toBeVisible();
   await expect(page.getByText("3 of 4 sets done")).toBeVisible();
 
   // The set that isn't done is left out, after a warning.
@@ -115,7 +152,7 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   // Correcting the sets afterwards.
   await sets.getByRole("button", { name: "Edit sets" }).click();
   await expect(page.getByRole("heading", { name: "Edit sets: Upper A" })).toBeVisible();
-  await line(page, 1).getByLabel("Reps").fill("8");
+  await setLine(page, "Dumbbell shoulder press", 1).getByLabel("Reps").fill("8");
   await page.getByRole("button", { name: "Save sets" }).click();
   await expectToast(page, "Sets updated");
   await expect(sets).toContainText("1. Dumbbell shoulder press · 8 × 30 lb each");
@@ -125,8 +162,14 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   await expect(templateCard(page, "Upper B").getByText("Up next")).toBeVisible();
   await expect(templateCard(page, "Upper A").getByText("Up next")).toHaveCount(0);
   await templateCard(page, "Upper A").getByRole("button", { name: "Start" }).click();
-  await expect(line(page, 1)).toContainText(/Last time \(.+\): 8 × 30 lb each/);
-  await expect(line(page, 1).getByLabel("Reps")).toHaveValue("8");
+  await expect(page.getByRole("group", { name: "Dumbbell shoulder press", exact: true })).toContainText(
+    /Last time: \w{3}, \w{3} \d+/,
+  );
+  await expect(setLine(page, "Dumbbell shoulder press", 1)).toContainText("30 × 8");
+  await expect(setLine(page, "Dumbbell shoulder press", 1).getByLabel("Reps")).toHaveValue("8");
+  // Last time's weight done again: a step up is a tap away.
+  await page.getByRole("button", { name: "Add 5 lb to the set left" }).click();
+  await expect(setLine(page, "Dumbbell shoulder press", 1).getByLabel("lb each")).toHaveValue("35");
   await page.getByRole("button", { name: "Discard" }).click();
   const confirm = page.getByRole("alert").filter({ hasText: "Discard this workout?" });
   await confirm.getByRole("button", { name: "Discard" }).click();

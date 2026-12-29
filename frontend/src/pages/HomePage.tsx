@@ -6,12 +6,11 @@ import {
   Container,
   Divider,
   Group,
-  SimpleGrid,
   Stack,
   Text,
   Title,
 } from "@mantine/core";
-import { IconBarbell, IconPlus, IconShieldLock } from "@tabler/icons-react";
+import { IconBarbell, IconShieldLock } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { useActivities, useActivityTypes } from "../api/activities";
@@ -21,6 +20,7 @@ import { useTemplates } from "../api/strength";
 import { ActivityRow } from "../components/activities/ActivityRow";
 import { BodyTodayCard } from "../components/body/BodyTodayCard";
 import { GearAlert } from "../components/gear/GearAlert";
+import { QuickLog } from "../components/home/QuickLog";
 import { TodayCard } from "../components/planning/TodayCard";
 import { SupplementsTodayCard } from "../components/supplements/SupplementsTodayCard";
 import { useStartWorkout } from "../hooks/useStartWorkout";
@@ -32,7 +32,7 @@ import { useFeatures } from "../lib/features";
 export function HomePage({ user }: { user: User }) {
   const { on } = useFeatures();
   const units = useUnits();
-  const activities = useActivities();
+  const activities = useActivities({ limit: 5 });
   const types = useActivityTypes();
   const typeByKey = new Map(types.data?.map((t) => [t.key, t]));
   const recent = activities.data?.slice(0, 5) ?? [];
@@ -61,35 +61,22 @@ export function HomePage({ user }: { user: User }) {
             , so a password alone can't open your account.
           </Alert>
         )}
-        <SimpleGrid cols={2}>
-          {/* One tap into the gym: back to the workout under way, or straight into the next
-              one; without a suggestion, the list to choose from. */}
-          {inProgress ? (
-            <Button component={Link} to="/workouts/session" leftSection={<IconBarbell size={18} />}>
-              Resume {inProgress.title}
-            </Button>
-          ) : upNext ? (
-            <Button
-              onClick={() => void start(upNext)}
-              loading={starting === upNext.id}
-              leftSection={<IconBarbell size={18} />}
-            >
-              Start {upNext.name}
-            </Button>
-          ) : (
-            <Button component={Link} to="/workouts" leftSection={<IconBarbell size={18} />}>
-              Start workout
-            </Button>
-          )}
-          <Button
-            component={Link}
-            to="/activities/new"
-            variant="default"
-            leftSection={<IconPlus size={18} />}
-          >
-            Log activity
+        {/* One tap into the gym: back to the workout under way, or straight into the next
+            one; without a suggestion, the list to choose from. */}
+        {inProgress ? (
+          <Button component={Link} to="/workouts/session" leftSection={<IconBarbell size={18} />}>
+            Resume {inProgress.title}
           </Button>
-        </SimpleGrid>
+        ) : upNext ? (
+          <Button
+            onClick={() => void start(upNext)}
+            loading={starting === upNext.id}
+            leftSection={<IconBarbell size={18} />}
+          >
+            Start {upNext.name}
+          </Button>
+        ) : null}
+        <QuickLog />
         <TodayCard />
         {on("gear") && <GearAlert />}
         {on("supplements") && <SupplementsTodayCard />}

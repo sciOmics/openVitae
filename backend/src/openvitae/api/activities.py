@@ -6,7 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from openvitae.api.common import (
@@ -257,10 +257,24 @@ def list_activities(
     start: Annotated[dt.date | None, Query(description="First local date to include")] = None,
     end: Annotated[dt.date | None, Query(description="Last local date to include")] = None,
     type: Annotated[str | None, Query(description="Only this activity type")] = None,
+    q: Annotated[
+        str | None,
+        Query(
+            max_length=100, description="Words that must all appear in the title, notes or place"
+        ),
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=2000)] = 500,
 ) -> list[ActivityOut]:
     """Newest first."""
     query = select(Activity).where(Activity.user_id == user.id)
+    for word in (q or "").split():
+        query = query.where(
+            or_(
+                Activity.title.icontains(word, autoescape=True),
+                Activity.notes.icontains(word, autoescape=True),
+                Activity.location.icontains(word, autoescape=True),
+            )
+        )
     if start:
         query = query.where(Activity.local_date >= start)
     if end:

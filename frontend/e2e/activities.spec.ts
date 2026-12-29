@@ -1,3 +1,5 @@
+import { createActivity, getActivity } from "./support/api";
+import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import {
   chooseSegment,
@@ -91,4 +93,51 @@ test("logging a run in default shoes and a BJJ session, then editing and deletin
   await openMore(page, "Gear");
   await expect(page.getByText("107.5 km of 500 km")).toBeVisible();
   await expect(page.getByText(/^1 activity · last used/)).toBeVisible();
+});
+
+test("activities: half a year at a time, earlier on request, and a search through them all", async ({
+  page,
+}) => {
+  await createActivity(page.request, { type: "run", date: localDate(-3), title: "Tempo run", extra: {} });
+  await createActivity(page.request, {
+    type: "run",
+    date: localDate(-300),
+    title: "Old trail run",
+    notes: "Muddy, lost a shoe",
+    extra: {},
+  });
+
+  await page.goto("/activities");
+  await expect(page.getByRole("link", { name: /^Tempo run/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Old trail run/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Show earlier" }).click();
+  await expect(page.getByRole("link", { name: /^Old trail run/ })).toBeVisible();
+  // Nothing before that.
+  await expect(page.getByRole("button", { name: "Show earlier" })).toHaveCount(0);
+
+  // A search goes back as far as there is, through titles, notes and places.
+  await page.reload();
+  await page.getByRole("searchbox", { name: "Search activities" }).fill("muddy shoe");
+  await expect(page.getByRole("link", { name: /^Old trail run/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Tempo run/ })).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Search activities" }).fill("muddy bike");
+  await expect(page.getByText("Nothing matches.")).toBeVisible();
+});
+
+test("editing only the notes leaves the distance and start time as they were", async ({ page }) => {
+  const run = await createActivity(page.request, {
+    type: "run",
+    date: localDate(-1),
+    start_time: "07:31:42",
+    distance_m: 10_012.345,
+    extra: {},
+  });
+  await page.goto(`/activities/${run.id}/edit`);
+  await page.getByLabel("Notes").fill("Felt good");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expectToast(page, "Activity saved");
+  const saved = await getActivity(page.request, run.id);
+  expect(saved.notes).toBe("Felt good");
+  expect(saved.distance_m).toBe(10_012.345);
+  expect(saved.start_time).toBe("07:31:42");
 });

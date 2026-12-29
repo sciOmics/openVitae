@@ -1,4 +1,5 @@
 import type { ActivityInput, CoveredInput, SessionPlan } from "../api/client";
+import { keep } from "./storage";
 
 /** A class plan under way on this device: kept in the browser, so a reload or a locked phone
  * doesn't lose it, until it's finished or discarded. */
@@ -22,11 +23,15 @@ export function loadPlanSession(planId: string): PlanSession | null {
 }
 
 export function savePlanSession(session: PlanSession): void {
-  localStorage.setItem(key(session.planId), JSON.stringify(session));
+  keep(key(session.planId), JSON.stringify(session));
 }
 
 export function clearPlanSession(planId: string): void {
-  localStorage.removeItem(key(planId));
+  try {
+    localStorage.removeItem(key(planId));
+  } catch {
+    // nothing kept
+  }
 }
 
 export function startPlanSession(plan: SessionPlan, now: Date = new Date()): PlanSession {

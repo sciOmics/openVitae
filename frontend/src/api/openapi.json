@@ -214,7 +214,7 @@
           "auth"
         ],
         "summary": "Change Password",
-        "description": "Change the password and sign out every other browser.",
+        "description": "Change the password and sign out every other browser; and, unless asked not to, revoke\nthe access tokens.",
         "operationId": "change_password_api_v1_auth_password_post",
         "requestBody": {
           "content": {
@@ -975,6 +975,25 @@
               "title": "Type"
             },
             "description": "Only this activity type"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words that must all appear in the title, notes or place",
+              "title": "Q"
+            },
+            "description": "Words that must all appear in the title, notes or place"
           },
           {
             "name": "limit",
@@ -3772,6 +3791,234 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-photos": {
+      "get": {
+        "tags": [
+          "food"
+        ],
+        "summary": "List Meal Photos",
+        "description": "The photos from ``start`` to ``end`` (one day when there's no end), by meal, oldest\nfirst.",
+        "operationId": "list_meal_photos_api_v1_meal_photos_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MealPhotoOut"
+                  },
+                  "title": "Response List Meal Photos Api V1 Meal Photos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Add Meal Photo",
+        "operationId": "add_meal_photo_api_v1_meal_photos_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_meal_photo_api_v1_meal_photos_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPhotoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-photos/{photo_id}/image": {
+      "get": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Meal Photo Image",
+        "operationId": "meal_photo_image_api_v1_meal_photos__photo_id__image_get",
+        "parameters": [
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-photos/{photo_id}": {
+      "patch": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Update Meal Photo",
+        "description": "Move a photo to another meal or day.",
+        "operationId": "update_meal_photo_api_v1_meal_photos__photo_id__patch",
+        "parameters": [
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPhotoUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPhotoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Delete Meal Photo",
+        "operationId": "delete_meal_photo_api_v1_meal_photos__photo_id__delete",
+        "parameters": [
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -7752,11 +7999,35 @@
           "data"
         ],
         "summary": "Export Data",
-        "description": "Everything, as CSV files in a .zip (with a README explaining the columns).",
+        "description": "Everything, as CSV files in a .zip (with a README explaining the columns), and the meal\nphotos when asked for.",
         "operationId": "export_data_api_v1_export_get",
+        "parameters": [
+          {
+            "name": "photos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include the meal photos (larger)",
+              "default": false,
+              "title": "Photos"
+            },
+            "description": "Include the meal photos (larger)"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -7767,7 +8038,7 @@
           "data"
         ],
         "summary": "Import Data",
-        "description": "Add and update records from an export. Nothing is saved unless every row is valid.",
+        "description": "Add and update records from an export (with its meal photos, if it has them). Nothing\nis saved unless every row is valid.",
         "operationId": "import_data_api_v1_import_post",
         "parameters": [
           {
@@ -9269,6 +9540,51 @@
           "found"
         ],
         "title": "BarcodeResult"
+      },
+      "Body_add_meal_photo_api_v1_meal_photos_post": {
+        "properties": {
+          "photo": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Photo",
+            "description": "A JPEG, at most 3 MB"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "meal": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "title": "Meal"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "To make a retry safe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "photo",
+          "date",
+          "meal"
+        ],
+        "title": "Body_add_meal_photo_api_v1_meal_photos_post"
       },
       "Body_estimate_meal_api_v1_coach_estimate_meal_post": {
         "properties": {
@@ -15516,6 +15832,88 @@
         "title": "MealEstimate",
         "description": "A meal estimated from a photo of it, to log once."
       },
+      "MealPhotoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "meal": {
+            "type": "string",
+            "enum": [
+              "breakfast",
+              "lunch",
+              "dinner",
+              "snack"
+            ],
+            "title": "Meal"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "meal",
+          "width",
+          "height",
+          "created_at"
+        ],
+        "title": "MealPhotoOut"
+      },
+      "MealPhotoUpdate": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "meal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "breakfast",
+                  "lunch",
+                  "dinner",
+                  "snack"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meal"
+          }
+        },
+        "type": "object",
+        "title": "MealPhotoUpdate"
+      },
       "MeasurementIn": {
         "properties": {
           "id": {
@@ -16847,6 +17245,12 @@
             "maxLength": 1024,
             "minLength": 12,
             "title": "New Password"
+          },
+          "revoke_tokens": {
+            "type": "boolean",
+            "title": "Revoke Tokens",
+            "description": "Revoke every access token too: whoever had the password could have made one",
+            "default": true
           }
         },
         "type": "object",

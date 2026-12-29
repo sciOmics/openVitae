@@ -121,6 +121,36 @@ def test_someone_elses_guesses_cant_lock_out_a_known_device(owner_client: TestCl
     assert login(owner_client).status_code == 429
 
 
+def test_a_link_from_the_server_lets_a_new_device_in_while_guesses_hold_up_the_rest(
+    owner_client: TestClient,
+):
+    guesser = elsewhere(owner_client, "2001:db8::66")
+    for _ in range(10):
+        login(guesser, password="wrong password!")
+    new_phone = elsewhere(owner_client, "2001:db8::77")
+    assert login(new_phone).status_code == 429
+
+    secrets_dir = owner_client.app.state.settings.secrets_dir
+    # Expired, for someone else, or altered: no use.
+    late = security.new_trust_link_token(secrets_dir, "owner", now=0)
+    other = security.new_trust_link_token(secrets_dir, "someone")
+    for name, token in (("owner", late), ("owner", other), ("owner", "9" * 12 + ".x")):
+        refused = new_phone.get("/api/v1/auth/trust-device", params={"user": name, "token": token})
+        assert refused.status_code == 400
+
+    token = security.new_trust_link_token(secrets_dir, "owner")
+    opened = new_phone.get(
+        "/api/v1/auth/trust-device",
+        params={"user": "Owner", "token": token},
+        follow_redirects=False,
+    )
+    assert opened.status_code == 303 and opened.headers["location"] == "/"
+    assert new_phone.cookies.get(DEVICE_COOKIE)
+    # Still the password: the link only takes it out of the queue.
+    assert login(new_phone, password="wrong password!").status_code == 401
+    assert login(new_phone).status_code == 200
+
+
 def test_a_device_cookie_counts_only_as_made_for_its_account(owner_client: TestClient):
     cookie = owner_client.cookies.get(DEVICE_COOKIE)
     tries = (("owner", cookie.replace(".", ".0", 1), "::66"), ("someone", cookie, "::67"))

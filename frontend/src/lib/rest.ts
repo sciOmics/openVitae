@@ -25,3 +25,12 @@ export function adjustPreferredRest(by: number): void {
 export function restEndsAt(seconds: number = preferredRest()): number {
   return Date.now() + Math.max(MIN_REST_SECONDS, seconds) * 1000;
 }
+
+/**
+ * The end of a rest after a nudge of ``by`` seconds. Less never makes a rest longer: at most it
+ * ends now. More, once a rest is over, is that much from now.
+ */
+export function nudgedEnd(until: number, by: number, now: number = Date.now()): number {
+  if (by > 0) return Math.max(until, now) + by * 1000;
+  return Math.max(until + by * 1000, now);
+}

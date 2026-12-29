@@ -46,7 +46,16 @@ Signing out clears the copy. Changes that are still waiting stay on the phone an
 
 On a phone, the tabs along the bottom are:
 
-- **Home:** today at a glance. Start your next workout or log an activity, then see what's planned for today, your next race, today's supplements to tick off, your latest body numbers and your recent activities.
+- **Home:** today at a glance. Start your next workout, then see what's planned for today, your next race, today's supplements to tick off, your latest body numbers and your recent activities.
+
+  The row of four buttons near the top logs the everyday things without leaving Home. Each opens a sheet from the bottom of the screen:
+
+  - **Weigh-in:** your weight, and body fat if you measure it, with your last weigh-in beside it. For another day or another measurement, go to Body.
+  - **Food:** the same search, barcode scan and quick entry as on Food, for the meal of the hour.
+  - **Journal:** a note for today.
+  - **Activity:** something you did today: tap one of your usual types, then fill in the duration, distance and effort. For the start time, heart rate, gear and the rest, follow **More details** to the full form. The sheet also starts or resumes a workout.
+
+  Food and Journal leave the row when you turn those parts of the app off.
 - **Activities:** everything you've done, and the **Plan**.
 - **Workouts:** your strength templates and the exercise library.
 - **Body:** weigh-ins and other measurements.

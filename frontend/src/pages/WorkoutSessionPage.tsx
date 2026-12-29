@@ -1,11 +1,10 @@
 import {
-  ActionIcon,
+  Affix,
   Alert,
   Button,
-  Card,
   Container,
   Group,
-  Menu,
+  Paper,
   Progress,
   SegmentedControl,
   Stack,
@@ -14,17 +13,16 @@ import {
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconCopy, IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPlus } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
 import { useReplaceSets, useSaveWorkout } from "../api/strength";
 import { RpePicker } from "../components/activities/RpePicker";
+import { ExerciseCard } from "../components/strength/ExerciseCard";
 import { ExercisePicker } from "../components/strength/ExercisePicker";
 import { FollowAlong } from "../components/strength/FollowAlong";
-import { Tick } from "../components/motion/Tick";
 import { RestTimer } from "../components/strength/RestTimer";
-import { SetFields } from "../components/strength/SetFields";
 import { useUnits } from "../hooks/useUnits";
 import { restEndsAt } from "../lib/rest";
 import { hasCount } from "../lib/sets";
@@ -36,6 +34,7 @@ import {
   draftView,
   loadDraft,
   saveDraft,
+  setRuns,
   setsPayload,
   workoutPayload,
   type DraftSet,
@@ -48,77 +47,17 @@ function saveErrorMessage(error: Error): string {
   return "Couldn't reach the server. Your workout is kept on this device; try again when you have a connection.";
 }
 
-function SetCard({
-  index,
-  set,
-  missingCount,
-  onChange,
-  onToggleDone,
-  onDuplicate,
-  onRemove,
-}: {
-  index: number;
-  set: DraftSet;
-  missingCount: boolean;
-  onChange: (set: DraftSet) => void;
-  onToggleDone: () => void;
-  onDuplicate: () => void;
-  onRemove: () => void;
-}) {
-  return (
-    <Card
-      withBorder
-      padding="sm"
-      style={set.done ? { borderColor: "var(--mantine-color-teal-6)" } : undefined}
-    >
-      <Group justify="space-between" wrap="nowrap" align="flex-start" mb={6}>
-        <Stack gap={0} style={{ minWidth: 0 }}>
-          <Text fw={500} truncate>
-            {index + 1}. {set.exercise.name}
-          </Text>
-          {set.hint && (
-            <Text size="xs" c="dimmed">
-              {set.hint}
-            </Text>
-          )}
-        </Stack>
-        <Group gap={6} wrap="nowrap">
-          <Menu position="bottom-end">
-            <Menu.Target>
-              <ActionIcon variant="subtle" aria-label={`Options for set ${index + 1}`}>
-                <IconDots size={18} />
-              </ActionIcon>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item leftSection={<IconCopy size={16} />} onClick={onDuplicate}>
-                Add another set of this
-              </Menu.Item>
-              <Menu.Item color="red" leftSection={<IconTrash size={16} />} onClick={onRemove}>
-                Remove
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
-          <ActionIcon
-            size={44}
-            radius="xl"
-            variant="transparent"
-            aria-pressed={set.done}
-            aria-label={set.done ? `Set ${index + 1} done; tap to undo` : `Mark set ${index + 1} done`}
-            onClick={onToggleDone}
-          >
-            <Tick done={set.done} />
-          </ActionIcon>
-        </Group>
-      </Group>
-      <SetFields
-        shape={set.exercise}
-        implements={set.implements}
-        values={set.values}
-        countError={missingCount}
-        onChange={(values) => onChange({ ...set, values })}
-      />
-    </Card>
-  );
+/** How long the workout has gone on, ticking on its own so the sets don't redraw every second. */
+function Elapsed({ startedAt, finishedAt }: { startedAt: string; finishedAt?: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (finishedAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [finishedAt]);
+  // Stopped at the first Finish, while that save waits for a connection.
+  const end = finishedAt ? new Date(finishedAt).getTime() : now;
+  return <>{formatDuration(Math.max((end - new Date(startedAt).getTime()) / 1000, 0))}</>;
 }
 
 export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
@@ -131,7 +70,6 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
   const [restUntil, setRestUntil] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState<"finish" | "discard" | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -140,13 +78,10 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (mode !== "new") return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [mode]);
-
+  // The draft as it is now, for an Undo tapped after other changes.
+  const latest = useRef(draft);
   const update = useCallback((next: WorkoutDraft) => {
+    latest.current = next;
     setDraft(next);
     saveDraft(next); // every change is kept on the device
   }, []);
@@ -168,6 +103,50 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
 
   function setAt(index: number, set: DraftSet) {
     setSets(draft!.sets.map((s, i) => (i === index ? set : s)));
+  }
+
+  function changeSets(changes: [number, DraftSet][]) {
+    const byIndex = new Map(changes);
+    setSets(draft!.sets.map((s, i) => byIndex.get(i) ?? s));
+    // Clear the "first" marker as soon as a set has its count.
+    for (const [, next] of changes) {
+      if (missing.has(next.key) && hasCount(next.values, next.exercise)) {
+        setMissing((m) => {
+          const rest = new Set(m);
+          rest.delete(next.key);
+          return rest;
+        });
+      }
+    }
+  }
+
+  /** Take sets out, with an Undo that puts them back where they were. */
+  function remove(indices: number[], what: string) {
+    const removed = indices.map((i) => [i, draft!.sets[i]] as const);
+    setSets(draft!.sets.filter((_, i) => !indices.includes(i)));
+    const id = `removed-${removed[0][1].key}`;
+    notifications.show({
+      id,
+      message: (
+        <Group justify="space-between" wrap="nowrap">
+          <Text size="sm">{what} removed</Text>
+          <Button
+            size="compact-sm"
+            variant="subtle"
+            onClick={() => {
+              notifications.hide(id);
+              const sets = [...(latest.current?.sets ?? [])];
+              for (const [index, set] of removed) {
+                if (!sets.some((s) => s.key === set.key)) sets.splice(Math.min(index, sets.length), 0, set);
+              }
+              update({ ...latest.current!, sets, finishedAt: undefined });
+            }}
+          >
+            Undo
+          </Button>
+        </Group>
+      ),
+    });
   }
 
   function toggleDone(index: number) {
@@ -195,8 +174,9 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
     setAt(index, { ...set, values, done: true });
   }
 
+  /** Another set like ``index``, after it. */
   function duplicate(index: number) {
-    const copy = { ...draft!.sets[index], key: crypto.randomUUID(), done: false, hint: null };
+    const copy = { ...draft!.sets[index], key: crypto.randomUUID(), done: false, hint: null, previous: null };
     setSets([...draft!.sets.slice(0, index + 1), copy, ...draft!.sets.slice(index + 1)]);
   }
 
@@ -234,13 +214,11 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
     navigate(mode === "new" ? "/workouts" : `/activities/${draft!.id}`);
   }
 
-  // Stopped at the first Finish, while that save waits for a connection.
-  const end = draft.finishedAt ? new Date(draft.finishedAt).getTime() : now;
-  const elapsed = (end - new Date(draft.startedAt).getTime()) / 1000;
   const view = mode === "new" ? draftView(draft) : "list";
 
   return (
-    <Container size="sm" p={0} pb={96}>
+    // Room at the bottom for the Finish bar and the rest timer.
+    <Container size="sm" p={0} pb={180}>
       <Stack>
         <Stack gap={4}>
           <Title order={2}>{mode === "new" ? draft.title : `Edit sets: ${draft.title}`}</Title>
@@ -248,16 +226,11 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
             <Text size="sm" c="dimmed">
               Started{" "}
               {new Date(draft.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{" "}
-              · {formatDuration(Math.max(elapsed, 0))}
+              · <Elapsed startedAt={draft.startedAt} finishedAt={draft.finishedAt} />
             </Text>
           )}
           {draft.sets.length > 0 && view === "list" && (
-            <>
-              <Progress value={(done / draft.sets.length) * 100} aria-hidden />
-              <Text size="xs" c="dimmed">
-                {done} of {draft.sets.length} sets done
-              </Text>
-            </>
+            <Progress value={(done / draft.sets.length) * 100} aria-hidden />
           )}
         </Stack>
         {mode === "new" && draft.sets.length > 0 && (
@@ -279,28 +252,24 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
             onCompleteSet={completeSet}
           />
         )}
-        {view === "list" && draft.sets.map((set, index) => (
-          <SetCard
-            key={set.key}
-            index={index}
-            set={set}
-            missingCount={missing.has(set.key)}
-            onChange={(next) => {
-              setAt(index, next);
-              // Clear the "Required" marker as soon as the set has its count.
-              if (missing.has(next.key) && hasCount(next.values, next.exercise)) {
-                setMissing((m) => {
-                  const rest = new Set(m);
-                  rest.delete(next.key);
-                  return rest;
-                });
+        {view === "list" &&
+          setRuns(draft.sets).map((run) => (
+            <ExerciseCard
+              key={run.sets[0].key}
+              run={run}
+              missing={missing}
+              onChange={changeSets}
+              onToggleDone={toggleDone}
+              onAddSet={() => duplicate(run.start + run.sets.length - 1)}
+              onDeleteSet={(index) => remove([index], `Set ${index - run.start + 1} of ${run.exercise.name}`)}
+              onRemove={() =>
+                remove(
+                  run.sets.map((_, i) => run.start + i),
+                  run.exercise.name,
+                )
               }
-            }}
-            onToggleDone={() => toggleDone(index)}
-            onDuplicate={() => duplicate(index)}
-            onRemove={() => setSets(draft.sets.filter((_, i) => i !== index))}
-          />
-        ))}
+            />
+          ))}
         {view === "list" && (
           <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setPicking(true)}>
             Add exercise
@@ -321,25 +290,6 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
           </>
         )}
 
-        {error && <Alert color="red">{saveErrorMessage(error)}</Alert>}
-        {waiting && (
-          <Alert color="yellow">
-            No connection: this is saved as soon as there is one. Your workout is kept on this device.
-          </Alert>
-        )}
-        {confirming === "finish" && (
-          <Alert color="yellow" title={`${notDone} ${notDone === 1 ? "set isn't" : "sets aren't"} marked done`}>
-            They'll be left out of the saved workout.
-            <Group gap="xs" mt="xs">
-              <Button size="xs" onClick={finish} loading={saving}>
-                Finish anyway
-              </Button>
-              <Button size="xs" variant="default" onClick={() => setConfirming(null)}>
-                Keep going
-              </Button>
-            </Group>
-          </Alert>
-        )}
         {confirming === "discard" && (
           <Alert color="red" title={mode === "new" ? "Discard this workout?" : "Discard these changes?"}>
             Nothing will be saved.
@@ -353,18 +303,49 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
             </Group>
           </Alert>
         )}
-
-        <Group justify="space-between">
-          <Button variant="subtle" color="red" onClick={() => setConfirming("discard")}>
-            Discard
-          </Button>
-          <Button onClick={finish} loading={saving && confirming !== "finish"}>
-            {mode === "new" ? "Finish workout" : "Save sets"}
-          </Button>
-        </Group>
+        <Button variant="subtle" color="red" onClick={() => setConfirming("discard")} style={{ alignSelf: "flex-start" }}>
+          Discard
+        </Button>
       </Stack>
 
-      {view === "list" && <RestTimer until={restUntil} onChange={stopRest} />}
+      {/* In place of the tab bar, which a workout hides: the rest timer, and Finish. */}
+      <Affix position={{ bottom: "calc(12px + env(safe-area-inset-bottom, 0px))", left: 12, right: 12 }} zIndex={150}>
+        <Stack gap="xs" maw={560} mx="auto">
+          {view === "list" && <RestTimer until={restUntil} onChange={stopRest} />}
+          <Paper shadow="md" withBorder p="xs" radius="md">
+            <Stack gap="xs">
+              {error && <Alert color="red">{saveErrorMessage(error)}</Alert>}
+              {waiting && (
+                <Alert color="yellow">
+                  No connection: this is saved as soon as there is one. Your workout is kept on this device.
+                </Alert>
+              )}
+              {confirming === "finish" && (
+                <Alert color="yellow" title={`${notDone} ${notDone === 1 ? "set isn't" : "sets aren't"} marked done`}>
+                  They'll be left out of the saved workout.
+                  <Group gap="xs" mt="xs">
+                    <Button size="xs" onClick={finish} loading={saving}>
+                      Finish anyway
+                    </Button>
+                    <Button size="xs" variant="default" onClick={() => setConfirming(null)}>
+                      Keep going
+                    </Button>
+                  </Group>
+                </Alert>
+              )}
+              <Group justify="space-between" wrap="nowrap">
+                <Text size="sm" c="dimmed">
+                  {draft.sets.length > 0 ? `${done} of ${draft.sets.length} sets done` : "No sets yet"}
+                </Text>
+                <Button onClick={finish} loading={saving && confirming !== "finish"}>
+                  {mode === "new" ? "Finish workout" : "Save sets"}
+                </Button>
+              </Group>
+            </Stack>
+          </Paper>
+        </Stack>
+      </Affix>
+
       <ExercisePicker
         opened={picking}
         profileUnit={units.lifting}

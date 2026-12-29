@@ -1,4 +1,4 @@
-import { Alert, Button, Card, PasswordInput, Stack, Text } from "@mantine/core";
+import { Alert, Button, Card, Checkbox, PasswordInput, Stack, Text } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { useChangePassword } from "../../api/auth";
@@ -9,7 +9,7 @@ export function ChangePasswordCard() {
   const change = useChangePassword();
   const form = useForm({
     mode: "uncontrolled",
-    initialValues: { current_password: "", new_password: "", confirm: "" },
+    initialValues: { current_password: "", new_password: "", confirm: "", revoke_tokens: true },
     validate: {
       current_password: (value) => (value ? null : "Enter your current password"),
       new_password: (value) =>
@@ -21,14 +21,16 @@ export function ChangePasswordCard() {
   return (
     <Card withBorder>
       <form
-        onSubmit={form.onSubmit(({ current_password, new_password }) =>
+        onSubmit={form.onSubmit(({ current_password, new_password, revoke_tokens }) =>
           change.mutate(
-            { current_password, new_password },
+            { current_password, new_password, revoke_tokens },
             {
               onSuccess: () => {
                 form.reset();
                 notifications.show({
-                  message: "Password changed. Your other devices have been signed out.",
+                  message: revoke_tokens
+                    ? "Password changed. Your other devices are signed out, and access tokens revoked."
+                    : "Password changed. Your other devices have been signed out.",
                 });
               },
             },
@@ -56,6 +58,12 @@ export function ChangePasswordCard() {
             autoComplete="new-password"
             key={form.key("confirm")}
             {...form.getInputProps("confirm")}
+          />
+          <Checkbox
+            label="Also revoke access tokens"
+            description="Whoever had your password could have made one. Scripts and shortcuts then need new ones."
+            key={form.key("revoke_tokens")}
+            {...form.getInputProps("revoke_tokens", { type: "checkbox" })}
           />
           <Button type="submit" variant="default" loading={change.isPending}>
             Change password

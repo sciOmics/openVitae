@@ -8,18 +8,23 @@ import logging
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from openvitae.backup import create_backup
-from openvitae.config import get_settings
+from openvitae.config import Settings, get_settings
 from openvitae.db import create_db_engine
 from openvitae.migrate import make_migration, upgrade_database
 from openvitae.models import User
-from openvitae.security import hash_password
-from openvitae.services.accounts import clear_two_factor, revoke_other_sessions
+from openvitae.security import TRUST_LINK_SECONDS, hash_password, new_trust_link_token
+from openvitae.services.accounts import (
+    clear_two_factor,
+    revoke_access_tokens,
+    revoke_other_sessions,
+)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -36,6 +41,11 @@ def _parser() -> argparse.ArgumentParser:
     openapi.add_argument("-o", "--output", type=Path, help="file to write (default: stdout)")
     reset = commands.add_parser("reset-password", help="set a new password and sign out a user")
     reset.add_argument("username")
+    trust = commands.add_parser(
+        "trust-device",
+        help="a link that lets a new phone or browser sign in while guesses hold up new devices",
+    )
+    trust.add_argument("username")
     disable_2fa = commands.add_parser(
         "disable-2fa", help="turn off two-factor sign-in for a user who lost their codes"
     )
@@ -100,6 +110,8 @@ def main(argv: list[str] | None = None) -> int:
         make_migration(engine, settings, args.message)
     elif args.command == "reset-password":
         return _reset_password(engine, args.username)
+    elif args.command == "trust-device":
+        return _trust_device(engine, settings, args.username)
     elif args.command == "disable-2fa":
         return _disable_two_factor(engine, args.username)
     elif args.command == "demo":
@@ -141,8 +153,27 @@ def _reset_password(engine, username: str) -> int:
             return 1
         user.password_hash = hash_password(password)
         revoke_other_sessions(db, user)
+        tokens = revoke_access_tokens(db, user)
         db.commit()
-    print(f"Password updated; {username} has been signed out everywhere.")
+    revoked = f" and {tokens} access token{'s' if tokens != 1 else ''} revoked" if tokens else ""
+    print(f"Password updated; {username} has been signed out everywhere{revoked}.")
+    return 0
+
+
+def _trust_device(engine, settings: Settings, username: str) -> int:
+    with Session(engine) as db:
+        user = _find_user(db, username)
+        if user is None:
+            return 1
+        name = user.username
+    query = urlencode({"user": name, "token": new_trust_link_token(settings.secrets_dir, name)})
+    print(
+        f"Within {TRUST_LINK_SECONDS // 60} minutes, open this in the browser or installed app"
+        " you want to sign in with, after your openVitae address (https://…):\n\n"
+        f"  /api/v1/auth/trust-device?{query}\n\n"
+        "That browser can then sign in even while someone's failed guesses are holding up new"
+        " devices. It still needs the password, and the code if two-factor sign-in is on."
+    )
     return 0
 
 

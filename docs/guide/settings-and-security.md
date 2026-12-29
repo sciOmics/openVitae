@@ -57,7 +57,7 @@ If you lose your phone, sign in with a recovery code, then turn two-factor sign-
 
 ### Password
 
-**Change password** needs your current one. Choose at least 12 characters. A few unrelated words work well and are easy to type on a phone. Changing it signs out your other devices.
+**Change password** needs your current one. Choose at least 12 characters. A few unrelated words work well and are easy to type on a phone. Changing it signs out your other devices and, unless you clear **Also revoke access tokens**, revokes your [access tokens](#access-tokens): whoever had the old password could have made one. Scripts and shortcuts then need new ones.
 
 ### Access tokens
 

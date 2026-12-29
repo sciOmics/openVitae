@@ -198,3 +198,33 @@ test("food: the app's own barcode reader finds a food from its packet", async ({
   await add.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("region", { name: "Breakfast" })).toContainText("Granola bar");
 });
+
+test("food: a photo of lunch, moved to dinner, then deleted", async ({ page }) => {
+  await page.goto("/");
+  await openMore(page, "Food");
+  await expect(page.getByRole("heading", { name: "Food" })).toBeVisible();
+  // Any JPEG will do: a picture of the screen, larger than the photos are kept.
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  const picture = await page.screenshot({ type: "jpeg" });
+
+  const lunch = page.getByRole("region", { name: "Lunch" });
+  const chooser = page.waitForEvent("filechooser");
+  await lunch.getByRole("button", { name: "Add a photo of lunch" }).click();
+  await (await chooser).setFiles({ name: "plate.jpg", mimeType: "image/jpeg", buffer: picture });
+  const thumbnail = lunch.getByRole("button", { name: "Photo 1 of lunch" });
+  await expect(thumbnail).toBeVisible();
+
+  await thumbnail.click();
+  const viewer = page.getByRole("dialog", { name: "Lunch photo" });
+  await expect(viewer.getByRole("img", { name: "Photo of lunch" })).toBeVisible();
+  // Kept resized: 1600 pixels on its longer side.
+  const width = await viewer.getByRole("img", { name: "Photo of lunch" }).evaluate((img: HTMLImageElement) => img.naturalWidth);
+  expect(width).toBe(1600);
+  await viewer.getByRole("combobox", { name: "Meal" }).click();
+  await page.getByRole("option", { name: "Dinner" }).click();
+  await expect(viewer).toBeHidden();
+  const dinner = page.getByRole("region", { name: "Dinner" });
+  await dinner.getByRole("button", { name: "Photo 1 of dinner" }).click();
+  await page.getByRole("dialog", { name: "Dinner photo" }).getByRole("button", { name: "Delete photo" }).click();
+  await expect(dinner.getByRole("button", { name: "Photo 1 of dinner" })).toBeHidden();
+});

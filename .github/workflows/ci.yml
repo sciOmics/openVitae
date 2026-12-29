@@ -32,6 +32,23 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
+  audit:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # The packages the image runs, as locked, checked against the advisories in PyPI's
+      # database. A fix is usually `uv lock --upgrade-package <name>`.
+      - run: uv export --locked --no-dev --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+      - run: uvx pip-audit --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+
   frontend:
     name: Frontend (API types, lint, build)
     runs-on: ubuntu-24.04

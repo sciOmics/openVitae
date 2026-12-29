@@ -4,7 +4,8 @@ import ipaddress
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -33,9 +34,15 @@ from openvitae.security import (
     new_device_token,
     password_needs_rehash,
     same_code,
+    trust_link_valid,
     verify_password,
 )
-from openvitae.services.accounts import create_session, revoke_other_sessions, verify_second_factor
+from openvitae.services.accounts import (
+    create_session,
+    revoke_access_tokens,
+    revoke_other_sessions,
+    verify_second_factor,
+)
 from openvitae.services.exercises import add_starter_exercises
 
 router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[BrowserOnly])
@@ -99,6 +106,10 @@ class SecondFactorIn(BaseModel):
 class PasswordChangeIn(BaseModel):
     current_password: CurrentPassword
     new_password: NewPassword
+    revoke_tokens: bool = Field(
+        default=True,
+        description="Revoke every access token too: whoever had the password could have made one",
+    )
 
 
 def _has_users(db: Session) -> bool:
@@ -133,16 +144,41 @@ def _sign_in(
     # This browser signed in as this user: from now on its failed attempts count on their own
     # (see failure_key).
     if not known_device(settings.secrets_dir, user.username, request.cookies.get(DEVICE_COOKIE)):
-        response.set_cookie(
-            DEVICE_COOKIE,
-            new_device_token(settings.secrets_dir, user.username),
-            max_age=DEVICE_COOKIE_DAYS * 86400,
-            path="/api",
-            httponly=True,
-            secure=settings.cookie_secure,
-            samesite="strict",
-        )
+        _remember_device(response, settings, user.username)
     return LoginResult(user=UserOut.model_validate(user))
+
+
+def _remember_device(response: Response, settings: Settings, username: str) -> None:
+    response.set_cookie(
+        DEVICE_COOKIE,
+        new_device_token(settings.secrets_dir, username),
+        max_age=DEVICE_COOKIE_DAYS * 86400,
+        path="/api",
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="strict",
+    )
+
+
+@router.get("/trust-device", include_in_schema=False)
+def trust_device(
+    settings: AppSettings,
+    user: Annotated[str, Query(max_length=64)] = "",
+    token: Annotated[str, Query(max_length=200)] = "",
+) -> Response:
+    """Opened from a link `openvitae trust-device` printed: this browser becomes a known
+    device for the user, so someone else's guesses no longer hold up its sign-in. Signing in
+    still takes the password, and the code."""
+    username = user.lower()
+    if not trust_link_valid(settings.secrets_dir, username, token):
+        return HTMLResponse(
+            "<!doctype html><title>openVitae</title><p>This link has expired or isn't complete."
+            " Run <code>openvitae trust-device</code> again for a new one.</p>",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+    response = RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
+    _remember_device(response, settings, username)
+    return response
 
 
 @router.get("/status")
@@ -294,9 +330,12 @@ def me(user: CurrentUser) -> UserOut:
 def change_password(
     body: PasswordChangeIn, request: Request, db: DbSession, auth: CurrentSession
 ) -> None:
-    """Change the password and sign out every other browser."""
+    """Change the password and sign out every other browser; and, unless asked not to, revoke
+    the access tokens."""
     user = auth.user
     require_password(request, user, body.current_password)
     user.password_hash = hash_password(body.new_password)
     revoke_other_sessions(db, user, keep=auth)
+    if body.revoke_tokens:
+        revoke_access_tokens(db, user)
     db.commit()

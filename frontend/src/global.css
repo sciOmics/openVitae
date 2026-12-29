@@ -377,3 +377,58 @@ body {
     animation: ov-fade-out 1ms 1200ms forwards !important;
   }
 }
+
+/* A line that slides left to show Delete behind it (SwipeToDelete.tsx). */
+.ov-swipe {
+  position: relative;
+  overflow: hidden;
+}
+.ov-swipe-delete {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 88px;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: var(--mantine-color-red-filled);
+  color: var(--mantine-color-white);
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+  cursor: pointer;
+}
+.ov-swipe-front {
+  position: relative;
+  /* Up and down still scroll the page; sideways is the swipe. */
+  touch-action: pan-y;
+  transition: transform 200ms var(--ov-ease-out);
+}
+.ov-swipe-front[data-dragging] {
+  transition: none;
+}
+/* The same colour as the card it's in, so Delete stays hidden until the line moves. */
+:where([data-mantine-color-scheme="light"]) .ov-swipe-front {
+  background-color: var(--mantine-color-white);
+}
+:where([data-mantine-color-scheme="dark"]) .ov-swipe-front {
+  background-color: var(--mantine-color-dark-6);
+}
+
+/* A set's line in the workout logger (ExerciseCard.tsx): tinted once it's done. */
+.ov-set-line {
+  padding: 2px var(--card-padding);
+}
+.ov-set-line[data-done] {
+  background-image: linear-gradient(var(--mantine-color-teal-light), var(--mantine-color-teal-light));
+}
+.ov-set-line input {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-swipe-front {
+    transition: none !important;
+  }
+}

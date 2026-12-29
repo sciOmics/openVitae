@@ -4,7 +4,7 @@
 
 **"Wrong setup code" when creating the account:** the code is in the server's log, written when it starts; a restart makes a new one, so use the latest. Spaces, dashes and capitals don't matter.
 
-**"Incorrect username or password"**, then **"Too many failed attempts. Try again later."**: after a few wrong passwords, sign-in pauses for a while to stop guessing. Wait a few minutes and try again. If someone else is guessing, devices you've signed in on before keep working: only new ones wait. If you've forgotten your password, whoever runs the server can set a new one with a command; see [Deploying](../DEPLOYMENT.md#maintenance-commands).
+**"Incorrect username or password"**, then **"Too many failed attempts. Try again later."**: after a few wrong passwords, sign-in pauses for a while to stop guessing. Wait a few minutes and try again. If someone else is guessing, devices you've signed in on before keep working: only new ones wait. To sign in on a new phone meanwhile, whoever runs the server can make a link for it with `openvitae trust-device <username>` (see [Deploying](../DEPLOYMENT.md#maintenance-commands)); open it on the phone within 15 minutes, then sign in as usual. If you've forgotten your password, whoever runs the server can set a new one with a command; see [Deploying](../DEPLOYMENT.md#maintenance-commands).
 
 **Lost the phone with your authenticator app:** choose **Use a recovery code instead** when asked for a code. Then, in Settings, turn two-factor sign-in off and on again with your new phone. If you've lost the recovery codes too, the server's owner can turn it off with a command.
 
@@ -19,6 +19,8 @@
 **After the server is updated,** the app switches to the new version by itself the next time you come back to it, or when you reload. A workout or anything else being logged is kept.
 
 **A cloud with a number in the header:** changes made without a connection. They are sent by themselves once the server can be reached; you don't have to do anything. See [Without a connection](getting-started.md#without-a-connection).
+
+**"No room left on this device":** the storage the browser gives openVitae is full, so a workout under way and changes made without a connection can't be kept on the phone. They're kept while the app stays open, so leave it open until they're saved. The app's offline copy of your data makes way first, so this is rare; freeing up space on the phone, or clearing other sites' data in the browser, makes room.
 
 **"Not saved: the server refused these":** a change made without a connection that the server didn't accept, for example a value it considers implausible. Its reason is shown next to it; **Discard** it and enter it again.
 

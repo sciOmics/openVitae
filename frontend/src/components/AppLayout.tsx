@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Alert,
   AppShell,
   Avatar,
   Box,
@@ -28,6 +29,7 @@ import { useProfile } from "../api/profile";
 import { setAppearance } from "../lib/appearance";
 import { SchemeControl } from "./SchemeControl";
 import { SyncStatus } from "./SyncStatus";
+import { useStorageFull } from "../lib/storage";
 import { useToday } from "../lib/useToday";
 import { useOutbox, useOutboxSender } from "../hooks/useOutbox";
 import { changes, isWaiting } from "../lib/outbox";
@@ -79,6 +81,7 @@ export function AppLayout({ user }: { user: User }) {
     if (profile) setAppearance({ theme: profile.theme, disciplineColors: profile.discipline_colors });
   }, [profile]);
   const features = useFeatures();
+  const storageFull = useStorageFull();
   // Only the parts of the app that are on.
   const sidebarItems = visibleNav([...PRIMARY_NAV, ...MORE_NAV], features.on);
   const sidebarActive = activeIndex(sidebarItems, pathname);
@@ -86,13 +89,15 @@ export function AppLayout({ user }: { user: User }) {
   const isPhone = useMediaQuery(`(max-width: ${em(767)})`, false, {
     getInitialValueInEffect: false,
   });
+  // A workout keeps the whole screen: its own bar, with Finish, takes the tab bar's place.
+  const tabBar = isPhone && !pathname.startsWith("/workouts/session");
 
   return (
     <AppShell
       // Taller by the iPhone's notch and home bar, if any (global.css pads them out).
       header={{ height: "calc(56px + env(safe-area-inset-top, 0px))" }}
       navbar={{ width: 220, breakpoint: "sm", collapsed: { mobile: true } }}
-      footer={{ height: "calc(64px + env(safe-area-inset-bottom, 0px))", collapsed: !isPhone }}
+      footer={{ height: "calc(64px + env(safe-area-inset-bottom, 0px))", collapsed: !tabBar }}
       padding="md"
     >
       <AppShell.Header>
@@ -163,7 +168,7 @@ export function AppLayout({ user }: { user: User }) {
         </AppShell.Navbar>
       )}
 
-      {isPhone && (
+      {tabBar && (
         <AppShell.Footer>
           <Box h="100%" className="ov-tabs">
             {/* Slides to the tab that's open. */}
@@ -205,6 +210,12 @@ export function AppLayout({ user }: { user: User }) {
       <AppShell.Main>
         <KeepForOffline />
         <OfflineBanner userId={user.id} />
+        {storageFull && (
+          <Alert color="red" title="No room left on this device" mb="md">
+            A workout under way and changes made without a connection are kept only while the app
+            stays open. Leave it open until they're saved, or free up space on the device.
+          </Alert>
+        )}
         <HiddenFeatureNotice />
         {/* Screens that load on demand show a spinner here, inside the frame. A screen that
             breaks shows what happened here too, and going to another one starts afresh. So

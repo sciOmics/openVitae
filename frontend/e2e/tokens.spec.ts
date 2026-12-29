@@ -64,3 +64,26 @@ test("an assistant token, for MCP, with the kinds of data it may look at", async
   await expect(card.getByText("Assistant", { exact: true })).toBeVisible();
   await expect(card.getByText(/^May look at: Profile, Training, .*Food$/)).toBeVisible();
 });
+
+test("a new password revokes the access tokens too, unless the box is cleared", async ({ page, request }) => {
+  const made = await page.request.post("/api/v1/tokens", {
+    headers: { "X-Requested-With": "openvitae-e2e" },
+    data: { name: "Old shortcut", password: OWNER.password },
+  });
+  expect(made.status()).toBe(201);
+  const auth = { Authorization: `Bearer ${(await made.json()).token}` };
+
+  await page.goto("/");
+  await openMore(page, "Settings");
+  const tokens = page.locator(".mantine-Card-root", { hasText: "Access tokens" });
+  await expect(tokens.getByText("Old shortcut")).toBeVisible();
+  const password = page.locator(".mantine-Card-root", { hasText: "Repeat new password" });
+  await password.getByLabel("Current password").fill(OWNER.password);
+  await password.getByLabel("New password", { exact: true }).fill("a brand new password");
+  await password.getByLabel("Repeat new password").fill("a brand new password");
+  await expect(password.getByRole("checkbox", { name: "Also revoke access tokens" })).toBeChecked();
+  await password.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText(/access tokens revoked/)).toBeVisible();
+  await expect(tokens.getByText("No tokens.")).toBeVisible();
+  expect((await request.get("/api/v1/activities", { headers: auth })).status()).toBe(401);
+});

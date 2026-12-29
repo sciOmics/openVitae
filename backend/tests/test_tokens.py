@@ -125,3 +125,17 @@ def test_wrong_passwords_for_a_token_count_toward_the_limit(owner_client: TestCl
     for _ in range(10):
         assert c.post("/api/v1/tokens", json={"name": "X", "password": "not it"}).status_code == 403
     assert c.post("/api/v1/tokens", json={"name": "X", "password": PASSWORD}).status_code == 429
+
+
+def test_a_new_password_revokes_the_tokens_unless_asked_not_to(owner_client: TestClient):
+    first = make_token(owner_client)["token"]
+    change = {"current_password": PASSWORD, "new_password": "another long password"}
+    kept = owner_client.post("/api/v1/auth/password", json={**change, "revoke_tokens": False})
+    assert kept.status_code == 204
+    assert as_script(owner_client, "GET", "/api/v1/activities", first).status_code == 200
+
+    # By default they go: whoever had the old password could have made one.
+    back = {"current_password": "another long password", "new_password": PASSWORD}
+    assert owner_client.post("/api/v1/auth/password", json=back).status_code == 204
+    assert as_script(owner_client, "GET", "/api/v1/activities", first).status_code == 401
+    assert owner_client.get("/api/v1/tokens").json() == []

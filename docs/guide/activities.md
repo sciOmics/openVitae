@@ -4,11 +4,11 @@ Activities are everything you do: runs, rides, swims, classes, hikes and strengt
 
 <img src="images/activities.png" width="300" alt="The Activities screen: this week's activities with their effort">
 
-**Activities** lists them by week, with each week's count, distance and time. The chips filter by kind (cardio, strength, martial arts and so on); **Plan** switches to [the plan](plans-races-and-goals.md#the-plan).
+**Activities** lists them by week, with each week's count, distance and time, half a year at a time: **Show earlier** at the bottom goes back another half year. The search box finds activities from any time by the words in their title, notes or place; give several words to find only those with all of them. The chips filter by kind (cardio, strength, martial arts and so on); **Plan** switches to [the plan](plans-races-and-goals.md#the-plan).
 
 ## Logging an activity by hand
 
-**Log activity** (on Home or Activities) takes the type, a title, the date and start time, and whatever you know. That can be the duration, distance and climb, average and maximum heart rate, cadence, calories, the weather, where it was and on what terrain, your shoes or bike, and notes.
+For something quick, the **Activity** button on Home takes the type, duration, distance and effort of something you did today. **Log activity** on Activities takes the type, a title, the date and start time, and whatever you know. That can be the duration, distance and climb, average and maximum heart rate, cadence, calories, the weather, where it was and on what terrain, your shoes or bike, and notes.
 
 Type a duration as 52:17 or 1:05:30, or as a number of minutes (45). A phone's number keypad has no colon, so a dot works too: 52.17 is 52:17 and 1.05.30 is 1:05:30. After a dot, minutes and seconds take two digits, so 48.5 isn't accepted (it could mean 48:05 or 48:30). In a timed set, such as a plank, a plain number is seconds: 60 is a minute.
 

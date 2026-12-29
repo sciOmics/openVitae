@@ -9,6 +9,7 @@ import os
 import time
 import urllib.error
 import urllib.request
+from types import SimpleNamespace
 
 import http_ece
 import pytest
@@ -17,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from fastapi.testclient import TestClient
 
+from openvitae import outgoing
 from openvitae.api.push import device_label
 from openvitae.services import push
 from openvitae.services.notify import run_notifications
@@ -83,7 +85,8 @@ class PushService:
 @pytest.fixture
 def service(monkeypatch: pytest.MonkeyPatch) -> PushService:
     fake = PushService()
-    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    # Requests to the push service go through openvitae.outgoing, which doesn't follow redirects.
+    monkeypatch.setattr(outgoing, "_staying", SimpleNamespace(open=fake))
     return fake
 
 
