@@ -1,4 +1,4 @@
-import { Alert, Button, Card, FileButton, Group, List, Stack, Table, Text } from "@mantine/core";
+import { Alert, Button, Card, Checkbox, FileButton, Group, List, Stack, Table, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { IconDownload, IconTableImport, IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
@@ -46,6 +46,7 @@ export function DataCard() {
   const apply = useApplyImport();
   const [file, setFile] = useState<File | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [withPhotos, setWithPhotos] = useState(false);
   const result = apply.data ?? preview.data;
   const error = preview.error ?? apply.error;
 
@@ -76,7 +77,12 @@ export function DataCard() {
           columns you choose.
         </Text>
         <Group>
-          <Button component="a" href="/api/v1/export" variant="default" leftSection={<IconDownload size={16} />}>
+          <Button
+            component="a"
+            href={withPhotos ? "/api/v1/export?photos=true" : "/api/v1/export"}
+            variant="default"
+            leftSection={<IconDownload size={16} />}
+          >
             Export (.zip)
           </Button>
           <FileButton
@@ -93,6 +99,12 @@ export function DataCard() {
             From another app…
           </Button>
         </Group>
+        <Checkbox
+          label="Include meal photos"
+          description="Makes the .zip much larger. Importing it brings the photos back."
+          checked={withPhotos}
+          onChange={(event) => setWithPhotos(event.currentTarget.checked)}
+        />
         <SheetImportModal opened={sheet} onClose={() => setSheet(false)} />
 
         {error && <Alert color="red">{error.message}</Alert>}

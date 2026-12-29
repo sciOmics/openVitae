@@ -30,11 +30,11 @@ CONTENT_SECURITY_POLICY = "; ".join(
 # The interactive API docs load their scripts from a CDN, so they skip the strict policy.
 CSP_EXEMPT_PREFIXES = ("/api/docs",)
 
-# The largest request bodies: recordings (a .zip of many) up to 2 GB, anything else 64 MB,
-# which is far more than any form, import or photo needs.
+# The largest request bodies: recordings (a .zip of many) and imports (an export with its meal
+# photos) up to 2 GB, anything else 64 MB, which is far more than any form or photo needs.
 MAX_BODY_BYTES = 64 * 1024 * 1024
 MAX_RECORDINGS_BYTES = 2 * 1024**3
-RECORDINGS_PATH = "/api/v1/activity-files"
+LARGE_PATHS = frozenset({"/api/v1/activity-files", "/api/v1/import"})
 
 
 class BodyTooLarge(Exception):
@@ -52,7 +52,7 @@ class BodySizeLimit:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        limit = MAX_RECORDINGS_BYTES if scope["path"] == RECORDINGS_PATH else MAX_BODY_BYTES
+        limit = MAX_RECORDINGS_BYTES if scope["path"] in LARGE_PATHS else MAX_BODY_BYTES
         declared = dict(scope["headers"]).get(b"content-length", b"")
         if declared.isdigit() and int(declared) > limit:
             detail = f"Larger than {limit // 2**20} MB"

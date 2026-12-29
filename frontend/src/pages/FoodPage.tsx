@@ -21,7 +21,9 @@ import { Link } from "react-router";
 import type { FoodEntry, NutritionDay, NutritionTargets } from "../api/client";
 import { useAuthStatus } from "../api/auth";
 import { useFoodEntries, useNutrition } from "../api/food";
+import { useMealPhotos, type MealPhoto } from "../api/mealPhotos";
 import { AddFoodModal } from "../components/food/AddFoodModal";
+import { AddPhotoButton, PhotoStrip, PhotoViewer } from "../components/food/MealPhotos";
 import { EntryModal } from "../components/food/EntryModal";
 import { TargetsModal } from "../components/food/TargetsModal";
 import { useOutbox } from "../hooks/useOutbox";
@@ -112,21 +114,28 @@ function Totals({ day, targets }: { day: NutritionDay; targets: NutritionTargets
 function MealCard({
   meal,
   label,
+  date,
   entries,
+  photos,
   onAdd,
   onOpen,
+  onOpenPhoto,
 }: {
   meal: Meal;
   label: string;
+  date: string;
   entries: FoodEntry[];
+  photos: MealPhoto[];
   onAdd: () => void;
   onOpen: (entry: FoodEntry) => void;
+  onOpenPhoto: (photo: MealPhoto) => void;
 }) {
   const these = entries.filter((e) => e.meal === meal);
+  const pictured = photos.filter((p) => p.meal === meal);
   const calories = mealCalories(entries, meal);
   return (
     <Card withBorder padding="sm" component="section" aria-label={label}>
-      <Group justify="space-between" mb={these.length ? 4 : 0}>
+      <Group justify="space-between" mb={these.length || pictured.length ? 4 : 0}>
         <Text fw={600}>
           {label}
           {calories > 0 && (
@@ -136,10 +145,14 @@ function MealCard({
             </Text>
           )}
         </Text>
-        <ActionIcon variant="subtle" aria-label={`Add to ${label.toLowerCase()}`} onClick={onAdd}>
-          <IconPlus size={18} />
-        </ActionIcon>
+        <Group gap={4}>
+          <AddPhotoButton date={date} meal={meal} label={label} />
+          <ActionIcon variant="subtle" aria-label={`Add to ${label.toLowerCase()}`} onClick={onAdd}>
+            <IconPlus size={18} />
+          </ActionIcon>
+        </Group>
       </Group>
+      <PhotoStrip photos={pictured} label={label} onOpen={onOpenPhoto} />
       {these.map((entry) => {
         // Entries keep their numbers, not the food's serving: just how many servings.
         const servings = servingsLabel(entry.servings, null);
@@ -176,6 +189,8 @@ export function FoodPage() {
   const nutrition = useNutrition(date);
   const [adding, setAdding] = useState<Meal | null>(null);
   const [open, setOpen] = useState<FoodEntry | null>(null);
+  const photos = useMealPhotos(date);
+  const [viewing, setViewing] = useState<MealPhoto | null>(null);
   const [targeting, setTargeting] = useState(false);
   const today = todayIso();
   const day = nutrition.data?.days[0];
@@ -235,9 +250,12 @@ export function FoodPage() {
                 key={m.value}
                 meal={m.value}
                 label={m.label}
+                date={date}
                 entries={entries.data}
+                photos={photos.data ?? []}
                 onAdd={() => setAdding(m.value)}
                 onOpen={setOpen}
+                onOpenPhoto={setViewing}
               />
             ))}
           </>
@@ -260,6 +278,7 @@ export function FoodPage() {
       </Stack>
       <AddFoodModal opened={adding !== null} date={date} meal={adding ?? "snack"} onClose={() => setAdding(null)} />
       <EntryModal entry={open} onClose={() => setOpen(null)} />
+      <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />
       {nutrition.data && (
         <TargetsModal
           key={JSON.stringify(nutrition.data.targets)}

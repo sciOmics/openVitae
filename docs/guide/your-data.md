@@ -6,6 +6,8 @@ Everything in openVitae can leave it as ordinary files, and come back from them.
 
 **Settings → Your data → Export** downloads a `.zip` with one CSV file per kind of record: activities, sets, measurements, foods, goals, techniques and so on. A README inside explains the columns. CSV files open in any spreadsheet app, so you can also use the export to look at your data elsewhere. Text that a spreadsheet app would take for a formula, such as a note starting with "-" or "=", has a ' in front so it shows as text; importing takes it off again.
 
+Meal photos are left out unless you tick **Include meal photos**, since they make the `.zip` much larger. An export with them brings them back when it's imported.
+
 The export holds everything except your password, two-factor secrets and access tokens, and the original recording files, which stay on the server.
 
 ## Importing

@@ -1237,6 +1237,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meal-photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Meal Photos
+         * @description The photos from ``start`` to ``end`` (one day when there's no end), by meal, oldest
+         *     first.
+         */
+        get: operations["list_meal_photos_api_v1_meal_photos_get"];
+        put?: never;
+        /** Add Meal Photo */
+        post: operations["add_meal_photo_api_v1_meal_photos_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meal-photos/{photo_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meal Photo Image */
+        get: operations["meal_photo_image_api_v1_meal_photos__photo_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meal-photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Meal Photo */
+        delete: operations["delete_meal_photo_api_v1_meal_photos__photo_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Meal Photo
+         * @description Move a photo to another meal or day.
+         */
+        patch: operations["update_meal_photo_api_v1_meal_photos__photo_id__patch"];
+        trace?: never;
+    };
     "/api/v1/recipes": {
         parameters: {
             query?: never;
@@ -2408,7 +2468,8 @@ export interface paths {
         };
         /**
          * Export Data
-         * @description Everything, as CSV files in a .zip (with a README explaining the columns).
+         * @description Everything, as CSV files in a .zip (with a README explaining the columns), and the meal
+         *     photos when asked for.
          */
         get: operations["export_data_api_v1_export_get"];
         put?: never;
@@ -2430,7 +2491,8 @@ export interface paths {
         put?: never;
         /**
          * Import Data
-         * @description Add and update records from an export. Nothing is saved unless every row is valid.
+         * @description Add and update records from an export (with its meal photos, if it has them). Nothing
+         *     is saved unless every row is valid.
          */
         post: operations["import_data_api_v1_import_post"];
         delete?: never;
@@ -2796,6 +2858,29 @@ export interface components {
         BarcodeResult: {
             food: components["schemas"]["FoodOut"] | null;
             found: components["schemas"]["FoodIn"] | null;
+        };
+        /** Body_add_meal_photo_api_v1_meal_photos_post */
+        Body_add_meal_photo_api_v1_meal_photos_post: {
+            /**
+             * Photo
+             * @description A JPEG, at most 3 MB
+             */
+            photo: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Meal
+             * @enum {string}
+             */
+            meal: "breakfast" | "lunch" | "dinner" | "snack";
+            /**
+             * Id
+             * @description To make a retry safe
+             */
+            id?: string | null;
         };
         /** Body_estimate_meal_api_v1_coach_estimate_meal_post */
         Body_estimate_meal_api_v1_coach_estimate_meal_post: {
@@ -4570,6 +4655,40 @@ export interface components {
             fat_g?: number | null;
             /** Fiber G */
             fiber_g?: number | null;
+        };
+        /** MealPhotoOut */
+        MealPhotoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Meal
+             * @enum {string}
+             */
+            meal: "breakfast" | "lunch" | "dinner" | "snack";
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** MealPhotoUpdate */
+        MealPhotoUpdate: {
+            /** Date */
+            date?: string | null;
+            /** Meal */
+            meal?: ("breakfast" | "lunch" | "dinner" | "snack") | null;
         };
         /**
          * MeasurementIn
@@ -9688,6 +9807,164 @@ export interface operations {
             };
         };
     };
+    list_meal_photos_api_v1_meal_photos_get: {
+        parameters: {
+            query: {
+                start: string;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPhotoOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_meal_photo_api_v1_meal_photos_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_meal_photo_api_v1_meal_photos_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPhotoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    meal_photo_image_api_v1_meal_photos__photo_id__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_meal_photo_api_v1_meal_photos__photo_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_meal_photo_api_v1_meal_photos__photo_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MealPhotoUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealPhotoOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_recipes_api_v1_recipes_get: {
         parameters: {
             query?: {
@@ -12526,7 +12803,10 @@ export interface operations {
     };
     export_data_api_v1_export_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include the meal photos (larger) */
+                photos?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -12539,6 +12819,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

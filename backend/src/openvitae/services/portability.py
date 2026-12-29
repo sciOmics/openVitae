@@ -9,15 +9,17 @@ is saved.
 
 import csv
 import datetime as dt
+import functools
 import io
 import json
 import re
 import uuid
 import zipfile
 import zlib
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from pathlib import Path
+from typing import IO, Any, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ValidationError
@@ -30,7 +32,7 @@ from openvitae.api.catalog import ActivityTypeIn, MetricIn
 from openvitae.api.charts import ChartIn
 from openvitae.api.common import local_to_utc, utc_to_local_time
 from openvitae.api.exercises import ExerciseIn
-from openvitae.api.food import NUTRIENTS, EntryIn, FoodIn
+from openvitae.api.food import MEALS, NUTRIENTS, EntryIn, FoodIn
 from openvitae.api.fuel import FuelIn
 from openvitae.api.fuel_taken import AMOUNTS as FUEL_AMOUNTS
 from openvitae.api.fuel_taken import TakenIn
@@ -62,6 +64,7 @@ from openvitae.models import (
     Gear,
     Goal,
     JournalEntry,
+    MealPhoto,
     Measurement,
     Milestone,
     PlannedWorkout,
@@ -82,6 +85,9 @@ from openvitae.models import (
     WorkoutTemplate,
 )
 from openvitae.services.catalog import as_activity_type, as_metric
+from openvitae.services.photos import MAX_PHOTO_BYTES, BadPhoto, clean_jpeg, photo_path
+from openvitae.services.photos import remove as remove_photo
+from openvitae.services.photos import store as store_photo
 from openvitae.services.planning import link_activity
 
 FORMAT = "openvitae-export"
@@ -89,6 +95,8 @@ FORMAT_VERSION = 1
 MAX_ERRORS = 200
 # What an uploaded .zip (an export, or a spreadsheet) may unpack to, all together.
 MAX_UNPACKED_BYTES = 512 * 1024 * 1024
+# Meal photos an export may hold, each a few hundred KB (see services.photos).
+MAX_PHOTOS = 100_000
 
 README = """openVitae export
 ================
@@ -117,6 +125,9 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
 To restore or move your data, import this .zip (or any single .csv from it) in
 Settings -> Your data. Rows are matched by id, so importing the same file twice changes nothing.
 Rows without an id are added as new records. Import never deletes anything.
+
+Meal photos are included only when asked for on export: then meal_photos.csv lists them and
+the photos/ folder holds them as JPEG files, named by id.
 
 Recordings from devices (FIT, GPX and TCX files) aren't included: they stay in the server's
 data folder (files/). After a restore, put the original files in the import folder, and their
@@ -153,6 +164,12 @@ class Context:
     id_map: dict[uuid.UUID, uuid.UUID] = field(default_factory=dict)
     # Activities added or updated, to link to the plan once everything is in.
     activities: list[uuid.UUID] = field(default_factory=list)
+    # Meal photos in the upload ("photos/<id>.jpg"), read when their row is, and where they go.
+    photos: Mapping[str, Callable[[], bytes]] = field(default_factory=dict)
+    files_dir: Path | None = None
+    dry_run: bool = True
+    # Photos written by this import, removed again if it's rolled back.
+    written: list[str] = field(default_factory=list)
 
 
 # --- Writing -------------------------------------------------------------------------------
@@ -1261,6 +1278,60 @@ def _food_entry_load(ctx: Context, row: dict[str, Any]) -> str:
     return _upsert(ctx, FoodEntry, row_id, values)
 
 
+def _meal_photo_rows(db: Session, user: User):
+    photos = db.scalars(
+        select(MealPhoto)
+        .where(MealPhoto.user_id == user.id)
+        .order_by(MealPhoto.local_date, MealPhoto.created_at)
+    )
+    for photo in photos:
+        yield {
+            "id": photo.id,
+            "date": photo.local_date,
+            "meal": photo.meal,
+            "file": f"photos/{photo.id}.jpg",
+        }
+
+
+def _meal_photo_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    if row_id is None:
+        raise RowError("id: a photo needs its id")
+    try:
+        day = dt.date.fromisoformat(row.get("date") or "")
+    except ValueError:
+        raise RowError("date: not a date (YYYY-MM-DD)") from None
+    meal = row.get("meal")
+    if meal not in MEALS:
+        raise RowError(f"meal: one of {', '.join(MEALS)}")
+    record = ctx.db.get(MealPhoto, row_id)
+    if record is not None:
+        return _upsert(ctx, MealPhoto, row_id, {"local_date": day, "meal": meal})
+    name = (row.get("file") or f"photos/{row_id}.jpg").lower()
+    read = ctx.photos.get(name)
+    if read is None:
+        raise RowError(f"file: {name} isn't in the .zip")
+    if ctx.files_dir is None:
+        raise RowError("Photos can only be imported into the app")
+    try:
+        photo = clean_jpeg(read())
+    except BadPhoto as error:
+        raise RowError(f"file: {error}") from None
+    path = photo_path(ctx.user.id, day, row_id)
+    if not ctx.dry_run:
+        store_photo(ctx.files_dir, path, photo.data)
+        ctx.written.append(path)
+    values = {
+        "local_date": day,
+        "meal": meal,
+        "path": path,
+        "width": photo.width,
+        "height": photo.height,
+        "size": len(photo.data),
+    }
+    return _upsert(ctx, MealPhoto, row_id, values)
+
+
 def _chart_rows(db: Session, user: User):
     charts = db.scalars(
         select(SavedChart).where(SavedChart.user_id == user.id).order_by(SavedChart.name)
@@ -1395,8 +1466,11 @@ TABLES = [
     Table("foods.csv", ["id", *FOOD_FIELDS, "external_id"], _food_rows, _food_load),
     Table("recipe_ingredients.csv", INGREDIENT_COLUMNS, _ingredient_rows, _ingredient_load),
     Table("food_entries.csv", ENTRY_COLUMNS, _food_entry_rows, _food_entry_load),
+    # Only in an export that asks for photos (they can be large).
+    Table("meal_photos.csv", ["id", "date", "meal", "file"], _meal_photo_rows, _meal_photo_load),
 ]
 TABLE_FILES = {table.file: table for table in TABLES}
+PHOTOS_FILE = "meal_photos.csv"
 JSON_COLUMNS = {
     "hidden_features",
     "links",
@@ -1411,9 +1485,15 @@ JSON_COLUMNS = {
 }
 
 
-def write_zip(files: dict[str, bytes]) -> bytes:
-    """CSV files in a .zip with a manifest and a README, in the order the tables load."""
-    buffer = io.BytesIO()
+def write_zip(
+    files: dict[str, bytes],
+    photos: Iterable[tuple[str, Path]] = (),
+    out: IO[bytes] | None = None,
+) -> bytes:
+    """CSV files in a .zip with a manifest and a README, in the order the tables load, and
+    any photos (name in the .zip, file here). Written to ``out`` when given (and nothing is
+    returned), else returned."""
+    buffer = out or io.BytesIO()
     counts: dict[str, int] = {}
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for table in TABLES:
@@ -1435,20 +1515,32 @@ def write_zip(files: dict[str, bytes]) -> bytes:
         }
         archive.writestr("manifest.json", json.dumps(manifest, indent=2) + "\n")
         archive.writestr("README.txt", README)
-    return buffer.getvalue()
+        for name, path in photos:
+            if path.is_file():  # JPEGs are compressed already
+                archive.write(path, name, compress_type=zipfile.ZIP_STORED)
+    return b"" if out is not None else buffer.getvalue()
 
 
-def export_zip(db: Session, user: User) -> bytes:
-    """Every record of the user as CSV files in a zip, with a manifest and a README."""
+def export_zip(
+    db: Session, user: User, files_dir: Path | None = None, out: IO[bytes] | None = None
+) -> bytes:
+    """Every record of the user as CSV files in a zip, with a manifest and a README; with the
+    meal photos too when given the folder they're kept in. Written to ``out`` when given."""
     files: dict[str, bytes] = {}
     for table in TABLES:
+        if table.file == PHOTOS_FILE and files_dir is None:
+            continue
         text = io.StringIO()
         writer = csv.DictWriter(text, fieldnames=table.columns, lineterminator="\n")
         writer.writeheader()
         for row in table.rows(db, user):
             writer.writerow({column: _cell(row.get(column)) for column in table.columns})
         files[table.file] = text.getvalue().encode("utf-8-sig")
-    return write_zip(files)
+    photos = []
+    if files_dir is not None:
+        kept = db.scalars(select(MealPhoto).where(MealPhoto.user_id == user.id))
+        photos = [(f"photos/{photo.id}.jpg", files_dir / photo.path) for photo in kept]
+    return write_zip(files, photos, out)
 
 
 @dataclass
@@ -1456,17 +1548,31 @@ class Upload:
     files: dict[str, bytes]
     # What converting a spreadsheet guessed or skipped, to show with the preview.
     notes: list[str] = field(default_factory=list)
+    # Meal photos in an export ("photos/<id>.jpg"), each read when it's needed.
+    photos: dict[str, Callable[[], bytes]] = field(default_factory=dict)
 
 
-def _check_unpacked(content: bytes) -> None:
+def _check_unpacked(content: bytes | IO[bytes]) -> None:
     """Refuse a .zip that would unpack to far more than any export (a "zip bomb"). Reading
     never goes past the sizes the .zip declares for its files, so checking those is enough."""
+    source = io.BytesIO(content) if isinstance(content, bytes) else content
     try:
-        infos = zipfile.ZipFile(io.BytesIO(content)).infolist()
+        infos = zipfile.ZipFile(source).infolist()
     except zipfile.BadZipFile:
         return  # reported by whatever reads it
-    if sum(info.file_size for info in infos) > MAX_UNPACKED_BYTES:
+    photos = [info for info in infos if _photo_name(info.filename)]
+    if len(photos) > MAX_PHOTOS or any(info.file_size > MAX_PHOTO_BYTES for info in photos):
+        raise RowError(f"At most {MAX_PHOTOS:,} photos, each at most 3 MB")
+    if sum(info.file_size for info in infos if info not in photos) > MAX_UNPACKED_BYTES:
         raise RowError(f"That file unpacks to more than {MAX_UNPACKED_BYTES // 2**20} MB")
+
+
+def _photo_name(name: str) -> str | None:
+    """ "photos/<id>.jpg" for a photo in an export, wherever its folder is in the .zip."""
+    *folders, base = name.lower().split("/")
+    return (
+        f"photos/{base}" if folders and folders[-1] == "photos" and base.endswith(".jpg") else None
+    )
 
 
 # What a workbook's rows are about, per import file, for finding the record an earlier import
@@ -1527,14 +1633,21 @@ def _keep_workbook_ids(db: Session, user: User, rows: dict[str, list[dict[str, A
 
 
 def read_upload(
-    filename: str, content: bytes, db: Session | None = None, user: User | None = None
+    filename: str,
+    content: bytes | IO[bytes],
+    db: Session | None = None,
+    user: User | None = None,
 ) -> Upload:
-    """The CSV files in an upload: every known file in a zip, a single CSV named like one, or
-    a training spreadsheet (.xlsx) converted to them. Given the account it goes to, a
-    spreadsheet's rows keep the ids an earlier import of it gave them."""
+    """The CSV files in an upload: every known file in a zip (and its meal photos), a single
+    CSV named like one, or a training spreadsheet (.xlsx) converted to them. A .zip can be an
+    open file, read as needed (exports with photos can be large); anything else is bytes.
+    Given the account it goes to, a spreadsheet's rows keep the ids an earlier import of it
+    gave them."""
     name = filename.rsplit("/", 1)[-1].lower()
     if name.endswith((".xlsx", ".zip")):
         _check_unpacked(content)
+    if not isinstance(content, bytes) and not name.endswith(".zip"):
+        content = content.read()
     if name.endswith(".xlsx"):
         # Imported here: the converter itself uses the table definitions in this module.
         from openvitae.services.workbook import WorkbookError, convert, to_csv_files
@@ -1549,7 +1662,9 @@ def read_upload(
         return Upload(to_csv_files(conversion, columns), conversion.notes)
     if name.endswith(".zip"):
         try:
-            archive = zipfile.ZipFile(io.BytesIO(content))
+            archive = zipfile.ZipFile(
+                io.BytesIO(content) if isinstance(content, bytes) else content
+            )
         except zipfile.BadZipFile as error:
             raise RowError("That .zip file couldn't be opened") from error
         names = {
@@ -1575,7 +1690,12 @@ def read_upload(
             raise RowError("That .zip file is damaged: download or export it again") from error
         if not files:
             raise RowError("No openVitae CSV files found in the .zip")
-        return Upload(files)
+        photos = {
+            photo: functools.partial(_read_member, archive, info)
+            for info in archive.infolist()
+            if (photo := _photo_name(info.filename))
+        }
+        return Upload(files, photos=photos)
     if name in TABLE_FILES:
         return Upload({name: content})
     raise RowError(
@@ -1584,15 +1704,29 @@ def read_upload(
     )
 
 
+def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
+    try:
+        return archive.read(info)
+    except (zipfile.BadZipFile, zlib.error, EOFError) as error:
+        raise RowError(f"{info.filename} is damaged") from error
+
+
 def import_files(
-    db: Session, user: User, files: dict[str, bytes], *, dry_run: bool
+    db: Session,
+    user: User,
+    files: dict[str, bytes],
+    *,
+    dry_run: bool,
+    photos: Mapping[str, Callable[[], bytes]] | None = None,
+    files_dir: Path | None = None,
 ) -> ImportReport:
     """Load the files in dependency order. Changes are kept only if every row is valid and
-    ``dry_run`` is false; otherwise everything is rolled back."""
+    ``dry_run`` is false; otherwise everything is rolled back. Meal photos the rows name come
+    from ``photos`` and are kept under ``files_dir``."""
     # Make sure the profile exists first: creating it commits, which mid-import would also
     # commit the rows loaded so far, even in a dry run.
     get_profile(db, user)
-    ctx = Context(db=db, user=user)
+    ctx = Context(db=db, user=user, photos=photos or {}, files_dir=files_dir, dry_run=dry_run)
     report = ImportReport()
     for table in TABLES:
         if table.file not in files:
@@ -1614,9 +1748,15 @@ def import_files(
                     report.errors.append({"file": table.file, "line": line, "message": str(error)})
                 continue
             setattr(tally, outcome, getattr(tally, outcome) + 1)
-    if dry_run or report.error_count:
-        db.rollback()
-    else:
-        _link_to_plan(ctx)
-        db.commit()
+    try:
+        if dry_run or report.error_count:
+            db.rollback()
+        else:
+            _link_to_plan(ctx)
+            db.commit()
+            ctx.written.clear()
+    finally:
+        for path in ctx.written:  # rolled back: the photos it wrote go too
+            if files_dir is not None:
+                remove_photo(files_dir, path)
     return report
