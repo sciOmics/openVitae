@@ -134,7 +134,11 @@ def _workout_out(db: Session, activity: Activity) -> WorkoutOut:
         )
     )
     return WorkoutOut(
-        activity=activity_out(activity, set_count=len(sets)),
+        activity=activity_out(
+            activity,
+            set_count=len(sets),
+            leg_sets=sum(s.exercise.category == "legs" for s in sets),
+        ),
         sets=[
             SetOut(
                 id=s.id,

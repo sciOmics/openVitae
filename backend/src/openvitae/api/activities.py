@@ -6,7 +6,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from openvitae.api.common import (
@@ -20,7 +20,7 @@ from openvitae.api.deps import AppSettings, CurrentUser, DbSession, UserCatalog
 from openvitae.api.profile import get_profile
 from openvitae.catalog import Terrain, activity_types
 from openvitae.ids import uuid7
-from openvitae.models import Activity, ActivityStream, Gear, StrengthSet, User
+from openvitae.models import Activity, ActivityStream, Exercise, Gear, StrengthSet, User
 from openvitae.services.planning import link_activity
 from openvitae.services.recordings import file_paths, remove_files
 
@@ -148,8 +148,9 @@ class ActivityOut(BaseModel):
     external_id: str | None
     # Derived: moving time (or elapsed time) per kilometre.
     pace_s_per_km: float | None
-    # Derived: number of strength sets logged with it.
+    # Derived: number of strength sets logged with it, and how many of those were for the legs.
     set_count: int
+    leg_sets: int
     # Whether a device recorded samples (see /activities/{id}/stream), and a route among them.
     has_stream: bool
     has_route: bool
@@ -194,7 +195,9 @@ def _pace(activity: Activity) -> float | None:
     return seconds / (activity.distance_m / 1000)
 
 
-def activity_out(activity: Activity, set_count: int = 0, route: bool | None = None) -> ActivityOut:
+def activity_out(
+    activity: Activity, set_count: int = 0, route: bool | None = None, leg_sets: int = 0
+) -> ActivityOut:
     """``route`` is None without samples, else whether they include positions."""
     return ActivityOut(
         **{name: getattr(activity, name) for name in _PLAIN_FIELDS},
@@ -208,6 +211,7 @@ def activity_out(activity: Activity, set_count: int = 0, route: bool | None = No
         external_id=activity.external_id,
         pace_s_per_km=_pace(activity),
         set_count=set_count,
+        leg_sets=leg_sets,
         has_stream=route is not None,
         has_route=bool(route),
         created_at=activity.created_at,
@@ -215,13 +219,16 @@ def activity_out(activity: Activity, set_count: int = 0, route: bool | None = No
     )
 
 
-def _set_counts(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+def _set_counts(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int]]:
+    """Each activity's sets, and how many of them were leg exercises."""
+    legs = case((Exercise.category == "legs", 1), else_=0)
     rows = db.execute(
-        select(StrengthSet.activity_id, func.count())
+        select(StrengthSet.activity_id, func.count(), func.sum(legs))
+        .join(Exercise, Exercise.id == StrengthSet.exercise_id)
         .where(StrengthSet.activity_id.in_(ids))
         .group_by(StrengthSet.activity_id)
     )
-    return dict(rows.all())
+    return {activity_id: (total, int(leg_sets or 0)) for activity_id, total, leg_sets in rows}
 
 
 def _routes(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, bool]:
@@ -237,9 +244,8 @@ def _routes(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, bool]:
 def activity_response(db: Session, activity: Activity) -> ActivityOut:
     """One activity as the API returns it, with its derived counts."""
     ids = [activity.id]
-    return activity_out(
-        activity, _set_counts(db, ids).get(activity.id, 0), _routes(db, ids).get(activity.id)
-    )
+    total, legs = _set_counts(db, ids).get(activity.id, (0, 0))
+    return activity_out(activity, total, _routes(db, ids).get(activity.id), legs)
 
 
 def _check_gear(db: Session, user: User, gear_id: uuid.UUID | None) -> None:
@@ -288,7 +294,11 @@ def list_activities(
     ids = [a.id for a in activities]
     counts = _set_counts(db, ids)
     routes = _routes(db, ids)
-    return [activity_out(a, counts.get(a.id, 0), routes.get(a.id)) for a in activities]
+    outs = []
+    for a in activities:
+        total, legs = counts.get(a.id, (0, 0))
+        outs.append(activity_out(a, total, routes.get(a.id), legs))
+    return outs
 
 
 @router.post("/activities", status_code=status.HTTP_201_CREATED)

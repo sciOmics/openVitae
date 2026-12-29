@@ -47,10 +47,13 @@ import {
   weekStartOf,
   type WeekStart,
 } from "../lib/dates";
+import { clashWarnings, findClashes, planSessions } from "../lib/clashes";
 import {
   formatCountdown,
   nextRace,
+  plannedName,
   scheduledFor,
+  slotName,
   slotDefaults,
   weeklyTotals,
   type Lookup,
@@ -61,6 +64,11 @@ import { formatDistance, type DistanceUnit } from "../lib/units";
 import { useFeatures } from "../lib/features";
 
 const TODAY_COLOR = "var(--mantine-primary-color-filled)";
+
+/** Days from ``first`` to ``last``, both included. */
+function dayCount(first: string, last: string): number {
+  return Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000) + 1;
+}
 
 // Loaded on first visit: it carries the charting library.
 const WeeklyVolumeChart = lazy(() =>
@@ -94,6 +102,7 @@ function WeekCard({
   unplanned,
   slots,
   lookup,
+  warnings,
   onOpen,
   onOpenSlot,
   onAdd,
@@ -104,6 +113,8 @@ function WeekCard({
   /** The weekly schedule, merged in on days the plan leaves open (none when a plan is chosen). */
   slots: ScheduleSlot[];
   lookup: Lookup;
+  /** The clash check's warnings, by planned workout id or "slot:<id>:<date>". */
+  warnings: Map<string, string>;
   onOpen: (planned: PlannedWorkout) => void;
   onOpenSlot: (date: string, slot: ScheduleSlot) => void;
   onAdd: (date: string) => void;
@@ -175,6 +186,7 @@ function WeekCard({
                     lookup={lookup}
                     unit={units.distance}
                     back="/plan"
+                    warning={warnings.get(p.id)}
                     onOpen={() => onOpen(p)}
                   />
                 ))}
@@ -186,6 +198,7 @@ function WeekCard({
                     lookup={lookup}
                     unit={units.distance}
                     back="/plan"
+                    warning={warnings.get(`slot:${entry.slot.id}:${day}`)}
                     onOpen={() => onOpenSlot(day, entry.slot)}
                   />
                 ))}
@@ -301,6 +314,24 @@ export function PlanPage() {
   const upcoming = races.data ? nextRace(races.data) : undefined;
   const activePlans = (plans.data ?? []).filter((p) => !p.archived || p.id === planId);
   const loading = planned.isPending || activities.isPending || !types.data;
+  const slots = planId ? [] : (schedule.data ?? []);
+  const warnings = clashWarnings(
+    findClashes(
+      planSessions({
+        days: Array.from({ length: dayCount(first, last) }, (_, n) => addDays(first, n)),
+        planned: items,
+        activities: planId ? [] : (activities.data ?? []),
+        slots,
+        templates: templates.data ?? [],
+        name: ({ planned: p, slot, template, activity }) =>
+          p
+            ? plannedName(p, lookup)
+            : slot
+              ? slot.title || template?.name || slotName(slot, lookup)
+              : activity?.title || lookup.types.get(activity?.type ?? "")?.name || "Workout",
+      }),
+    ),
+  );
 
   function openPlanned(item: PlannedWorkout | null, date = todayIso()) {
     setPlannedModal({ opened: true, planned: item, defaults: { date, plan_id: planId } });
@@ -444,8 +475,9 @@ export function PlanPage() {
                   week={week}
                   planned={items.filter((p) => inWeek(p.date))}
                   unplanned={unplanned.filter((a) => inWeek(a.date))}
-                  slots={planId ? [] : (schedule.data ?? [])}
+                  slots={slots}
                   lookup={lookup}
+                  warnings={warnings}
                   onOpen={(item) => openPlanned(item)}
                   onOpenSlot={openSlot}
                   onAdd={(date) => openPlanned(null, date)}

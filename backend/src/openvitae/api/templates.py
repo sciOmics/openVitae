@@ -85,6 +85,8 @@ class TemplateOut(BaseModel):
     archived: bool
     items: list[TemplateItemOut]
     last_done_on: dt.date | None
+    # How hard it was (effort, 1 to 10) the last time it was done with an effort given.
+    last_effort: int | None
     # The template in its rotation group that was done least recently.
     up_next: bool
 
@@ -135,8 +137,22 @@ def _last_done(db: Session, user: User, ids: list[uuid.UUID]) -> dict[uuid.UUID,
     return dict(rows.all())
 
 
+def _last_effort(db: Session, user: User, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    rows = db.execute(
+        select(Activity.template_id, Activity.rpe)
+        .where(
+            Activity.user_id == user.id,
+            Activity.template_id.in_(ids),
+            Activity.rpe.is_not(None),
+        )
+        .order_by(Activity.local_date, Activity.start_at.nulls_first())
+    )
+    return dict(rows.all())  # the latest wins
+
+
 def _outs(db: Session, user: User, templates: list[WorkoutTemplate]) -> list[TemplateOut]:
     last_done = _last_done(db, user, [t.id for t in templates])
+    last_effort = _last_effort(db, user, [t.id for t in templates])
     groups: defaultdict[str, list[WorkoutTemplate]] = defaultdict(list)
     for template in templates:
         if template.rotation_group and not template.archived:
@@ -155,6 +171,7 @@ def _outs(db: Session, user: User, templates: list[WorkoutTemplate]) -> list[Tem
             archived=t.archived,
             items=[_item_out(item) for item in t.items],
             last_done_on=last_done.get(t.id),
+            last_effort=last_effort.get(t.id),
             up_next=t.id in up_next,
         )
         for t in templates
