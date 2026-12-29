@@ -14,6 +14,7 @@ import {
 import { useMemo, useState } from "react";
 import type { EnergyDay } from "../api/client";
 import { useEnergyBalance } from "../api/food";
+import { BackLink } from "../components/BackLink";
 import { EChart, type ChartOption } from "../components/charts/EChart";
 import { useChartTheme } from "../hooks/useChartTheme";
 import { useUnits } from "../hooks/useUnits";
@@ -186,6 +187,7 @@ export function EnergyPage() {
   return (
     <Container size="sm" p={0}>
       <Stack>
+        <BackLink to="/food" label="Food" />
         <Title order={2}>Energy balance</Title>
         <SegmentedControl data={RANGES} value={range} onChange={setRange} size="xs" />
         {balance.isError && <Alert color="red">{balance.error.message}</Alert>}

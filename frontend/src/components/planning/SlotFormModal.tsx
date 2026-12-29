@@ -212,7 +212,7 @@ function SlotForm({
               {...form.getInputProps("distance")}
             />
           )}
-          <TextInput label="Duration" placeholder="h:mm:ss" {...form.getInputProps("duration")} />
+          <TextInput label="Duration" placeholder="h:mm:ss" inputMode="decimal" {...form.getInputProps("duration")} />
         </SimpleGrid>
         <Textarea label="Notes" autosize minRows={1} {...form.getInputProps("notes")} />
         <Button type="submit" loading={create.isPending || update.isPending}>

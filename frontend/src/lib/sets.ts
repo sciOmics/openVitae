@@ -55,7 +55,7 @@ export function valuesToApi(values: SetValues, shape: SetShape): ApiSetValues {
   const counts = shape.counts;
   return {
     reps: counts === "reps" && !blank(values.reps) ? Number(values.reps) : null,
-    duration_s: counts === "time" ? parseDuration(values.duration) : null,
+    duration_s: counts === "time" ? parseDuration(values.duration, "seconds") : null,
     distance_m: counts === "distance" && !blank(values.distance) ? Number(values.distance) : null,
     load_kg:
       shape.load === "weight" && !blank(values.weight)

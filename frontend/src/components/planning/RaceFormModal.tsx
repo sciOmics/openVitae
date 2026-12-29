@@ -165,8 +165,8 @@ function RaceForm({ race, onDone }: { race: Race | null; onDone: () => void }) {
         <TextInput label="Location" {...form.getInputProps("location")} />
         <TextInput label="Website" placeholder="https://" inputMode="url" {...form.getInputProps("url")} />
         <SimpleGrid cols={finished ? 2 : 1}>
-          <TextInput label="Goal time" placeholder="h:mm:ss" {...form.getInputProps("goal")} />
-          {finished && <TextInput label="Finish time" placeholder="h:mm:ss" {...form.getInputProps("result")} />}
+          <TextInput label="Goal time" placeholder="h:mm:ss" inputMode="decimal" {...form.getInputProps("goal")} />
+          {finished && <TextInput label="Finish time" placeholder="h:mm:ss" inputMode="decimal" {...form.getInputProps("result")} />}
         </SimpleGrid>
         {finished && (
           <Select

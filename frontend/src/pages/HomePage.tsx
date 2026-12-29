@@ -23,6 +23,7 @@ import { BodyTodayCard } from "../components/body/BodyTodayCard";
 import { GearAlert } from "../components/gear/GearAlert";
 import { TodayCard } from "../components/planning/TodayCard";
 import { SupplementsTodayCard } from "../components/supplements/SupplementsTodayCard";
+import { useStartWorkout } from "../hooks/useStartWorkout";
 import { useUnits } from "../hooks/useUnits";
 import { STARTED_AT } from "../lib/offlineCache";
 import { loadDraft } from "../lib/workoutDraft";
@@ -36,6 +37,7 @@ export function HomePage({ user }: { user: User }) {
   const templates = useTemplates();
   const upNext = templates.data?.find((t) => t.up_next && !t.archived);
   const [inProgress] = useState(() => loadDraft("new"));
+  const { start, starting } = useStartWorkout();
   const profile = useProfile();
 
   // A new account goes through the welcome steps first (or skips them).
@@ -57,20 +59,26 @@ export function HomePage({ user }: { user: User }) {
             , so a password alone can't open your account.
           </Alert>
         )}
-        {inProgress && (
-          <Alert icon={<IconBarbell />} title="Workout in progress">
-            <Group justify="space-between" gap="xs">
-              <Text size="sm">{inProgress.title}</Text>
-              <Button size="xs" component={Link} to="/workouts/session">
-                Resume
-              </Button>
-            </Group>
-          </Alert>
-        )}
         <SimpleGrid cols={2}>
-          <Button component={Link} to="/workouts" leftSection={<IconBarbell size={18} />}>
-            {upNext ? `Start ${upNext.name}` : "Start workout"}
-          </Button>
+          {/* One tap into the gym: back to the workout under way, or straight into the next
+              one; without a suggestion, the list to choose from. */}
+          {inProgress ? (
+            <Button component={Link} to="/workouts/session" leftSection={<IconBarbell size={18} />}>
+              Resume {inProgress.title}
+            </Button>
+          ) : upNext ? (
+            <Button
+              onClick={() => void start(upNext)}
+              loading={starting === upNext.id}
+              leftSection={<IconBarbell size={18} />}
+            >
+              Start {upNext.name}
+            </Button>
+          ) : (
+            <Button component={Link} to="/workouts" leftSection={<IconBarbell size={18} />}>
+              Start workout
+            </Button>
+          )}
           <Button
             component={Link}
             to="/activities/new"

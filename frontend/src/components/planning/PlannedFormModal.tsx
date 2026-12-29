@@ -261,7 +261,8 @@ function PlannedForm({
           <TextInput
             label="Duration"
             placeholder="h:mm:ss"
-            inputMode="numeric"
+            // The iPhone number keypad with "." has no colon: "1.05.00" reads as 1:05:00.
+            inputMode="decimal"
             {...form.getInputProps("duration")}
           />
         </SimpleGrid>

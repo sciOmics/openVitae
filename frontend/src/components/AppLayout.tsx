@@ -25,7 +25,7 @@ import { useLogout } from "../api/auth";
 import type { User } from "../api/client";
 import { useToday } from "../lib/useToday";
 import { useOutbox, useOutboxSender } from "../hooks/useOutbox";
-import { changes } from "../lib/outbox";
+import { changes, isWaiting } from "../lib/outbox";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { KeepForOffline, OfflineBanner } from "./OfflineBanner";
 import { MORE_NAV, PRIMARY_NAV, type NavEntry } from "./navigation";
@@ -65,7 +65,7 @@ export function AppLayout({ user }: { user: User }) {
   const today = useToday();
   // Changes made without a connection are sent from here, whichever screen is open.
   useOutboxSender(user.id);
-  const unsent = useOutbox(user.id).filter((entry) => !entry.refused).length;
+  const unsent = useOutbox(user.id).filter(isWaiting).length;
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const sidebarActive = activeIndex(SIDEBAR_ITEMS, pathname);
   const tabActive = activeIndex(TAB_ITEMS, pathname);
@@ -75,9 +75,10 @@ export function AppLayout({ user }: { user: User }) {
 
   return (
     <AppShell
-      header={{ height: 56 }}
+      // Taller by the iPhone's notch and home bar, if any (global.css pads them out).
+      header={{ height: "calc(56px + env(safe-area-inset-top, 0px))" }}
       navbar={{ width: 220, breakpoint: "sm", collapsed: { mobile: true } }}
-      footer={{ height: 64, collapsed: !isPhone }}
+      footer={{ height: "calc(64px + env(safe-area-inset-bottom, 0px))", collapsed: !isPhone }}
       padding="md"
     >
       <AppShell.Header>

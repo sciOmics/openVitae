@@ -3,6 +3,7 @@ import { IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import type { Recipe } from "../api/client";
 import { useRecipes } from "../api/food";
+import { BackLink } from "../components/BackLink";
 import { RecipeModal } from "../components/food/RecipeModal";
 import { amount } from "../lib/food";
 
@@ -14,6 +15,7 @@ export function RecipesPage() {
   return (
     <Container size="sm" p={0}>
       <Stack>
+        <BackLink to="/food" label="Food" />
         <Group justify="space-between">
           <Title order={2}>Recipes</Title>
           <Button leftSection={<IconPlus size={18} />} onClick={() => setOpen({ recipe: null })}>

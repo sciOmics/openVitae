@@ -6,7 +6,7 @@ import { useRecentFoods } from "../api/food";
 import { useOnline } from "../hooks/useOnline";
 import { useOutbox } from "../hooks/useOutbox";
 import { STARTED_AT } from "../lib/offlineCache";
-import { changes, discard } from "../lib/outbox";
+import { changes, discard, isWaiting } from "../lib/outbox";
 
 /** Fetches, and so keeps on this device, what logging without a connection needs, whichever
  * screens were opened: templates and exercises to start a workout, recent foods to log one. */
@@ -27,9 +27,9 @@ export function OfflineBanner({ userId }: { userId: string }) {
   // A failed check, or an answer from the kept copy: the server can't be reached.
   const unreachable = status.isError || status.dataUpdatedAt < STARTED_AT;
   const outbox = useOutbox(userId);
-  const waiting = outbox.filter((entry) => !entry.refused);
+  const waiting = outbox.filter(isWaiting);
   const refused = outbox.filter((entry) => entry.refused);
-  if (online && !unreachable && outbox.length === 0) return null;
+  if (online && !unreachable && waiting.length === 0 && refused.length === 0) return null;
 
   const shown = waiting.slice(0, 3).map((entry) => entry.label);
   return (

@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { flush, snapshot, subscribe, waiting, type OutboxEntry } from "../lib/outbox";
+import { flush, forgetSent, snapshot, subscribe, waiting, type OutboxEntry } from "../lib/outbox";
 
-/** This person's changes in the outbox: waiting to be sent, or refused by the server. */
+/** This person's changes in the outbox: waiting to be sent, refused by the server, or sent
+ * moments ago (see ``isWaiting``). */
 export function useOutbox(userId: string | undefined): OutboxEntry[] {
   const all = useSyncExternalStore(subscribe, snapshot);
   return useMemo(() => all.filter((entry) => entry.userId === userId), [all, userId]);
@@ -18,10 +19,20 @@ const RETRY_MS = 20_000;
 export function useOutboxSender(userId: string): void {
   const queryClient = useQueryClient();
   useEffect(() => {
+    // Sent before the app last closed: what the server has is loaded afresh now.
+    forgetSent(userId);
+    let running = false;
     const run = async () => {
-      if (!navigator.onLine || waiting(userId).length === 0) return;
-      const refresh = await flush(userId);
-      await Promise.all(refresh.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      if (running || !navigator.onLine || waiting(userId).length === 0) return;
+      running = true;
+      try {
+        const refresh = await flush(userId);
+        await Promise.all(refresh.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      } finally {
+        // Only now do the sent changes stop showing: the screens have what the server has.
+        forgetSent(userId);
+        running = false;
+      }
     };
     const tryNow = () => void run();
     const onShow = () => {

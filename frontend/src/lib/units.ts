@@ -14,13 +14,30 @@ export const METRES_PER_MILE = 1609.344;
 
 /**
  * Parse a duration typed by a person into seconds.
- * Accepts "h:mm:ss", "mm:ss", or a plain number of minutes ("45", "48.5").
+ *
+ * Accepts "h:mm:ss" and "mm:ss", or a plain number: minutes by default ("45"), seconds for a
+ * timed set ("60" for a plank). An iPhone's number keypad has no colon, only "." (or "," in
+ * some languages), so "52.17" and "1.05.30" read as 52:17 and 1:05:30. After a "." or "," the
+ * minutes and seconds take two digits: "48.5" is refused rather than guessed.
  * Returns null for empty or unreadable input.
  */
-export function parseDuration(text: string): number | null {
+export function parseDuration(
+  text: string,
+  plainNumber: "minutes" | "seconds" = "minutes",
+): number | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  if (/^\d+(\.\d+)?$/.test(trimmed)) return Math.round(Number(trimmed) * 60);
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * (plainNumber === "minutes" ? 60 : 1);
+
+  if (!trimmed.includes(":")) {
+    const parts = trimmed.split(/[.,]/);
+    if (parts.length > 3 || !parts.every((part, i) => (i === 0 ? /^\d+$/ : /^\d{2}$/).test(part))) {
+      return null;
+    }
+    const numbers = parts.map(Number);
+    if (numbers.slice(1).some((n) => n >= 60)) return null;
+    return numbers.reduce((total, n) => total * 60 + n, 0);
+  }
 
   const parts = trimmed.split(":");
   if (parts.length < 2 || parts.length > 3) return null;
