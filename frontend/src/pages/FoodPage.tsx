@@ -25,6 +25,7 @@ import { AddFoodModal } from "../components/food/AddFoodModal";
 import { EntryModal } from "../components/food/EntryModal";
 import { TargetsModal } from "../components/food/TargetsModal";
 import { useOutbox } from "../hooks/useOutbox";
+import { isWaiting } from "../lib/outbox";
 import { addDays, formatDayLabel, todayIso } from "../lib/dates";
 import { amount, MEALS, mealCalories, mealNow, servingsLabel, share, type Meal } from "../lib/food";
 
@@ -181,7 +182,7 @@ export function FoodPage() {
   const error = entries.error ?? nutrition.error;
   // Added without a connection, on this device until they're sent.
   const unsent = useOutbox(useAuthStatus().data?.user?.id).filter(
-    (entry) => entry.kind === "food-entry" && entry.date === date && !entry.refused,
+    (entry) => entry.kind === "food-entry" && entry.date === date && isWaiting(entry),
   );
 
   return (

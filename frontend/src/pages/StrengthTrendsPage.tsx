@@ -17,6 +17,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import type { StrengthWeek } from "../api/client";
 import { useStrengthTrends } from "../api/insights";
+import { BackLink } from "../components/BackLink";
 import { EChart, type ChartOption } from "../components/charts/EChart";
 import { useChartTheme } from "../hooks/useChartTheme";
 import { useUnits } from "../hooks/useUnits";
@@ -169,6 +170,7 @@ export function StrengthTrendsPage() {
   return (
     <Container size="sm" p={0}>
       <Stack>
+        <BackLink to="/workouts" label="Workouts" />
         <Title order={2}>Strength trends</Title>
         <SimpleGrid cols={{ base: 2, xs: 3 }} spacing="xs">
           <Paper withBorder radius="md" px="sm" py={6}>

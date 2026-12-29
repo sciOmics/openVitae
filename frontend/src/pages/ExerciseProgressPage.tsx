@@ -17,11 +17,12 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { IconChevronLeft, IconPencil } from "@tabler/icons-react";
+import { IconPencil } from "@tabler/icons-react";
 import { lazy, Suspense, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { PersonalRecord, SessionSummary } from "../api/client";
 import { useExerciseProgress, useExercises } from "../api/strength";
+import { BackLink } from "../components/BackLink";
 import { ExerciseFormModal } from "../components/strength/ExerciseFormModal";
 import { useUnits } from "../hooks/useUnits";
 import { formatDayLabel } from "../lib/dates";
@@ -101,12 +102,7 @@ export function ExerciseProgressPage() {
   return (
     <Container size="sm" p={0}>
       <Stack>
-        <Anchor component={Link} to="/workouts/exercises" size="sm">
-          <Group gap={4}>
-            <IconChevronLeft size={14} />
-            Exercise library
-          </Group>
-        </Anchor>
+        <BackLink to="/workouts/exercises" label="Exercise library" />
         <Group justify="space-between" wrap="nowrap" align="flex-start">
           <Title order={2}>{exercise.name}</Title>
           <Button

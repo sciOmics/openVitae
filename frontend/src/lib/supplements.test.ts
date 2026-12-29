@@ -51,4 +51,15 @@ describe("checklist", () => {
       ["magnesium", ["queued-1"]],
     ]);
   });
+
+  it("keeps an intake ticked between sending it and the refresh, counted once", () => {
+    const sentNotRefreshed = [waiting("sent-1", { ref: "magnesium", sent: true })];
+    expect(checklist(day, sentNotRefreshed)[1].intakeIds).toEqual(["sent-1"]);
+    // The refresh brings it from the server before the outbox lets it go.
+    const refreshed = {
+      ...day,
+      items: [day.items[0], { ...day.items[1], intakes: [{ id: "sent-1" }] }],
+    } as SupplementDay;
+    expect(checklist(refreshed, sentNotRefreshed)[1].intakeIds).toEqual(["sent-1"]);
+  });
 });

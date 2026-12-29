@@ -337,7 +337,8 @@ function ActivityForm({
             <TextInput
               label="Duration"
               placeholder="mm:ss or h:mm:ss"
-              inputMode="numeric"
+              // The iPhone number keypad with "." has no colon: "52.17" reads as 52:17.
+              inputMode="decimal"
               {...form.getInputProps("duration")}
             />
             {hasDistance && (

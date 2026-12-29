@@ -41,7 +41,11 @@ export function RestTimer({
   }
 
   return (
-    <Affix position={{ bottom: 80, left: 16, right: 16 }} zIndex={150}>
+    // Just above the tab bar, which the iPhone's home bar makes taller.
+    <Affix
+      position={{ bottom: "calc(80px + env(safe-area-inset-bottom, 0px))", left: 16, right: 16 }}
+      zIndex={150}
+    >
       <Paper shadow="md" withBorder p="xs" radius="md" maw={420} mx="auto">
         <Group justify="space-between" wrap="nowrap">
           <Text fw={600} size="lg" c={finished ? "teal" : undefined} aria-live="polite">

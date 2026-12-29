@@ -41,7 +41,8 @@ export function SetFields({
           placeholder="m:ss"
           value={values.duration}
           onChange={(event) => set({ duration: event.currentTarget.value })}
-          inputMode="numeric"
+          // The iPhone number keypad with "." has no colon: "1.30" reads as 1:30.
+          inputMode="decimal"
           error={error}
           w={88}
         />

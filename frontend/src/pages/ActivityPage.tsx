@@ -21,6 +21,7 @@ import { useProfile } from "../api/profile";
 import { useActivityAnalysis } from "../api/insights";
 import { useActivityLaps, useActivityStream } from "../api/recordings";
 import { ActivityIcon } from "../components/activities/ActivityIcon";
+import { BackLink } from "../components/BackLink";
 import { ActivityStats } from "../components/activities/ActivityStats";
 import { BestEffortsCard } from "../components/activities/BestEffortsCard";
 import { FuelTakenCard } from "../components/activities/FuelTakenCard";
@@ -140,6 +141,7 @@ function ActivityView({
   return (
     <Container size="sm" p={0}>
       <Stack>
+        <BackLink to="/activities" label="Activities" />
         <Heading activity={activity} type={type} />
         <ActivityStats stats={activityStats(activity, units, showSpeed)} />
         {context.length > 0 && (

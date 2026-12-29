@@ -19,7 +19,7 @@ export type Step = {
 export function routineSteps(sets: DraftSet[]): Step[] {
   return sets.flatMap((set, setIndex): Step[] => {
     if (set.exercise.counts !== "time") return [{ setIndex, side: null, kind: "manual", seconds: null }];
-    const seconds = parseDuration(set.values.duration);
+    const seconds = parseDuration(set.values.duration, "seconds");
     const kind = seconds ? "countdown" : "stopwatch";
     const sides: Step["side"][] = set.exercise.per_side ? ["left", "right"] : [null];
     return sides.map((side) => ({ setIndex, side, kind, seconds: seconds || null }));

@@ -21,15 +21,39 @@ describe("parseDuration", () => {
     ["4:05:30", 4 * 3600 + 5 * 60 + 30],
     ["0:59", 59],
     ["45", 45 * 60],
-    ["52.25", 3135],
     [" 10:00 ", 600],
     ["90:00", 5400], // minutes may exceed 59 when there's no hours field
+    ["52:17.4", 52 * 60 + 17.4],
+    // The iPhone number keypad has "." (or ",") but no colon.
+    ["52.17", 52 * 60 + 17],
+    ["52,17", 52 * 60 + 17],
+    ["1.05.30", 3600 + 5 * 60 + 30],
+    ["0.45", 45],
   ])("reads %s", (text, seconds) => {
     expect(parseDuration(text)).toBe(seconds);
   });
 
-  it.each(["", "abc", "1:2:3:4", "10:75", "1:60:00", ":30", "5:"])("rejects %j", (text) => {
+  it.each([
+    "",
+    "abc",
+    "1:2:3:4",
+    "10:75",
+    "1:60:00",
+    ":30",
+    "5:",
+    "48.5", // 48:05 or 48:30? Refused, not guessed.
+    "52.75",
+    "52.",
+    ".30",
+    "1.2.3.4",
+  ])("rejects %j", (text) => {
     expect(parseDuration(text)).toBeNull();
+  });
+
+  it("reads a plain number as seconds when asked, for a timed set", () => {
+    expect(parseDuration("60", "seconds")).toBe(60);
+    expect(parseDuration("1:30", "seconds")).toBe(90);
+    expect(parseDuration("1.30", "seconds")).toBe(90);
   });
 });
 

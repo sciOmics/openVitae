@@ -25,9 +25,14 @@ export type OutboxEntry = {
   createdAt: string;
   /** Why the server refused it. It's kept, to show, until it's discarded. */
   refused?: string;
+  /**
+   * Sent, but the screens haven't refreshed yet. It still shows (a supplement stays ticked)
+   * until they have, so nothing looks undone in between, inviting a second tap.
+   */
+  sent?: boolean;
 };
 
-export type NewEntry = Omit<OutboxEntry, "createdAt" | "refused">;
+export type NewEntry = Omit<OutboxEntry, "createdAt" | "refused" | "sent">;
 
 const STORAGE_KEY = "openvitae.outbox";
 const TIMEOUT_MS = 15_000;
@@ -78,17 +83,32 @@ export function snapshot(): OutboxEntry[] {
   return entries;
 }
 
-/** What's still to be sent for this person, oldest first. */
-export function waiting(userId: string): OutboxEntry[] {
-  return entries.filter((entry) => entry.userId === userId && !entry.refused);
+/** Whether an entry is still to be sent: neither refused nor already sent. */
+export function isWaiting(entry: OutboxEntry): boolean {
+  return !entry.refused && !entry.sent;
 }
 
-/** Forget an entry: one that hasn't been sent (an undo before sending), or one the server
- * refused. Returns whether it was there. */
+/** What's still to be sent for this person, oldest first. */
+export function waiting(userId: string): OutboxEntry[] {
+  return entries.filter((entry) => entry.userId === userId && isWaiting(entry));
+}
+
+/**
+ * Forget an entry: one that hasn't been sent (an undo before sending), or one the server
+ * refused. Returns whether that settled it; an entry already sent is forgotten here too, but
+ * is on the server, so undoing it still has to go there.
+ */
 export function discard(id: string): boolean {
-  if (!entries.some((entry) => entry.id === id)) return false;
-  write(entries.filter((entry) => entry.id !== id));
-  return true;
+  const entry = entries.find((e) => e.id === id);
+  if (!entry) return false;
+  write(entries.filter((e) => e.id !== id));
+  return !entry.sent;
+}
+
+/** Let go of this person's sent entries, once the screens show what the server has. */
+export function forgetSent(userId: string): void {
+  if (!entries.some((entry) => entry.userId === userId && entry.sent)) return;
+  write(entries.filter((entry) => !(entry.userId === userId && entry.sent)));
 }
 
 function keep(entry: NewEntry): void {
@@ -141,7 +161,7 @@ async function sendWaiting(userId: string): Promise<string[][]> {
     if (result.kind === "refused") {
       write(entries.map((e) => (e.id === entry.id ? { ...e, refused: result.error.message } : e)));
     } else {
-      write(entries.filter((e) => e.id !== entry.id));
+      write(entries.map((e) => (e.id === entry.id ? { ...e, sent: true } : e)));
       refresh.push(...entry.refresh);
     }
   }
@@ -152,7 +172,8 @@ let sending: Promise<string[][]> | null = null;
 
 /**
  * Send what's waiting for this person, oldest first, stopping at the first that has to wait
- * longer; what the server refuses is marked so. Returns the query keys to refresh.
+ * longer; what the server refuses is marked so, and what it takes is marked sent (see
+ * ``forgetSent``). Returns the query keys to refresh.
  */
 export function flush(userId: string): Promise<string[][]> {
   // One at a time, so nothing is sent twice at once.
