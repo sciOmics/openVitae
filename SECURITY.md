@@ -12,7 +12,7 @@ Please don't test against servers you don't run yourself; `openvitae demo` makes
 
 ## Supported versions
 
-Fixes go into the newest release line (for example `0.5.x`) and `main`. Older lines aren't patched: upgrading is safe and keeps your data (see [Versions and upgrades](docs/VERSIONING.md)).
+Fixes go into the newest release (as a fix release, such as `2027.3.1`) and `main`. Older lines aren't patched: upgrading is safe and keeps your data (see [Versions and upgrades](docs/VERSIONING.md)).
 
 ## How openVitae protects data
 

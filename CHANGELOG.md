@@ -1,10 +1,10 @@
 # Changelog
 
-What changed in each release of openVitae, newest first. Versions follow [semantic versioning](https://semver.org); what that promises is in [Versions and upgrades](docs/VERSIONING.md). Anything you have to do when upgrading is at the top of its release, under **Before you upgrade**.
+What changed in each release of openVitae, newest first. Versions are the year and month of the release and a count (`2027.1.0`, then fixes `2027.1.1`); what they promise is in [Versions and upgrades](docs/VERSIONING.md). Anything you have to do when upgrading is at the top of its release, under **Before you upgrade**.
 
 ## Unreleased
 
-The first release, 0.1.0, is being prepared. What it holds so far:
+The first release is being prepared. What it holds so far:
 
 ### Logging
 

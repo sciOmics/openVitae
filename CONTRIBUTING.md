@@ -57,15 +57,17 @@ openVitae upgrades people's databases by itself when a new version starts (see [
 
 ## Versions and releases
 
-openVitae follows [semantic versioning](https://semver.org); what each part promises is in [Versions and upgrades](docs/VERSIONING.md). The maintainer makes releases:
+Versions are the release's year and month and a count, such as `2027.1.0` for January 2027's release and `2027.1.1` for a fix to it; what they promise is in [Versions and upgrades](docs/VERSIONING.md). Years are written in full and months without a leading zero (`2027.1.0`, never `27.01.0`): version tags and the web app's package.json don't allow leading zeros. The maintainer makes releases:
 
 1. Merge `develop` into `main` (by pull request), with the changelog's **Unreleased** section complete.
-2. On `main`: `scripts/set-version.sh 0.5.0`, move **Unreleased** under a heading for `0.5.0` with today's date, commit, and tag it: `git tag -a v0.5.0 -m "openVitae 0.5.0"`, then push the commit and the tag.
-3. CI checks that the tag matches the version, runs everything, and publishes the images `0.5.0`, `0.5` and `latest`.
+2. On `main`: `scripts/set-version.sh 2027.3.0` (this month), move **Unreleased** under a heading for `2027.3.0` with today's date, commit, and tag it: `git tag -a v2027.3.0 -m "openVitae 2027.3.0"`, then push the commit and the tag.
+3. CI checks that the tag matches the version, runs everything, and publishes the images `2027.3.0`, `2027.3` and `latest`.
 4. Write the GitHub release from the changelog's section, with anything people must do at the top.
-5. Back on `develop`, set the next version being worked toward: `scripts/set-version.sh 0.6.0.dev0`.
+5. Back on `develop`, mark it as work toward the next release: `scripts/set-version.sh 2027.4.0.dev0` (next month's; the release takes the month it actually comes out).
 
-A fix for a release line (0.5.1) is made on a branch from the tag, merged into `main` and `develop`, and released the same way.
+A fix to a release (`2027.3.1`) is made on a branch from its tag, merged into `main` and `develop`, and released the same way, keeping the release's month even if it comes out later.
+
+A change people must act on when they upgrade (a setting renamed, a feature removed) is announced under **Before you upgrade** in a release's changelog at least two months before it's made, and the old way keeps working until then.
 
 ## Licence
 
