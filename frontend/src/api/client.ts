@@ -36,6 +36,7 @@ export type RecordingFile = components["schemas"]["RecordingFile"];
 export type GarminStatus = components["schemas"]["GarminStatus"];
 export type GarminLogin = components["schemas"]["GarminLoginIn"];
 export type GarminSettings = components["schemas"]["GarminSettings"];
+export type GarminItem = GarminStatus["left_out"][number];
 export type LoadSeries = components["schemas"]["LoadSeries"];
 export type LoadDay = components["schemas"]["LoadDay"];
 export type LoadWeek = components["schemas"]["LoadWeek"];

@@ -4,9 +4,10 @@ import { useState } from "react";
 import { formatDayLabel } from "../../lib/dates";
 import { EFFORTS, effortLabel, effortWords, nextStep } from "../../lib/effort";
 import type { SetValues } from "../../lib/sets";
-import { weightStep, type DraftSet, type SetRun } from "../../lib/workoutDraft";
+import { runNote, weightStep, type DraftSet, type SetRun } from "../../lib/workoutDraft";
 import { Tick } from "../motion/Tick";
 import { SwipeToDelete } from "../SwipeToDelete";
+import { NotesText } from "../techniques/TechniqueBits";
 
 /** The columns a set's line needs: number, last time, load (if any), count, tick. */
 function columns(run: SetRun): string {
@@ -68,6 +69,7 @@ export function ExerciseCard({
   const lastTime = run.sets.some((s) => s.previous?.kind === "last");
   const previousHeading = lastTime ? "Last time" : run.sets.some((s) => s.previous) ? "Target" : "";
   const subtitle = previousLine(run);
+  const note = runNote(run.sets);
   // What to aim for, from how hard last time's sets were.
   const last = run.sets.flatMap((s) =>
     s.previous?.kind === "last" ? [{ rir: s.previous.rir ?? null, weight: s.previous.weight ?? null }] : [],
@@ -143,6 +145,7 @@ export function ExerciseCard({
           </Menu>
         </Group>
       </Group>
+      {note && <NotesText text={note} size="xs" c="dimmed" mb={8} />}
 
       <Box style={grid} aria-hidden px="var(--card-padding)" mx="calc(var(--card-padding) * -1)">
         <Text size="xs" c="dimmed" ta="center">

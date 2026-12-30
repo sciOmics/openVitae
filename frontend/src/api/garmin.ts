@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { api, unwrap, type GarminLogin, type GarminSettings, type GarminStatus } from "./client";
+import {
+  api,
+  unwrap,
+  type GarminItem,
+  type GarminLogin,
+  type GarminSettings,
+  type GarminStatus,
+} from "./client";
 
 const garminKey = ["garmin"] as const;
 
@@ -58,5 +65,26 @@ export function useUnlinkGarmin() {
   return useMutation({
     mutationFn: () => unwrap(api.DELETE("/api/v1/connections/garmin")),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: garminKey }),
+  });
+}
+
+/** Remove what was already brought in of items that are left out, one after another. */
+export function useForgetGarminItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (items: GarminItem[]) => {
+      let status: GarminStatus | undefined;
+      for (const item of items) {
+        status = await unwrap(
+          api.DELETE("/api/v1/connections/garmin/fetched/{item}", { params: { path: { item } } }),
+        );
+      }
+      return status;
+    },
+    onSuccess: (status) => {
+      if (status) queryClient.setQueryData(garminKey, status);
+      // Readings, charts and insights change with them.
+      void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== garminKey[0] });
+    },
   });
 }

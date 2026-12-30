@@ -17,7 +17,9 @@ Add your own exercises here too. An exercise you no longer use can be archived, 
 
 <img src="images/template.png" width="300" alt="Editing a template: its name, type, rotation group and sets in order">
 
-**Workouts → New template** creates one. A template is a list of sets, done top to bottom: **each line is one set**. For three sets of bench press, add bench press three times. Each line can carry a target: repetitions or a time, a weight (in kilograms or pounds) or a level, and a note.
+**Workouts → New template** creates one. A template is a list of sets, done top to bottom: **each line is one set**. For three sets of bench press, add bench press three times. Each line can carry a target: repetitions or a time, a weight (in kilograms or pounds) or a level.
+
+A line can also have a **note**: how to set up, a cue to remember, or a link to a video. Choose **Add a note** in the line's menu. It's shown under the exercise's name while you do it, in the list and when you follow along, with links you can tap. A note on any of an exercise's sets shows once for all of them, so one on the first set is enough; **Duplicate** copies it anyway. Notes stay with the template and aren't saved into your logged sets.
 
 The **rotation group** lets templates take turns. Put "Upper" and "Lower" in the same group, and the one you did least recently is marked **Up next**. The big **Start** button on Home always starts it.
 

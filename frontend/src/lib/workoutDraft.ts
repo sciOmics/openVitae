@@ -27,6 +27,8 @@ export type DraftSet = {
   previous?: Previous | null;
   /** How hard it was, as reps left in the tank (0 is failure, 4 is four or more), if rated. */
   rir?: number | null;
+  /** The template line's note, shown while doing it: a cue, how to set up, a video. */
+  note?: string | null;
 };
 
 /** What a set was last time, or what the template asks for. */
@@ -168,6 +170,7 @@ export function draftFromPrefill(
         done: false,
         hint: hintFor(p),
         previous: previousOf(p, unit),
+        note: p.notes,
       };
     }),
   };
@@ -255,6 +258,12 @@ export function draftFromWorkout(
 
 /** A run of sets in a row of the same exercise, shown together; ``start`` is the first's index. */
 export type SetRun = { exercise: DraftExercise; start: number; sets: DraftSet[] };
+
+/** The notes of a run's sets, each once (a template's sets of one exercise often share one). */
+export function runNote(sets: DraftSet[]): string | null {
+  const notes = [...new Set(sets.map((set) => set.note?.trim()).filter(Boolean))];
+  return notes.length > 0 ? notes.join("\n") : null;
+}
 
 /** The sets as runs of one exercise each. A superset (A, B, A, B) stays in its order. */
 export function setRuns(sets: DraftSet[]): SetRun[] {

@@ -150,6 +150,18 @@ def test_templates_keep_order_and_line_identity_when_edited(owner_client: TestCl
     assert clash.status_code == 409
 
 
+def test_a_template_line_note_reaches_the_workout(owner_client: TestClient):
+    note = "Feet shoulder-width, bar on the traps. https://www.youtube.com/watch?v=ultWZbUMPL8 " * 5
+    template = make_template(owner_client, "Lower B", [("Back squat", {"reps": 5, "notes": note})])
+    assert template["items"][0]["notes"] == note
+    [line] = owner_client.get(f"/api/v1/templates/{template['id']}/prefill").json()["sets"]
+    assert line["notes"] == note
+
+    squat = template["items"][0]["exercise"]["id"]
+    too_long = {"name": "Lower C", "items": [{"exercise_id": squat, "notes": "x" * 501}]}
+    assert owner_client.post("/api/v1/templates", json=too_long).status_code == 422
+
+
 def test_rotation_suggests_the_least_recent_template(owner_client: TestClient):
     group = {"rotation_group": "Upper"}
     one = make_template(owner_client, "Upper A", UPPER_A, **group)
