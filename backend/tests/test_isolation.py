@@ -139,6 +139,8 @@ def test_nobody_reaches_anyone_elses_records(two_people):
             continue  # lists are read below; people are the owner's (tested in test_people)
         if params == ["key"]:
             candidates = [{"key": key} for key in keys]
+        elif params == ["item"]:  # what Garmin brings in: one's own, by name
+            candidates = [{"item": "stress"}, {"item": "race_predictions"}]
         elif params == ["barcode"]:
             candidates = [{"barcode": "4006381333931"}, {"barcode": "5000112637922"}]
         elif len(params) == 2:  # a record of the second person's, and one of the first's in it

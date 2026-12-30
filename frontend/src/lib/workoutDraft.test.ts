@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Exercise, PrefillSet, WorkoutTemplate } from "../api/client";
-import { draftFromPrefill, setRuns, workoutPayload } from "./workoutDraft";
+import { draftFromPrefill, runNote, setRuns, workoutPayload } from "./workoutDraft";
 
 const bench: Exercise = {
   id: "ex-bench",
@@ -113,5 +113,15 @@ describe("workout drafts", () => {
       ["ex-hang", 2, 1],
       ["ex-bench", 3, 1],
     ]);
+  });
+
+  it("shows a template's note once for its exercise's sets, and doesn't save it with them", () => {
+    const cue = { ...prefill[0], notes: "Elbows at 45°. https://youtu.be/abcdefghijk" };
+    const draft = draftFromPrefill(template, [cue, prefill[0], cue, prefill[1]], "kg");
+    const [benches, hang] = setRuns(draft.sets);
+    expect(runNote(benches.sets)).toBe("Elbows at 45°. https://youtu.be/abcdefghijk");
+    expect(runNote(hang.sets)).toBeNull();
+    draft.sets[0].done = true;
+    expect(workoutPayload(draft).sets[0]).not.toHaveProperty("notes", cue.notes);
   });
 });

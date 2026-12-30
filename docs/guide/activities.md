@@ -58,6 +58,8 @@ From then on, about once an hour (or when you tap **Sync now**), openVitae fetch
 - which shoes you picked for an activity in Garmin Connect, when your gear here has that name or alias;
 - once a day, Garmin's **training status** (Productive, Maintaining, Overreaching…) and its **race predictions**, shown beside openVitae's own on **Load and recovery** and **Running**.
 
+Under **Daily numbers** you can untick anything you don't want, such as stress or Body Battery, and the same for Garmin's training status and race predictions. What's unticked isn't fetched any more. Whatever already came in stays until you choose **Remove what's already in**, which deletes only what came from Garmin: readings you entered yourself stay. Tick one again and it comes in from the next sync; fetch history to fill in the days before.
+
 A new link fetches the last 30 days. To go further back, pick a day under **Fetch history since**, and a batch arrives at each sync.
 
 Garmin offers no official access for individuals, so this uses the same sign-in as Garmin's own app. If Garmin changes something and syncing stops, the card says so. Files exported from Garmin Connect can always be imported instead.

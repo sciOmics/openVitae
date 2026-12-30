@@ -8505,6 +8505,63 @@
         }
       }
     },
+    "/api/v1/connections/garmin/fetched/{item}": {
+      "delete": {
+        "tags": [
+          "connections"
+        ],
+        "summary": "Forget Garmin Item",
+        "description": "Remove what was already brought in of one item, such as stress readings, once it's left\nout (so the next sync doesn't bring it back). Readings you entered yourself stay.",
+        "operationId": "forget_garmin_item_api_v1_connections_garmin_fetched__item__delete",
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "resting_hr",
+                "hrv",
+                "sleep_duration",
+                "sleep_score",
+                "steps",
+                "energy_out",
+                "stress",
+                "body_battery",
+                "vo2max",
+                "training_readiness",
+                "training_status",
+                "race_predictions"
+              ],
+              "type": "string",
+              "title": "Item"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarminStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "tags": [
@@ -14514,6 +14571,35 @@
             ],
             "title": "Sync Wellness"
           },
+          "left_out": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "resting_hr",
+                    "hrv",
+                    "sleep_duration",
+                    "sleep_score",
+                    "steps",
+                    "energy_out",
+                    "stress",
+                    "body_battery",
+                    "vo2max",
+                    "training_readiness",
+                    "training_status",
+                    "race_predictions"
+                  ]
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Out"
+          },
           "history_from": {
             "anyOf": [
               {
@@ -14563,6 +14649,34 @@
             "type": "boolean",
             "title": "Sync Wellness",
             "default": true
+          },
+          "left_out": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "resting_hr",
+                "hrv",
+                "sleep_duration",
+                "sleep_score",
+                "steps",
+                "energy_out",
+                "stress",
+                "body_battery",
+                "vo2max",
+                "training_readiness",
+                "training_status",
+                "race_predictions"
+              ]
+            },
+            "type": "array",
+            "title": "Left Out"
+          },
+          "fetched": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Fetched"
           },
           "syncing": {
             "type": "boolean",
@@ -14688,6 +14802,8 @@
           "account_name",
           "sync_activities",
           "sync_wellness",
+          "left_out",
+          "fetched",
           "syncing",
           "last_sync_at",
           "last_attempt_at",
@@ -25518,7 +25634,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 200
+                "maxLength": 500
               },
               {
                 "type": "null"

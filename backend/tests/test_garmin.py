@@ -507,3 +507,69 @@ def test_training_status_and_race_predictions_once_a_day(client: TestClient, fak
 def test_reading_the_training_status(entry, status):
     data = {"mostRecentTrainingStatus": {"latestTrainingStatusData": {"1": entry}}}
     assert garmin_sync.training_status(data) == status
+
+
+def test_leaving_out_what_isnt_wanted(client: TestClient, fake):
+    fake.add_day(TODAY)
+    fake.status = {
+        "mostRecentTrainingStatus": {"latestTrainingStatusData": {"1": {"trainingStatus": 4}}}
+    }
+    status = link(client)
+    assert status["left_out"] == [] and status["fetched"]["steps"] == 1
+    assert status["fetched"]["training_status"] == 1
+
+    # Nothing can be removed while it's still brought in: the next sync would fetch it again.
+    assert client.delete(f"{BASE}/fetched/steps").status_code == 409
+
+    status = client.patch(BASE, json={"left_out": ["training_status", "steps", "hrv"]}).json()
+    assert status["left_out"] == ["hrv", "steps", "training_status"]  # in a fixed order
+    # Kept until removed, but a left-out training status isn't shown.
+    assert readings(client, "steps") == {TODAY.isoformat(): 9120}
+    assert client.get("/api/v1/insights/garmin").json()["training_status"] is None
+
+    status = client.delete(f"{BASE}/fetched/steps").json()
+    assert "steps" not in status["fetched"] and status["fetched"]["resting_hr"] == 1
+    assert readings(client, "steps") == {}
+    assert (
+        client.delete(f"{BASE}/fetched/training_status").json()["fetched"].get("training_status")
+        is None
+    )
+
+    # Readings typed in yourself stay.
+    response = client.post(
+        "/api/v1/measurements",
+        json=[{"metric": "hrv", "value": 60, "date": (TODAY - dt.timedelta(days=40)).isoformat()}],
+    )
+    assert response.status_code == 201, response.text
+    client.delete(f"{BASE}/fetched/hrv")
+    assert readings(client, "hrv") == {(TODAY - dt.timedelta(days=40)).isoformat(): 60}
+
+    # And what's left out isn't brought back in.
+    fake.add_day(TODAY, resting=49)
+    sync(client)
+    assert readings(client, "steps") == {}
+    assert readings(client, "resting_hr")[TODAY.isoformat()] == 49
+
+    assert client.patch(BASE, json={"left_out": ["nonsense"]}).status_code == 422
+    assert client.delete(f"{BASE}/fetched/nonsense").status_code == 422
+
+
+def test_left_out_numbers_are_not_asked_for():
+    class Counting(FakeGarmin):
+        def __init__(self) -> None:
+            super().__init__()
+            self.asked: list[str] = []
+
+        def sleep(self, day):
+            self.asked.append("sleep")
+            return super().sleep(day)
+
+        def hrv(self, day):
+            self.asked.append("hrv")
+            return super().hrv(day)
+
+    garmin = Counting()
+    garmin.add_day(TODAY)
+    values = garmin_sync.day_values(garmin, TODAY, ["sleep_duration", "sleep_score", "stress"])
+    assert garmin.asked == ["hrv"]
+    assert "sleep_duration" not in values and values["hrv"] == 47 and values["steps"] == 9120

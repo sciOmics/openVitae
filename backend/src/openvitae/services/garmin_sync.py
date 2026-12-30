@@ -13,13 +13,13 @@ import logging
 import threading
 import uuid
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, get_args
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from openvitae.api.profile import get_profile, hidden_features
@@ -310,29 +310,54 @@ def _vo2max(data: Any) -> float | None:
     return None
 
 
-def day_values(session: GarminSession, day: dt.date) -> dict[str, float]:
-    """One day's numbers, by metric key. Garmin uses negative values for "not enough data"."""
-    summary = session.daily_summary(day)
-    sleep = (session.sleep(day) or {}).get("dailySleepDTO") or {}
-    hrv = ((session.hrv(day) or {}).get("hrvSummary")) or {}
-    sleep_scores = (sleep.get("sleepScores") or {}).get("overall") or {}
-    values: dict[str, float | None] = {
-        "resting_hr": _number(summary.get("restingHeartRate")),
-        "steps": _number(summary.get("totalSteps")),
-        "energy_out": _number(summary.get("totalKilocalories")),
-        "stress": _number(summary.get("averageStressLevel")),
-        "body_battery": _number(summary.get("bodyBatteryHighestValue")),
-        "hrv": _number(hrv.get("lastNightAvg")),
-        "sleep_score": _number(sleep_scores.get("value")),
-        "training_readiness": _readiness(session.training_readiness(day)),
-        "vo2max": _vo2max(session.max_metrics(day)),
-    }
-    seconds = _number(sleep.get("sleepTimeSeconds"))
-    values["sleep_duration"] = seconds / 3600 if seconds else None
+# What can be brought in, each of which can be left out (Connection.left_out): the daily
+# numbers, by metric key, and what Garmin says about your training.
+GarminItem = Literal[
+    "resting_hr", "hrv", "sleep_duration", "sleep_score", "steps", "energy_out", "stress",
+    "body_battery", "vo2max", "training_readiness", "training_status", "race_predictions",
+]  # fmt: skip
+GARMIN_ITEMS: tuple[str, ...] = get_args(GarminItem)
+DAILY_METRICS = GARMIN_ITEMS[:-2]
+
+# Which of Garmin's answers each daily number comes from, so one that's left out isn't asked.
+_SUMMARY = {"resting_hr", "steps", "energy_out", "stress", "body_battery"}
+
+
+def day_values(
+    session: GarminSession, day: dt.date, left_out: Collection[str] = ()
+) -> dict[str, float]:
+    """One day's numbers, by metric key, without those left out. Garmin uses negative values
+    for "not enough data"."""
+    wanted = set(DAILY_METRICS) - set(left_out)
+    values: dict[str, float | None] = {}
+    if wanted & _SUMMARY:
+        summary = session.daily_summary(day)
+        values |= {
+            "resting_hr": _number(summary.get("restingHeartRate")),
+            "steps": _number(summary.get("totalSteps")),
+            "energy_out": _number(summary.get("totalKilocalories")),
+            "stress": _number(summary.get("averageStressLevel")),
+            "body_battery": _number(summary.get("bodyBatteryHighestValue")),
+        }
+    if wanted & {"sleep_duration", "sleep_score"}:
+        sleep = (session.sleep(day) or {}).get("dailySleepDTO") or {}
+        sleep_scores = (sleep.get("sleepScores") or {}).get("overall") or {}
+        seconds = _number(sleep.get("sleepTimeSeconds"))
+        values["sleep_score"] = _number(sleep_scores.get("value"))
+        values["sleep_duration"] = seconds / 3600 if seconds else None
+    if "hrv" in wanted:
+        values["hrv"] = _number(
+            ((session.hrv(day) or {}).get("hrvSummary") or {}).get("lastNightAvg")
+        )
+    if "training_readiness" in wanted:
+        values["training_readiness"] = _readiness(session.training_readiness(day))
+    if "vo2max" in wanted:
+        values["vo2max"] = _vo2max(session.max_metrics(day))
     return {
         key: value
         for key, value in values.items()
-        if value is not None
+        if key in wanted
+        and value is not None
         and value > 0
         and METRICS[key].min_value <= value <= METRICS[key].max_value
     }
@@ -385,14 +410,19 @@ def race_predictions(data: Any) -> dict[str, float]:
 def _sync_status(
     db: Session, connection: Connection, session: GarminSession, today: dt.date
 ) -> None:
-    """Training status and race predictions, once a day."""
+    """Training status and race predictions, once a day, unless they're left out."""
     if connection.status_checked_on == today:
         return
-    status = training_status(session.training_status(today))
+    left_out = set(connection.left_out or ())
+    status = (
+        None if "training_status" in left_out else training_status(session.training_status(today))
+    )
     if status is not None:
         connection.training_status = status
         connection.training_status_on = today
-    predictions = race_predictions(session.race_predictions())
+    predictions = (
+        {} if "race_predictions" in left_out else race_predictions(session.race_predictions())
+    )
     if predictions:
         connection.race_predictions = predictions
         connection.predictions_on = today
@@ -411,6 +441,42 @@ def drop_watch_readings(db: Session, user_id: uuid.UUID, metric: str, day: dt.da
             Measurement.source == PROVIDER,
         )
     )
+
+
+def fetched_counts(db: Session, connection: Connection) -> dict[str, int]:
+    """How much has been brought in of each item: days of readings for a daily number, 1 for
+    a training status or race predictions that are kept."""
+    rows = db.execute(
+        select(Measurement.metric, func.count())
+        .where(
+            Measurement.user_id == connection.user_id,
+            Measurement.source == PROVIDER,
+            Measurement.metric.in_(DAILY_METRICS),
+        )
+        .group_by(Measurement.metric)
+    )
+    counts: dict[str, int] = {metric: count for metric, count in rows}
+    if connection.training_status is not None:
+        counts["training_status"] = 1
+    if connection.race_predictions:
+        counts["race_predictions"] = 1
+    return counts
+
+
+def forget(db: Session, connection: Connection, item: str) -> None:
+    """Remove what was brought in of one item. Readings you entered yourself stay."""
+    if item == "training_status":
+        connection.training_status = connection.training_status_on = None
+    elif item == "race_predictions":
+        connection.race_predictions = connection.predictions_on = None
+    else:
+        db.execute(
+            delete(Measurement).where(
+                Measurement.user_id == connection.user_id,
+                Measurement.source == PROVIDER,
+                Measurement.metric == item,
+            )
+        )
 
 
 def _save_day(db: Session, user: User, day: dt.date, values: dict[str, float]) -> None:
@@ -465,7 +531,7 @@ def _sync_wellness(
         first = min(connection.wellness_until - dt.timedelta(days=RECENT_DAYS - 1), today)
     day = first
     while day <= today and report.days < DAYS_PER_RUN:
-        _save_day(db, user, day, day_values(session, day))
+        _save_day(db, user, day, day_values(session, day, connection.left_out or ()))
         connection.wellness_until = day
         db.commit()
         report.days += 1
@@ -480,7 +546,7 @@ def _sync_wellness_history(
         return
     day = until - dt.timedelta(days=1)
     while day >= connection.history_from and report.days < DAYS_PER_RUN:
-        _save_day(db, user, day, day_values(session, day))
+        _save_day(db, user, day, day_values(session, day, connection.left_out or ()))
         connection.wellness_history_to = day
         db.commit()
         report.days += 1

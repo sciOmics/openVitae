@@ -2658,6 +2658,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/garmin/fetched/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget Garmin Item
+         * @description Remove what was already brought in of one item, such as stress readings, once it's left
+         *     out (so the next sync doesn't bring it back). Readings you entered yourself stay.
+         */
+        delete: operations["forget_garmin_item_api_v1_connections_garmin_fetched__item__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -4412,6 +4433,8 @@ export interface components {
             sync_activities?: boolean | null;
             /** Sync Wellness */
             sync_wellness?: boolean | null;
+            /** Left Out */
+            left_out?: ("resting_hr" | "hrv" | "sleep_duration" | "sleep_score" | "steps" | "energy_out" | "stress" | "body_battery" | "vo2max" | "training_readiness" | "training_status" | "race_predictions")[] | null;
             /** History From */
             history_from?: string | null;
         };
@@ -4434,6 +4457,12 @@ export interface components {
              * @default true
              */
             sync_wellness: boolean;
+            /** Left Out */
+            left_out: ("resting_hr" | "hrv" | "sleep_duration" | "sleep_score" | "steps" | "energy_out" | "stress" | "body_battery" | "vo2max" | "training_readiness" | "training_status" | "race_predictions")[];
+            /** Fetched */
+            fetched: {
+                [key: string]: number;
+            };
             /**
              * Syncing
              * @default false
@@ -13911,6 +13940,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GarminStatus"];
+                };
+            };
+        };
+    };
+    forget_garmin_item_api_v1_connections_garmin_fetched__item__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: "resting_hr" | "hrv" | "sleep_duration" | "sleep_score" | "steps" | "energy_out" | "stress" | "body_battery" | "vo2max" | "training_readiness" | "training_status" | "race_predictions";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GarminStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

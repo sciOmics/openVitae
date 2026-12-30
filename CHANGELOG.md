@@ -9,7 +9,7 @@ The first release is being prepared. What it holds so far:
 ### Logging
 
 - Activities by hand or from recordings (FIT, GPX, TCX, and .zip exports), matched with what was logged by hand, with laps, routes drawn without a map service, splits, heart-rate zones, weather and gear.
-- Strength workouts from templates, with an effort for each set and a suggestion for next time; routines followed step by step; sets from a watch's recording.
+- Strength workouts from templates (with notes on their exercises, such as a cue or a video link), an effort for each set and a suggestion for next time; routines followed step by step; sets from a watch's recording.
 - Body measurements, supplements with barcodes, symptoms and a journal, fuel for long sessions.
 - Food: foods, recipes, saved meals, barcodes (Open Food Facts) and USDA search, the same as yesterday, several foods at once, meal photos, and an energy balance against the weight trend.
 - Martial arts: techniques, class plans, rounds, sparring and drilling time, belts with stripes.
@@ -22,7 +22,7 @@ The first release is being prepared. What it holds so far:
 
 ### Connections
 
-- Garmin Connect: activities, daily numbers (sleep, HRV, resting heart rate, Body Battery and more), shoes, strength sets, training status and race predictions.
+- Garmin Connect: activities, daily numbers (sleep, HRV, resting heart rate, Body Battery and more, each of which can be left out), shoes, strength sets, training status and race predictions.
 - A coach with the language model you choose (local or hosted), which only sees what you allow and asks first if you say so: questions, notes and photos into records, plan drafts and a weekly review.
 - Notifications through the app itself, ntfy or Apprise; access tokens for scripts and assistants over MCP.
 

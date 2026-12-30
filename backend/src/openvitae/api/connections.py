@@ -24,9 +24,13 @@ from openvitae.services.garmin import (
 )
 from openvitae.services.garmin_sync import (
     FIRST_DAYS,
+    GARMIN_ITEMS,
     PROVIDER,
     RECENT_DAYS,
+    GarminItem,
     claim,
+    fetched_counts,
+    forget,
     is_syncing,
     run_sync,
 )
@@ -43,6 +47,10 @@ class GarminStatus(BaseModel):
     account_name: str | None = None
     sync_activities: bool = True
     sync_wellness: bool = True
+    # What isn't brought in (see GarminItem), and how much of each item is already in: days of
+    # readings for a daily number, 1 for a training status or race predictions kept.
+    left_out: list[GarminItem] = Field(default_factory=list)
+    fetched: dict[str, int] = Field(default_factory=dict)
     syncing: bool = False
     last_sync_at: dt.datetime | None = None
     last_attempt_at: dt.datetime | None = None
@@ -72,6 +80,7 @@ class GarminSettings(BaseModel):
 
     sync_activities: bool | None = None
     sync_wellness: bool | None = None
+    left_out: Annotated[list[GarminItem], Field(max_length=len(GARMIN_ITEMS))] | None = None
     history_from: dt.date | None = None
 
 
@@ -97,6 +106,8 @@ def _status(request: Request, db: Session, user: User) -> GarminStatus:
         account_name=connection.account_name,
         sync_activities=connection.sync_activities,
         sync_wellness=connection.sync_wellness,
+        left_out=[item for item in GARMIN_ITEMS if item in (connection.left_out or ())],
+        fetched=fetched_counts(db, connection),
         syncing=is_syncing(user.id),
         last_sync_at=connection.last_sync_at,
         last_attempt_at=connection.last_attempt_at,
@@ -223,6 +234,8 @@ def update_garmin(
     for name in ("sync_activities", "sync_wellness"):
         if changes.get(name) is not None:
             setattr(connection, name, changes[name])
+    if changes.get("left_out") is not None:
+        connection.left_out = [item for item in GARMIN_ITEMS if item in changes["left_out"]]
     if "history_from" in changes:
         start = changes["history_from"]
         today = dt.datetime.now(ZoneInfo(get_profile(db, user).timezone)).date()
@@ -231,6 +244,24 @@ def update_garmin(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Pick a day in the past"
             )
         connection.history_from = start
+    db.commit()
+    return _status(request, db, user)
+
+
+@router.delete("/fetched/{item}")
+def forget_garmin_item(
+    item: GarminItem, request: Request, user: CurrentUser, db: DbSession
+) -> GarminStatus:
+    """Remove what was already brought in of one item, such as stress readings, once it's left
+    out (so the next sync doesn't bring it back). Readings you entered yourself stay."""
+    connection = _connection(db, user)
+    if connection is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Garmin Connect isn't linked")
+    if item not in (connection.left_out or ()):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Leave it out first, or the next sync brings it back"
+        )
+    forget(db, connection, item)
     db.commit()
     return _status(request, db, user)
 

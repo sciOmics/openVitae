@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey, utcnow
@@ -24,6 +24,9 @@ class Connection(UUIDPrimaryKey, Timestamps, Base):
     status: Mapped[str] = mapped_column(String(20), default="connected")
     sync_activities: Mapped[bool] = mapped_column(default=True)
     sync_wellness: Mapped[bool] = mapped_column(default=True)
+    # What not to bring in: daily numbers by metric key, "training_status", "race_predictions"
+    # (see services/garmin_sync.py). Anything not listed is brought in, new kinds included.
+    left_out: Mapped[list[str]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
 
     last_sync_at: Mapped[datetime | None]  # last sync that finished without an error
     last_attempt_at: Mapped[datetime | None]

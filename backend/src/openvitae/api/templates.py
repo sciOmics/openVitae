@@ -22,7 +22,6 @@ from openvitae.api.strength_fields import (
     MassUnit,
     Reps,
     SetMetres,
-    SetNote,
     SetSeconds,
 )
 from openvitae.ids import uuid7
@@ -32,6 +31,8 @@ router = APIRouter(prefix="/templates", tags=["strength"], dependencies=[UserCat
 
 Name = Annotated[str, Field(min_length=1, max_length=100)]
 Notes = Annotated[str, Field(max_length=2000)]
+# A line's note, shown while doing it: a cue, how to set up, a link to a video.
+LineNote = Annotated[str, Field(max_length=500)]
 
 # Values a template line, a pre-filled set and a logged set have in common.
 SET_VALUES = ("reps", "duration_s", "distance_m", "load_kg", "load_unit", "implements", "level")
@@ -50,7 +51,7 @@ class TemplateItemIn(BaseModel):
     load_unit: MassUnit | None = None
     implements: Implements | None = None
     level: Level | None = None
-    notes: SetNote | None = None
+    notes: LineNote | None = None
 
 
 class TemplateIn(BaseModel):

@@ -2,8 +2,10 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Group,
   PasswordInput,
+  SimpleGrid,
   Skeleton,
   Stack,
   Switch,
@@ -13,8 +15,9 @@ import {
 import { useForm } from "@mantine/form";
 import { IconRefresh } from "@tabler/icons-react";
 import { useState } from "react";
-import type { GarminStatus } from "../../api/client";
+import type { GarminItem, GarminStatus } from "../../api/client";
 import {
+  useForgetGarminItems,
   useGarmin,
   useGarminCode,
   useGarminLogin,
@@ -152,6 +155,112 @@ function History({ status }: { status: GarminStatus }) {
   );
 }
 
+// What Garmin can bring in, each of which can be left out.
+const DAILY_ITEMS: [GarminItem, string][] = [
+  ["resting_hr", "Resting heart rate"],
+  ["hrv", "HRV"],
+  ["sleep_duration", "Sleep"],
+  ["sleep_score", "Sleep score"],
+  ["steps", "Steps"],
+  ["energy_out", "Energy burned"],
+  ["stress", "Stress"],
+  ["body_battery", "Body Battery"],
+  ["vo2max", "VO2 max"],
+  ["training_readiness", "Readiness"],
+];
+const TRAINING_ITEMS: [GarminItem, string][] = [
+  ["training_status", "Training status"],
+  ["race_predictions", "Race predictions"],
+];
+const ITEM_LABELS = new Map([...DAILY_ITEMS, ...TRAINING_ITEMS]);
+
+/** "Stress (412 days)", or just "Training status" for something kept as one. */
+function keptLabel(item: GarminItem, count: number): string {
+  const label = ITEM_LABELS.get(item) ?? item;
+  if (item === "training_status" || item === "race_predictions") return label;
+  return `${label} (${count} ${count === 1 ? "day" : "days"})`;
+}
+
+/** Which daily numbers, and what about your training, to bring in. */
+function Choices({ status }: { status: GarminStatus }) {
+  const update = useUpdateGarmin();
+  const forget = useForgetGarminItems();
+  // Kept here as well, so quick taps in a row each build on the last.
+  const [leftOut, setLeftOut] = useState<GarminItem[]>(status.left_out);
+  const [confirming, setConfirming] = useState(false);
+  const kept = status.left_out.filter((item) => (status.fetched[item] ?? 0) > 0);
+
+  function toggle(item: GarminItem, bringIn: boolean) {
+    const next = bringIn ? leftOut.filter((i) => i !== item) : [...leftOut, item];
+    setLeftOut(next);
+    update.mutate({ left_out: next });
+  }
+
+  function boxes(items: [GarminItem, string][]) {
+    return (
+      <SimpleGrid cols={2} spacing="xs" verticalSpacing={8}>
+        {items.map(([item, label]) => (
+          <Checkbox
+            key={item}
+            label={label}
+            checked={!leftOut.includes(item)}
+            onChange={(event) => toggle(item, event.currentTarget.checked)}
+          />
+        ))}
+      </SimpleGrid>
+    );
+  }
+
+  return (
+    <Stack gap={8} pl="xl" role="group" aria-label="What to bring in">
+      <Text size="sm" c="dimmed">
+        Untick what you don't want. Something you turn back on comes in from then on; fetch
+        history below to fill in the days before.
+      </Text>
+      {boxes(DAILY_ITEMS)}
+      <Text size="sm" fw={500} mt={4}>
+        About your training
+      </Text>
+      {boxes(TRAINING_ITEMS)}
+      {update.isError && <Alert color="red">{update.error.message}</Alert>}
+      {kept.length > 0 && (
+        <Stack gap={6} mt={4}>
+          <Text size="sm">
+            Left out, but already brought in: {kept.map((i) => keptLabel(i, status.fetched[i] ?? 0)).join(", ")}.
+            It stays until you remove it; readings you entered yourself always stay.
+          </Text>
+          {forget.isError && <Alert color="red">{forget.error.message}</Alert>}
+          {confirming ? (
+            <Group gap="xs">
+              <Button
+                color="red"
+                size="xs"
+                loading={forget.isPending}
+                onClick={() => forget.mutate(kept, { onSuccess: () => setConfirming(false) })}
+              >
+                Remove {kept.length === 1 ? "it" : "them"}
+              </Button>
+              <Button size="xs" variant="default" onClick={() => setConfirming(false)}>
+                Keep
+              </Button>
+            </Group>
+          ) : (
+            <Button
+              size="xs"
+              variant="subtle"
+              color="red"
+              style={{ alignSelf: "flex-start" }}
+              onClick={() => setConfirming(true)}
+            >
+              Remove what's already in
+            </Button>
+          )}
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
 function Linked({ status }: { status: GarminStatus }) {
   const sync = useGarminSync();
   const update = useUpdateGarmin();
@@ -189,10 +298,11 @@ function Linked({ status }: { status: GarminStatus }) {
       />
       <Switch
         label="Daily numbers"
-        description="Resting heart rate, HRV, sleep, steps, stress, Body Battery, VO2 max, readiness"
+        description="Resting heart rate, HRV, sleep, steps, stress, Body Battery, VO2 max, readiness, and what Garmin says about your training"
         checked={status.sync_wellness}
         onChange={(event) => update.mutate({ sync_wellness: event.currentTarget.checked })}
       />
+      {status.sync_wellness && <Choices status={status} />}
       <History key={status.history_from ?? "none"} status={status} />
       {confirmUnlink ? (
         <Group gap="xs">
