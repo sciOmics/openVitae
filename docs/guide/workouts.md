@@ -65,7 +65,7 @@ There are two ways to work through a workout:
 - **All sets:** every set on one screen, to fill in in any order.
 - **Follow along:** one set at a time, with a countdown for timed sets (left then right for sets done on each side) and an optional sound.
 
-When you're done, choose an effort from 1 (very easy) to 10 (all out), add a note if you like, and tap **Finish workout**. Sets you didn't mark done are left out; openVitae asks first. **Discard** throws the workout away. If the workout beat any of your bests, its page says which, one per exercise.
+When you're done, choose an effort from 1 (very easy) to 10 (all out), add a note if you like, and tap **Finish workout**. Sets you didn't mark done are left out; openVitae asks first. To stop without saving, tap **Cancel** at the top of the workout; openVitae asks first, then throws it away. A workout you left without finishing waits on the Workouts screen, with **Resume** and **Cancel**. If the workout beat any of your bests, its page says which, one per exercise.
 
 ### Without a connection
 

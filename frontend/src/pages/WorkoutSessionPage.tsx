@@ -19,6 +19,7 @@ import { Navigate, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
 import { useReplaceSets, useSaveWorkout } from "../api/strength";
 import { RpePicker } from "../components/activities/RpePicker";
+import { CancelWorkoutSheet } from "../components/strength/CancelWorkoutSheet";
 import { ExerciseCard } from "../components/strength/ExerciseCard";
 import { ExercisePicker } from "../components/strength/ExercisePicker";
 import { FollowAlong } from "../components/strength/FollowAlong";
@@ -221,7 +222,20 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
     <Container size="sm" p={0} pb={180}>
       <Stack>
         <Stack gap={4}>
-          <Title order={2}>{mode === "new" ? draft.title : `Edit sets: ${draft.title}`}</Title>
+          <Group justify="space-between" wrap="nowrap" align="flex-start">
+            <Title order={2}>{mode === "new" ? draft.title : `Edit sets: ${draft.title}`}</Title>
+            <Button
+              variant="subtle"
+              color="gray"
+              size="compact-md"
+              mt={4}
+              style={{ flexShrink: 0 }}
+              aria-label={mode === "new" ? "Cancel workout" : "Discard changes"}
+              onClick={() => setConfirming("discard")}
+            >
+              Cancel
+            </Button>
+          </Group>
           {mode === "new" && (
             <Text size="sm" c="dimmed">
               Started{" "}
@@ -290,22 +304,6 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
           </>
         )}
 
-        {confirming === "discard" && (
-          <Alert color="red" title={mode === "new" ? "Discard this workout?" : "Discard these changes?"}>
-            Nothing will be saved.
-            <Group gap="xs" mt="xs">
-              <Button size="xs" color="red" onClick={discard}>
-                Discard
-              </Button>
-              <Button size="xs" variant="default" onClick={() => setConfirming(null)}>
-                Keep it
-              </Button>
-            </Group>
-          </Alert>
-        )}
-        <Button variant="subtle" color="red" onClick={() => setConfirming("discard")} style={{ alignSelf: "flex-start" }}>
-          Discard
-        </Button>
       </Stack>
 
       {/* In place of the tab bar, which a workout hides: the rest timer, and Finish. */}
@@ -346,6 +344,12 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
         </Stack>
       </Affix>
 
+      <CancelWorkoutSheet
+        draft={draft}
+        opened={confirming === "discard"}
+        onClose={() => setConfirming(null)}
+        onConfirm={discard}
+      />
       <ExercisePicker
         opened={picking}
         profileUnit={units.lifting}
