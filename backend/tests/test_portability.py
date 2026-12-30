@@ -7,6 +7,7 @@ import zipfile
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from openvitae.main import create_app
 from openvitae.models import Activity, Exercise, StrengthSet, User
@@ -339,6 +340,10 @@ def test_unknown_files_are_refused(owner_client: TestClient):
     assert upload(owner_client, "broken.zip", b"not a zip").status_code == 422
 
 
+def owner_id(db) -> uuid.UUID:
+    return db.scalar(select(User.id).where(User.username == "owner"))
+
+
 def test_an_import_cannot_touch_another_accounts_records(owner_client: TestClient):
     seed_everything(owner_client)
     with owner_client.app.state.session_factory() as db:
@@ -365,9 +370,17 @@ def test_an_import_cannot_touch_another_accounts_records(owner_client: TestClien
 
     rows = read_csv(export(owner_client), "strength_sets.csv")
     rows[0]["id"] = their_set
+    rows[0]["reps"] = "99"
     result = upload(owner_client, "strength_sets.csv", write_csv(rows)).json()
-    assert result["applied"] is False
-    assert "another account" in result["errors"][0]["message"]
+    # The row becomes one of this account's own, under an id of its own, and nothing says
+    # the other account's record exists.
+    assert result["applied"] is True, result
+    assert not any("another account" in e["message"] for e in result["errors"])
+    with owner_client.app.state.session_factory() as db:
+        kept = db.get(StrengthSet, uuid.UUID(their_set))
+        assert (kept.activity_id, kept.reps) == (activity.id, 5)
+        mine = db.get(StrengthSet, uuid.uuid5(owner_id(db), their_set))
+        assert mine is not None and mine.reps == 99
 
 
 def test_a_zip_that_unpacks_too_far_is_refused(owner_client: TestClient, monkeypatch):

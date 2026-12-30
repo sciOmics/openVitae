@@ -3,12 +3,15 @@ your devices), which ones, and what has been sent."""
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import JSON, ForeignKey, String, Text, false
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey, utcnow
+
+if TYPE_CHECKING:
+    from openvitae.models.user import User
 
 
 class NotificationSettings(Timestamps, Base):
@@ -17,6 +20,8 @@ class NotificationSettings(Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    # Loaded with it, so whether its addresses may be local is known where it's used.
+    user: Mapped["User"] = relationship(lazy="joined")
     # ntfy, apprise, or app: none of those, only the devices with the app's own (PushDevice).
     channel: Mapped[str] = mapped_column(String(10), default="ntfy", server_default="ntfy")
     # An ntfy topic URL, e.g. https://ntfy.example.com/my-training (a server you run, or a

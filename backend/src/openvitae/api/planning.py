@@ -17,6 +17,7 @@ from openvitae.api.profile import get_profile
 from openvitae.ids import uuid7
 from openvitae.models import (
     Activity,
+    FuelProduct,
     PlannedWorkout,
     Race,
     ScheduleSlot,
@@ -61,6 +62,18 @@ def _check_owned(db: Session, user: User, model: type, record_id: uuid.UUID | No
     record = db.get(model, record_id)
     if record is None or record.user_id != user.id:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"Unknown {what}")
+
+
+def _check_products(db: Session, user: User, plan: "FuelPlan | None") -> None:
+    if plan is None:
+        return
+    owned = db.scalars(
+        select(FuelProduct.id).where(
+            FuelProduct.id.in_(plan.products), FuelProduct.user_id == user.id
+        )
+    )
+    if set(owned) != set(plan.products):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown fuel product")
 
 
 # --- Races -------------------------------------------------------------------------------------
@@ -143,6 +156,7 @@ def list_races(user: CurrentUser, db: DbSession) -> list[RaceOut]:
 @router.post("/races", status_code=status.HTTP_201_CREATED)
 def create_race(body: RaceIn, user: CurrentUser, db: DbSession) -> RaceOut:
     _check_owned(db, user, Activity, body.activity_id, "activity")
+    _check_products(db, user, body.fuel_plan)
     race = Race(
         user_id=user.id, **body.model_dump(exclude={"fuel_plan"}), fuel_plan=_plan(body.fuel_plan)
     )
@@ -157,6 +171,7 @@ def update_race(race_id: uuid.UUID, body: RaceUpdate, user: CurrentUser, db: DbS
     updates = changed_fields(body, required=frozenset({"name", "date", "kind", "status"}))
     _check_owned(db, user, Activity, updates.get("activity_id"), "activity")
     if "fuel_plan" in updates:
+        _check_products(db, user, body.fuel_plan)
         updates["fuel_plan"] = _plan(body.fuel_plan)
     for name, value in updates.items():
         setattr(race, name, value)
@@ -421,7 +436,10 @@ def update_planned_workout(
         # A link made by hand moves the activity from any other planned workout, and replaces
         # a "done" or "skipped" mark.
         for other in db.scalars(
-            select(PlannedWorkout).where(PlannedWorkout.activity_id == updates["activity_id"])
+            select(PlannedWorkout).where(
+                PlannedWorkout.activity_id == updates["activity_id"],
+                PlannedWorkout.user_id == user.id,
+            )
         ):
             other.activity_id = None
             other.linked_by_hand = False

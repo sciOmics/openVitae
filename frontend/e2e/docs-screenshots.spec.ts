@@ -11,7 +11,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import { request, type Page } from "@playwright/test";
 import { createTemplate, listExercises, setUpCoach } from "./support/api";
 import { localDate, TIME_ZONE } from "./support/dates";
 import { expect, test } from "./support/fixtures";
@@ -91,7 +91,7 @@ async function standInModel() {
   return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1` };
 }
 
-test("the user guide's screenshots", async ({ page }) => {
+test("the user guide's screenshots", async ({ page, baseURL }) => {
   test.setTimeout(300_000);
   mkdirSync(IMAGES_DIR, { recursive: true });
   const shot = async (name: string) => {
@@ -279,6 +279,19 @@ test("the user guide's screenshots", async ({ page }) => {
 
   await page.goto("/settings");
   await shot("settings");
+
+  // Someone else on the server, and an invite waiting to be used.
+  const invite = (await post(page, "/api/v1/people/invites", { name: "Alex", days: 7 })) as { token: string };
+  const other = await request.newContext({ baseURL, extraHTTPHeaders: HEADERS });
+  const joined = await other.post("/api/v1/auth/join", {
+    data: { token: invite.token, username: "alex", display_name: "Alex Rivera", password: "a long passphrase here" },
+  });
+  expect(joined.ok(), await joined.text()).toBe(true);
+  await other.dispose();
+  await post(page, "/api/v1/people/invites", { name: "Jordan", days: 7 });
+  await page.goto("/settings/people");
+  await expect(page.getByRole("group", { name: "Alex Rivera" })).toBeVisible();
+  await shot("people");
   await page.goto("/settings/data");
   await page.getByRole("button", { name: "From another app…" }).click();
   const sheet = page.getByRole("dialog", { name: "From another app" });

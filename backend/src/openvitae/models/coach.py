@@ -2,12 +2,15 @@
 
 import uuid
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import JSON, ForeignKey, String, Text, false
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey
+
+if TYPE_CHECKING:
+    from openvitae.models.user import User
 
 
 class CoachSettings(Timestamps, Base):
@@ -16,6 +19,8 @@ class CoachSettings(Timestamps, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    # Loaded with it, so whether its addresses may be local is known where it's used.
+    user: Mapped["User"] = relationship(lazy="joined")
     # openai (any OpenAI-compatible endpoint: Ollama, LM Studio, vLLM, a hosted service) or
     # anthropic.
     provider: Mapped[str] = mapped_column(String(20))

@@ -11,6 +11,7 @@ from pydantic import AfterValidator, BaseModel
 from sqlalchemy.orm import Session
 
 from openvitae.models import User
+from openvitae.outgoing import NotPublic, check_public
 
 
 def get_owned[M](db: Session, model: type[M], record_id: uuid.UUID, user: User) -> M:
@@ -19,6 +20,17 @@ def get_owned[M](db: Session, model: type[M], record_id: uuid.UUID, user: User) 
     if record is None or record.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Not found")
     return record
+
+
+def check_reachable(user: User, url: str | None) -> None:
+    """422 if ``url`` is on the server's own network and ``user`` may only use public
+    addresses (see openvitae.outgoing)."""
+    if not url or user.reaches_local_network:
+        return
+    try:
+        check_public(url)
+    except NotPublic as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from None
 
 
 def _check_timezone(name: str) -> str:

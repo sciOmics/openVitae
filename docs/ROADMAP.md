@@ -166,7 +166,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 
 - [x] Install, upgrade, backup and reverse-proxy documentation: Synology step by step, and any Linux machine with Docker Compose behind Caddy or nginx (docs/DEPLOYMENT.md).
 - [x] Onboarding: after setup, welcome steps for units and the time zone, a few facts (birth date, height, max heart rate, today's weight), a body-weight goal, and where data comes from (Settings for Garmin, two-factor sign-in and restoring an export; Activities for importing files). Each step is saved as it's left, and any can be skipped.
-- [ ] Multi-user accounts and OIDC single sign-on.
+- [x] Multi-user accounts: the owner invites people by link, makes password-reset links, turns accounts off and deletes them. Everyone but the owner is limited to public addresses for the coach and notifications unless the owner allows the home network. A test tries every endpoint with another account's records.
+- [ ] OIDC single sign-on.
 - [x] Measurements from another app's CSV file or spreadsheet, with column mapping (Settings → Your data): the date and time columns, how dates are written, and each column's metric and unit, guessed from the column names; checked first, and the same file imported twice changes nothing.
 - [x] The same for activities: type (with each kind in the file matched to an activity type), title, duration, moving time, distance, climb, heart rate, calories, cadence, effort and notes; activities already here from elsewhere are left out.
 - [ ] The same for other records (food, sets).
@@ -195,6 +196,6 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 | Garmin data via direct Garmin Connect sync and FIT import | Decided |
 | Syncing through third-party aggregators (e.g. intervals.icu) | Not planned |
 | Python-only UI frameworks (Streamlit, Dash, NiceGUI) | Rejected: no offline use, poor for mobile logging |
-| Single-user UI until Phase 6, multi-user schema from the start | Decided |
+| Single-user UI until Phase 6, multi-user schema from the start | Done: multi-user in Phase 6 |
 | Data portability: everything exports to CSV and imports back from the same files | Decided |
 | Licence: GNU AGPL 3.0 or later, so changed versions stay open, including ones run as a service | Decided |

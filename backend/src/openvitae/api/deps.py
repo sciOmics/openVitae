@@ -43,6 +43,8 @@ def get_auth_session(request: Request, db: DbSession, settings: AppSettings) -> 
     auth = db.scalar(select(AuthSession).where(AuthSession.token_hash == hash_token(token)))
     if auth is None:
         return None
+    if auth.user.disabled_at is not None:  # turned off by the owner
+        return None
     now = utcnow()
     idle_limit = auth.last_seen_at + timedelta(days=settings.session_idle_days)
     if auth.expires_at <= now or idle_limit <= now:
@@ -82,7 +84,11 @@ def _token_user(request: Request, db: Session, token: str) -> User:
     """The user a personal access token belongs to, if it's valid for this request."""
     found = db.scalar(select(AccessToken).where(AccessToken.token_hash == hash_token(token)))
     now = utcnow()
-    if found is None or (found.expires_at is not None and found.expires_at <= now):
+    if (
+        found is None
+        or (found.expires_at is not None and found.expires_at <= now)
+        or found.user.disabled_at is not None
+    ):
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             detail="Unknown or expired access token",

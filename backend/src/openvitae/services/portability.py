@@ -280,15 +280,23 @@ def _upsert(
     (e.g. same name) when the id isn't known here. Child records without their own ``user_id``
     (sets, template lines) pass ``owner`` to find whose they are through their parent."""
     owned = owner is None
+    whose = owner or (lambda r: r.user_id)
+    new_id = row_id
     record = ctx.db.get(model, row_id) if row_id else None
-    whose = (owner or (lambda r: r.user_id))(record) if record is not None else None
-    if record is not None and whose != ctx.user.id:
-        raise RowError(f"id {row_id} belongs to another account")
+    if record is not None and whose(record) != ctx.user.id:
+        # Another account's id: the same file imported by two people, or ids made the same way
+        # for everyone (a workbook's, the demo's). This account's copy gets an id of its own,
+        # the same each time, and nothing says the other exists.
+        new_id = uuid.uuid5(ctx.user.id, str(row_id))
+        ctx.id_map[row_id] = new_id
+        record = ctx.db.get(model, new_id)
+        if record is not None and whose(record) != ctx.user.id:
+            raise RowError(f"id {row_id} can't be used")
     if record is None and match is not None:
         record = ctx.db.scalar(select(model).where(model.user_id == ctx.user.id, match))
     if record is None:
         extra = {"user_id": ctx.user.id} if owned else {}
-        ctx.db.add(model(id=row_id or uuid7(), **extra, **values))
+        ctx.db.add(model(id=new_id or uuid7(), **extra, **values))
         ctx.db.flush()
         return "added"
     if row_id and record.id != row_id:
@@ -781,9 +789,22 @@ def _race_rows(db: Session, user: User):
 def _race_load(ctx: Context, row: dict[str, Any]) -> str:
     row_id = _uuid(row.get("id"), "id")
     body = _validated(RaceIn, row)
+    plan = body.fuel_plan.model_dump(mode="json") if body.fuel_plan else None
+    if plan is not None:
+        # Only this account's products; a plan left with none is dropped.
+        ids = [ctx.id_map.get(uuid.UUID(p), uuid.UUID(p)) for p in plan["products"]]
+        owned = set(
+            ctx.db.scalars(
+                select(FuelProduct.id).where(
+                    FuelProduct.id.in_(ids), FuelProduct.user_id == ctx.user.id
+                )
+            )
+        )
+        plan["products"] = [str(i) for i in ids if i in owned]
+        plan = plan if plan["products"] else None
     values = {
         **body.model_dump(include=set(RACE_FIELDS) - {"fuel_plan"}),
-        "fuel_plan": body.fuel_plan.model_dump(mode="json") if body.fuel_plan else None,
+        "fuel_plan": plan,
         "activity_id": _owned(ctx, Activity, body.activity_id, "activity"),
     }
     return _upsert(ctx, Race, row_id, values)
@@ -1130,7 +1151,11 @@ def _covered_load(ctx: Context, row: dict[str, Any]) -> str:
     if not title and technique_id:
         title = ctx.db.get(Technique, technique_id).name
     item_id = ctx.id_map.get(body.plan_item_id, body.plan_item_id) if body.plan_item_id else None
-    if item_id is not None and ctx.db.get(SessionPlanItem, item_id) is None:
+    if item_id is not None and not ctx.db.scalar(
+        select(SessionPlanItem.id)
+        .join(SessionPlan, SessionPlan.id == SessionPlanItem.plan_id)
+        .where(SessionPlanItem.id == item_id, SessionPlan.user_id == ctx.user.id)
+    ):
         raise RowError(f"unknown plan block {body.plan_item_id}")
     values = {
         "activity_id": activity_id,
@@ -1492,6 +1517,8 @@ TABLES = [
         _intake_rows,
         _intake_load,
     ),
+    # Before races, whose fuel plans name its products.
+    Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
     Table("races.csv", ["id", *RACE_FIELDS, "activity_id"], _race_rows, _race_load),
     Table("training_plans.csv", ["id", *PLAN_FIELDS, "goal_race_id"], _plan_rows, _plan_load),
     Table(
@@ -1503,7 +1530,6 @@ TABLES = [
     Table("schedule.csv", ["id", *SLOT_FIELDS, "template_id"], _slot_rows, _slot_load),
     Table("goals.csv", ["id", *GOAL_FIELDS, "exercise_id", "race_id"], _goal_rows, _goal_load),
     Table("milestones.csv", ["id", *MILESTONE_FIELDS], _milestone_rows, _milestone_load),
-    Table("fuel.csv", ["id", *FUEL_FIELDS], _fuel_rows, _fuel_load),
     Table("fuel_taken.csv", TAKEN_COLUMNS, _taken_rows, _taken_load),
     Table("symptoms.csv", ["id", *SYMPTOM_FIELDS, "activity_id"], _symptom_rows, _symptom_load),
     Table("journal.csv", ["id", "date", "text"], _journal_rows, _journal_load),

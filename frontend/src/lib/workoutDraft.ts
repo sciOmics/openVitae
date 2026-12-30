@@ -313,3 +313,21 @@ export function workoutPayload(draft: WorkoutDraft, now: Date = new Date()) {
     sets: setsPayload(draft),
   };
 }
+
+const DRAFTS_OWNER = "openvitae.workout-owner";
+
+/** On signing in: a workout in progress belongs to whoever started it, so someone else signing
+ * in on this browser starts without it. */
+export function claimDrafts(userId: string): void {
+  try {
+    // Drafts kept before this was noted are taken to be this person's.
+    const owner = localStorage.getItem(DRAFTS_OWNER);
+    if (owner !== null && owner !== userId) {
+      clearDraft("new");
+      clearDraft("edit");
+    }
+    localStorage.setItem(DRAFTS_OWNER, userId);
+  } catch {
+    // storage unavailable: there are no drafts kept either
+  }
+}

@@ -13,6 +13,7 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
+import { useAuthStatus } from "../../api/auth";
 import { notifications } from "@mantine/notifications";
 import { useCoachSettings, useRemoveCoachSettings, useSaveCoachSettings, useTestCoach } from "../../api/coach";
 import type { CoachSettings, CoachSettingsInput } from "../../api/client";
@@ -40,6 +41,7 @@ function accessOf(current: CoachSettings): Record<string, Access> {
 }
 
 function CoachForm({ current }: { current: CoachSettings }) {
+  const localNetwork = useAuthStatus().data?.user?.local_network ?? true;
   const save = useSaveCoachSettings();
   const remove = useRemoveCoachSettings();
   const test = useTestCoach();
@@ -103,7 +105,11 @@ function CoachForm({ current }: { current: CoachSettings }) {
         {provider === "openai" && (
           <TextInput
             label="Address"
-            description="Ollama, LM Studio, llama.cpp or vLLM on your network, or a hosted service"
+            description={
+              localNetwork
+                ? "Ollama, LM Studio, llama.cpp or vLLM on your network, or a hosted service"
+                : "A hosted service. Addresses on the server's own network need the owner's say-so."
+            }
             placeholder="http://192.168.1.20:11434/v1"
             {...form.getInputProps("base_url")}
           />
