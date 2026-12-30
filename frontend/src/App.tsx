@@ -7,6 +7,7 @@ import { FullPageError, FullPageLoader } from "./components/FullPageStatus";
 import { restoreKeptCopy } from "./lib/offlineCache";
 import { ActivitiesPage } from "./pages/ActivitiesPage";
 import { HomePage } from "./pages/HomePage";
+import { JoinPage, ResetPasswordPage, SignedInLinkPage } from "./pages/JoinPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MorePage } from "./pages/MorePage";
 import { SetupPage } from "./pages/SetupPage";
@@ -115,6 +116,8 @@ export function App() {
     return (
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/join" element={<JoinPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -122,6 +125,8 @@ export function App() {
 
   return (
     <Routes>
+      <Route path="/join" element={<SignedInLinkPage username={user.username} />} />
+      <Route path="/reset-password" element={<SignedInLinkPage username={user.username} />} />
       <Route element={<AppLayout user={user} />}>
         <Route index element={<HomePage user={user} />} />
         <Route path="welcome" element={<WelcomePage />} />

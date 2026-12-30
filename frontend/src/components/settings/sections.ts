@@ -10,6 +10,7 @@ import {
   IconPalette,
   IconShieldLock,
   IconUser,
+  IconUsers,
   type Icon,
 } from "@tabler/icons-react";
 import type { Feature } from "../../lib/features";
@@ -21,6 +22,8 @@ export type SettingsSection = {
   icon: Icon;
   /** Shown only while this part of the app is on. */
   feature?: Feature;
+  /** Only for the server's owner. */
+  ownerOnly?: boolean;
 };
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
@@ -68,6 +71,13 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Sign-in and security",
     description: "Two-factor sign-in, password, access tokens",
     icon: IconShieldLock,
+  },
+  {
+    key: "people",
+    label: "People",
+    description: "Invite others, and help them back in",
+    icon: IconUsers,
+    ownerOnly: true,
   },
   {
     key: "data",

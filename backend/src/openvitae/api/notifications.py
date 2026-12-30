@@ -6,12 +6,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from openvitae.api.common import same_host
+from openvitae.api.common import check_reachable, same_host
 from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
 from openvitae.config import Settings
 from openvitae.crypto import decrypt, encrypt
 from openvitae.models import NotificationSettings
 from openvitae.services.notify import (
+    APPRISE_FOR_LOCAL,
     NotifyFailed,
     apprise_services,
     destination_of,
@@ -118,7 +119,11 @@ def save_notifications(
     other one's."""
     entry = db.get(NotificationSettings, user.id)
     address = (body.apprise_url or "").strip()
+    if body.channel == "ntfy":
+        check_reachable(user, body.url)
     if body.channel == "apprise":
+        if not user.reaches_local_network:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=APPRISE_FOR_LOCAL)
         if address and not valid_apprise_address(address):
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,

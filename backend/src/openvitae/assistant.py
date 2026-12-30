@@ -205,7 +205,11 @@ class TokenGate:
                 select(AccessToken).where(AccessToken.token_hash == hash_token(token))
             )
             now = utcnow()
-            if found is None or (found.expires_at is not None and found.expires_at <= now):
+            if (
+                found is None
+                or (found.expires_at is not None and found.expires_at <= now)
+                or found.user.disabled_at is not None
+            ):
                 return None
             # Noted at most every few minutes: an assistant can ask many questions a minute.
             if found.last_used_at is None or now - found.last_used_at > LAST_USED_RESOLUTION:

@@ -12,7 +12,7 @@ import re
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -28,7 +28,7 @@ from openvitae.catalog import bind_user_catalog
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
 from openvitae.models import Gear, Measurement, NotificationSettings, PushDevice, User
-from openvitae.outgoing import fetch
+from openvitae.outgoing import fetch, public_only
 from openvitae.services import push
 from openvitae.services.catalog import load_user_catalog
 
@@ -63,6 +63,8 @@ class Destination:
     secrets_dir: Path | None = None
     # Forgets a device whose subscription has ended (by its endpoint).
     forget: Callable[[str], None] | None = field(default=None, compare=False)
+    # Only to public addresses: the person may not reach the server's own network.
+    public_only: bool = False
 
 
 Sender = Callable[[Destination, str, str], None]
@@ -120,12 +122,21 @@ def _send_app(to: Destination, title: str, message: str) -> None:
 
 def send(to: Destination, title: str, message: str) -> None:
     """Send one message to an ntfy topic, through Apprise, or to the devices."""
-    if to.channel == "app":
-        _send_app(to, title, message)
-    elif to.channel == "apprise":
-        _send_apprise(to.address, title, message)
-    else:
-        _send_ntfy(to.address, title, message, to.token)
+    with public_only(to.public_only):
+        if to.channel == "app":
+            _send_app(to, title, message)
+        elif to.channel == "apprise":
+            if to.public_only:  # Apprise makes its own connections, which can't be checked
+                raise NotifyFailed(APPRISE_FOR_LOCAL)
+            _send_apprise(to.address, title, message)
+        else:
+            _send_ntfy(to.address, title, message, to.token)
+
+
+APPRISE_FOR_LOCAL = (
+    "Apprise is only for accounts the owner lets reach this server's own network:"
+    " use an ntfy topic or the app's own notifications"
+)
 
 
 def valid_apprise_address(address: str) -> bool:
@@ -235,11 +246,13 @@ def _to_devices(settings: Settings, entry: NotificationSettings) -> Destination:
 def destination_of(settings: Settings, entry: NotificationSettings) -> Destination:
     """Where this person's notifications go. A device whose subscription has ended is forgotten
     with the session's other changes while it's open (commit it), else straight away."""
+    limited = not entry.user.reaches_local_network
     if entry.channel == "app":
-        return _to_devices(settings, entry)
+        return replace(_to_devices(settings, entry), public_only=limited)
     if entry.channel == "apprise" and entry.apprise_encrypted:
-        return Destination("apprise", decrypt(settings.secrets_dir, entry.apprise_encrypted))
-    return Destination("ntfy", entry.url, token_of(settings, entry))
+        address = decrypt(settings.secrets_dir, entry.apprise_encrypted)
+        return Destination("apprise", address, public_only=limited)
+    return Destination("ntfy", entry.url, token_of(settings, entry), public_only=limited)
 
 
 def _weekly(
@@ -360,6 +373,8 @@ def run_notifications(
 
         for entry in list(db.scalars(select(NotificationSettings))):
             user = db.get(User, entry.user_id)
+            if user.disabled_at is not None:  # turned off by the owner
+                continue
             bind_user_catalog(*load_user_catalog(db, user.id))
             try:
                 if entry.weekly_summary:
@@ -373,4 +388,6 @@ def run_notifications(
                     _load(db, user, entry, settings, local, deliver)
             except NotifyFailed as error:
                 log.warning("Notification for %s not sent: %s", user.username, error)
+            finally:
+                bind_user_catalog({}, {})  # the next one on this thread starts clean
             db.commit()

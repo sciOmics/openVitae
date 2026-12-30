@@ -1,15 +1,24 @@
 """Account operations shared by the sign-in endpoints, the settings endpoints and the CLI."""
 
+import shutil
 from datetime import timedelta
+from pathlib import Path
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from openvitae.config import Settings
 from openvitae.crypto import decrypt, sign
-from openvitae.models import AccessToken, AuthSession, RecoveryCode, User
+from openvitae.models import (
+    AccessToken,
+    AccountLink,
+    AuthSession,
+    PushDevice,
+    RecoveryCode,
+    User,
+)
 from openvitae.models.base import utcnow
-from openvitae.security import hash_token, new_session_token
+from openvitae.security import hash_password, hash_token, new_session_token
 from openvitae.totp import match_totp, new_recovery_codes, recovery_code_digest
 
 # What a recovery code's hash is signed for (crypto.sign); the migration that signed the old
@@ -115,3 +124,131 @@ def clear_two_factor(db: Session, user: User) -> None:
     user.totp_enabled_at = None
     user.totp_last_counter = None
     db.execute(delete(RecoveryCode).where(RecoveryCode.user_id == user.id))
+
+
+# --- People: accounts the owner adds, links it hands out, and accounts it removes -----------
+
+INVITE = "invite"
+RESET = "reset"
+
+
+def new_account(
+    db: Session,
+    *,
+    username: str,
+    display_name: str,
+    password: str,
+    timezone: str | None,
+    is_owner: bool = False,
+) -> User:
+    """A new account with its profile and the starter exercises."""
+    # Imported here: the profile and exercise modules import from the API layer.
+    from openvitae.api.profile import new_profile
+    from openvitae.services.exercises import add_starter_exercises
+
+    user = User(
+        username=username.lower(),
+        display_name=display_name.strip(),
+        password_hash=hash_password(password),
+        is_owner=is_owner,
+    )
+    db.add(user)
+    db.flush()
+    db.add(new_profile(user, timezone))
+    add_starter_exercises(db, user)
+    return user
+
+
+def new_link(
+    db: Session,
+    owner: User,
+    kind: str,
+    days: int,
+    *,
+    user: User | None = None,
+    name: str | None = None,
+    clear_two_factor: bool = False,
+) -> tuple[AccountLink, str]:
+    """A link for ``kind`` (an invite, or a reset for ``user``) and its token, which is only
+    ever shown this once. A new reset for someone replaces any earlier one."""
+    if kind == RESET and user is not None:
+        db.execute(
+            delete(AccountLink).where(
+                AccountLink.kind == RESET,
+                AccountLink.user_id == user.id,
+                AccountLink.used_at.is_(None),
+            )
+        )
+    token = new_session_token()
+    link = AccountLink(
+        kind=kind,
+        token_hash=hash_token(token),
+        created_by=owner.id,
+        user_id=user.id if user else None,
+        name=name,
+        clear_two_factor=clear_two_factor,
+        expires_at=utcnow() + timedelta(days=days),
+    )
+    db.add(link)
+    db.commit()
+    return link, token
+
+
+def open_link(db: Session, token: str, kind: str | None = None) -> AccountLink | None:
+    """The unused, unexpired link with this token (of ``kind``, if given)."""
+    link = db.scalar(select(AccountLink).where(AccountLink.token_hash == hash_token(token)))
+    if link is None or link.used_at is not None or link.expires_at <= utcnow():
+        return None
+    if kind is not None and link.kind != kind:
+        return None
+    return link
+
+
+def use_link(db: Session, link: AccountLink) -> bool:
+    """Mark the link used. False if another request used it first."""
+    used = db.execute(
+        update(AccountLink)
+        .where(AccountLink.id == link.id, AccountLink.used_at.is_(None))
+        .values(used_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    return used.rowcount == 1
+
+
+def set_password(db: Session, user: User, password: str) -> None:
+    """A new password: signed out everywhere, and every access token revoked."""
+    user.password_hash = hash_password(password)
+    revoke_other_sessions(db, user)
+    revoke_access_tokens(db, user)
+
+
+def turn_off(db: Session, user: User) -> None:
+    """Turn the account off: signed out everywhere, its tokens stop working while it's off,
+    and its notifications stop coming to the browsers it used, which someone else may use."""
+    user.disabled_at = utcnow()
+    revoke_other_sessions(db, user)
+    db.execute(delete(PushDevice).where(PushDevice.user_id == user.id))
+
+
+def account_folders(user: User, settings: Settings) -> list[Path]:
+    """Where an account keeps files besides the database: recordings, meal photos, the Garmin
+    sign-in, and its import folder (so files left there don't go to a later account with the
+    same name)."""
+    folders = [
+        settings.files_dir / str(user.id),
+        settings.files_dir / "photos" / str(user.id),
+        settings.secrets_dir / "garmin" / str(user.id),
+    ]
+    if not user.is_owner:  # the owner's is the import folder itself
+        folders.append(settings.import_dir / user.username)
+    return folders
+
+
+def delete_account(db: Session, user: User, settings: Settings) -> None:
+    """Delete the account, everything in it and its files. Backups made before keep a copy
+    until they're rotated out."""
+    folders = account_folders(user, settings)
+    db.delete(user)  # the rest goes with it (ON DELETE CASCADE)
+    db.commit()
+    for folder in folders:
+        shutil.rmtree(folder, ignore_errors=True)

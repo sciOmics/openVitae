@@ -27,7 +27,7 @@ from openvitae.assistant import ACTING_SHARED, ACTING_USER, CATEGORIES, TOOL_KIN
 from openvitae.config import Settings
 from openvitae.crypto import decrypt
 from openvitae.models import CoachSettings, User
-from openvitae.outgoing import error_text, fetch
+from openvitae.outgoing import error_text, fetch, public_only
 
 ANTHROPIC_URL = "https://api.anthropic.com/v1"
 ANTHROPIC_VERSION = "2023-06-01"
@@ -104,13 +104,21 @@ class Model:
     base_url: str | None
     model: str
     api_key: str | None
+    # Only to a public address: the person may not reach the server's own network.
+    public_only: bool = False
 
 
 def model_of(entry: CoachSettings, settings: Settings) -> Model:
     key = (
         decrypt(settings.secrets_dir, entry.api_key_encrypted) if entry.api_key_encrypted else None
     )
-    return Model(provider=entry.provider, base_url=entry.base_url, model=entry.model, api_key=key)
+    return Model(
+        provider=entry.provider,
+        base_url=entry.base_url,
+        model=entry.model,
+        api_key=key,
+        public_only=not entry.user.reaches_local_network,
+    )
 
 
 @dataclass
@@ -214,9 +222,15 @@ def _tool_runner(server: MCPServer, access: Access, talk: Talk) -> RunTool:
     return run
 
 
-async def _post(post: Post, url: str, headers: dict[str, str], body: dict[str, Any]) -> Any:
+async def _post(
+    model: Model, post: Post, url: str, headers: dict[str, str], body: dict[str, Any]
+) -> Any:
+    def send() -> Any:
+        with public_only(model.public_only):
+            return post(url, headers, body)
+
     # Abandoned (left to finish on its own) when the deadline passes.
-    return await anyio.to_thread.run_sync(post, url, headers, body, abandon_on_cancel=True)
+    return await anyio.to_thread.run_sync(send, abandon_on_cancel=True)
 
 
 class _OpenAI:
@@ -335,7 +349,9 @@ async def _go_on(provider: Any, post: Post, talk: Talk, run_tool: RunTool) -> Re
             talk.calls, talk.results = [], []
             talk.round += 1
         last = talk.round == MAX_ROUNDS
-        data = await _post(post, provider.url, provider.headers, provider.body(talk, last))
+        data = await _post(
+            provider.model, post, provider.url, provider.headers, provider.body(talk, last)
+        )
         text, calls, turn = provider.read(data)
         if not calls or last:
             return Reply(text, talk.used)
@@ -461,7 +477,7 @@ async def _fill_in(
             "tools": [{"name": tool, "description": description, "input_schema": schema}],
             "tool_choice": {"type": "tool", "name": tool},
         }
-        data = await _post(post, url, headers, body)
+        data = await _post(model, post, url, headers, body)
         content = data.get("content") if isinstance(data, dict) else None
         for block in content if isinstance(content, list) else []:
             if block.get("type") == "tool_use" and block.get("name") == tool:
@@ -485,7 +501,7 @@ async def _fill_in(
             ],
             "tool_choice": {"type": "function", "function": {"name": tool}},
         }
-        data = await _post(post, url, headers, body)
+        data = await _post(model, post, url, headers, body)
         try:
             message = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as error:

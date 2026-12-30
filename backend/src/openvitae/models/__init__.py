@@ -31,10 +31,11 @@ from openvitae.models.technique import (
     SessionPlanItem,
     Technique,
 )
-from openvitae.models.user import AccessToken, AuthSession, RecoveryCode, User
+from openvitae.models.user import AccessToken, AccountLink, AuthSession, RecoveryCode, User
 
 __all__ = [
     "AccessToken",
+    "AccountLink",
     "Activity",
     "ActivityFile",
     "ActivityLap",

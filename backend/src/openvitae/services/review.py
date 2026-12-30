@@ -54,9 +54,10 @@ def run_reviews(
     with session_factory() as db:
         entries = db.scalars(select(CoachSettings).where(CoachSettings.weekly_review.is_(True)))
         for entry in entries:
-            profile = get_profile(db, db.get(User, entry.user_id))
-            if "coach" in hidden_of(profile):  # turned off: no calls to the model
-                continue
+            user = db.get(User, entry.user_id)
+            profile = get_profile(db, user)
+            if "coach" in hidden_of(profile) or user.disabled_at is not None:
+                continue  # turned off (the coach, or the account): no calls to the model
             local = now.astimezone(ZoneInfo(profile.timezone))
             this_week = _week_start(local, profile.week_start)
             if entry.last_review_week == this_week:

@@ -120,7 +120,8 @@ Dockerfile, docker-compose.yml
 ### Identifiers and provenance
 - Primary keys are UUIDv7: time-ordered, and creatable by clients while offline, which makes retried requests idempotent.
 - Records carry a `source` (manual, import, fit_upload, garmin, …) and an `external_id`. The combination (user, source, external id) is unique, so re-running an import or sync never duplicates data.
-- Every table carries a `user_id`. The UI is single-user until multi-user support lands (Phase 6), but the schema is multi-user from the start.
+- Every table carries a `user_id` (child tables, such as sets, through their parent), and every request reads and writes only the signed-in person's rows: by id through `get_owned`, references in bodies through the same check, lists filtered by user. `tests/test_isolation.py` holds that to account: with two accounts, it tries every endpoint that takes an id with each of the first account's records as the second, reads every list, and checks that nothing of the first comes back or changes.
+- More than one person: the owner (made at setup) invites others with single-use links (`account_links`, only a hash of the token kept; the token goes after a `#`, so it stays out of access logs), makes password-reset links, turns accounts off (signed out, tokens refused, background jobs skip them, push devices dropped) and deletes them with their files. An import that names another account's ids gets ids of its own (uuid5 of the account and the original id), so imports neither fail on nor reveal the other's records.
 
 ### Derived values
 Computed on read (and cached if needed), never stored by hand: pace and speed; calendar-based rolling and weekly totals; BMI; trend lines; gear distance; estimated 1RM and training volume; plan adherence; training load; personal records.
@@ -368,9 +369,9 @@ openVitae holds health data, and is designed to be safe when reachable from the 
 - Requests to other servers (the coach's model, ntfy, Web Push, weather, food lookups) read at most a few megabytes of reply, and those that carry credentials (an API key, a token) don't follow redirects, which would take the credentials along.
 - Backups contain health data and should be stored encrypted (e.g. an encrypted backup task on the NAS).
 - Nightly backups are lean: `activity_streams.data` is emptied in the copy for streams whose original file is kept (most of the database's size), and at start the server rebuilds empty streams from their files in the background, so restoring one needs the data folder's `files/` too. Pre-migration and manual backups are complete.
-- With more than one account (not yet), addresses a user may set (the coach's model server, notification servers) would let them reach other machines on the server's network; today the one user is the owner, for whom that's the point (a model on the home network).
+- Addresses a person sets (the coach's model server, an ntfy topic, the push endpoints a browser registers) could be used to reach other machines on the server's network. The owner may (a model on the home network is the point); anyone else only reaches public addresses, unless the owner allows them. `openvitae.outgoing` checks the address a name resolves to as each connection is made (so a name can't be pointed elsewhere between a check and the request, and redirects are checked too) and refuses loopback, private, link-local, shared and reserved ranges; saving such an address gives an error straight away. Apprise makes its own connections, which can't be checked this way, so it's only for people allowed the home network.
 
-A first security review (October 2026) ran bandit on the server code and pip-audit and pnpm audit on the dependencies: nothing to fix there. It added the request and .zip limits above. CI runs pip-audit on the locked server dependencies with every change. Still to do before a public release: a review by a person, and the multi-user points above.
+A first security review (October 2026) ran bandit on the server code and pip-audit and pnpm audit on the dependencies: nothing to fix there. It added the request and .zip limits above. CI runs pip-audit on the locked server dependencies with every change. Still to do before a public release: a review by a person.
 
 ## 10. Deployment
 

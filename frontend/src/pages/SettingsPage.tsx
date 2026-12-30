@@ -14,9 +14,11 @@ import { FeaturesCard } from "../components/settings/FeaturesCard";
 import { GarminCard } from "../components/settings/GarminCard";
 import { NotificationsCard } from "../components/settings/NotificationsCard";
 import { OwnCatalogCard } from "../components/settings/OwnCatalogCard";
+import { PeopleCard } from "../components/settings/PeopleCard";
 import { ProfileCard } from "../components/settings/ProfileCard";
-import { SETTINGS_SECTIONS, settingsPath } from "../components/settings/sections";
+import { SETTINGS_SECTIONS, settingsPath, type SettingsSection } from "../components/settings/sections";
 import { TwoFactorCard } from "../components/settings/TwoFactorCard";
+import { useAuthStatus } from "../api/auth";
 import { useFeatures } from "../lib/features";
 
 /** What each section holds. */
@@ -35,19 +37,27 @@ const CONTENT: Record<string, () => ReactNode> = {
       <AccessTokensCard />
     </>
   ),
+  people: () => <PeopleCard />,
   data: () => <DataCard />,
   about: () => <AboutCard />,
 };
 
+/** The sections this person sees: those for parts of the app they use, and the owner's own. */
+function useSections(): SettingsSection[] {
+  const { on } = useFeatures();
+  const isOwner = useAuthStatus().data?.user?.is_owner ?? false;
+  return SETTINGS_SECTIONS.filter((s) => (!s.feature || on(s.feature)) && (!s.ownerOnly || isOwner));
+}
+
 /** Settings: a short list of sections, each opening a page of its own. */
 export function SettingsPage() {
-  const { on } = useFeatures();
+  const sections = useSections();
   return (
     <Container size="sm" p={0}>
       <Stack>
         <Title order={2}>Settings</Title>
         <Card withBorder p={0}>
-          {SETTINGS_SECTIONS.filter((s) => !s.feature || on(s.feature)).map((section) => (
+          {sections.map((section) => (
             <NavLink
               key={section.key}
               component={Link}
@@ -67,9 +77,8 @@ export function SettingsPage() {
 /** One section of Settings, with the way back to the list. */
 export function SettingsSectionPage() {
   const { section: key } = useParams();
-  const { on } = useFeatures();
-  const section = SETTINGS_SECTIONS.find((s) => s.key === key);
-  if (!section || (section.feature && !on(section.feature))) return <Navigate to="/settings" replace />;
+  const section = useSections().find((s) => s.key === key);
+  if (!section) return <Navigate to="/settings" replace />;
   return (
     <Container size="sm" p={0}>
       <Stack>

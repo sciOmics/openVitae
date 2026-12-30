@@ -2,11 +2,11 @@
 
 import ipaddress
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,7 +23,6 @@ from openvitae.api.deps import (
     require_password,
     too_many_attempts,
 )
-from openvitae.api.profile import new_profile
 from openvitae.config import Settings
 from openvitae.models import User
 from openvitae.security import (
@@ -38,12 +37,19 @@ from openvitae.security import (
     verify_password,
 )
 from openvitae.services.accounts import (
+    INVITE,
+    RESET,
+    clear_two_factor,
     create_session,
+    new_account,
+    open_link,
     revoke_access_tokens,
     revoke_other_sessions,
+    set_password,
+    use_link,
     verify_second_factor,
 )
-from openvitae.services.exercises import add_starter_exercises
+from openvitae.services.import_folder import RESERVED_NAMES
 
 router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[BrowserOnly])
 
@@ -53,7 +59,18 @@ TWO_FACTOR_COOKIE_PATH = "/api/v1/auth"
 # How long a browser is remembered as one that signed in (the most browsers keep a cookie).
 DEVICE_COOKIE_DAYS = 400
 
-Username = Annotated[str, Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")]
+
+def _not_reserved(name: str) -> str:
+    if name.lower() in RESERVED_NAMES:
+        raise ValueError("That name is kept for the import folder: choose another")
+    return name
+
+
+Username = Annotated[
+    str,
+    Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$"),
+    AfterValidator(_not_reserved),
+]
 NewPassword = Annotated[str, Field(min_length=12, max_length=1024)]
 # Re-entering an existing password: no length rule beyond a sanity cap.
 CurrentPassword = Annotated[str, Field(max_length=1024)]
@@ -68,6 +85,8 @@ class UserOut(BaseModel):
     display_name: str
     is_owner: bool
     two_factor_enabled: bool
+    # May set addresses on the server's own network (the coach's model, notifications).
+    local_network: bool = Field(validation_alias="reaches_local_network")
 
 
 class AuthStatus(BaseModel):
@@ -206,16 +225,14 @@ def setup(
             status.HTTP_403_FORBIDDEN,
             detail="Wrong setup code. It's in the server's log, written when it starts.",
         )
-    user = User(
-        username=body.username.lower(),
-        display_name=body.display_name.strip(),
-        password_hash=hash_password(body.password),
+    user = new_account(
+        db,
+        username=body.username,
+        display_name=body.display_name,
+        password=body.password,
+        timezone=body.timezone,
         is_owner=True,
     )
-    db.add(user)
-    db.flush()
-    db.add(new_profile(user, body.timezone))
-    add_starter_exercises(db, user)
     return _sign_in(db, user, request, response, settings).user
 
 
@@ -243,6 +260,11 @@ def login(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Incorrect username or password")
     by_ip.forgive(ip)
     by_user.forgive(user_key)
+    if user.disabled_at is not None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="This account is turned off. Ask whoever runs this server to turn it back on.",
+        )
 
     if password_needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
@@ -338,4 +360,96 @@ def change_password(
     revoke_other_sessions(db, user, keep=auth)
     if body.revoke_tokens:
         revoke_access_tokens(db, user)
+    db.commit()
+
+
+# --- Links from the owner: joining, and setting a new password ----------------------------
+
+
+class LinkIn(BaseModel):
+    token: Annotated[str, Field(max_length=100)]
+
+
+class LinkCheckOut(BaseModel):
+    kind: Literal["invite", "reset"]
+    # A reset: the account it's for.
+    username: str | None
+    # Who sent it.
+    from_name: str
+
+
+class JoinIn(LinkIn):
+    username: Username
+    display_name: Annotated[str, Field(min_length=1, max_length=128)]
+    password: NewPassword
+    timezone: TimeZoneName | None = None
+
+
+class PasswordResetIn(LinkIn):
+    password: NewPassword
+
+
+def _link(db: Session, request: Request, token: str, kind: str | None = None):
+    """The link for ``token``, or 404. Wrong tokens count against the address, like failed
+    sign-ins, though a token is far too long to guess."""
+    by_ip = request.app.state.login_throttle_by_ip
+    ip = _client_ip(request)
+    if wait := by_ip.retry_after(ip):
+        raise too_many_attempts(wait)
+    link = open_link(db, token, kind)
+    if link is None:
+        by_ip.record_failure(ip)
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            detail="This link has expired or has been used. Ask for a new one.",
+        )
+    return link
+
+
+# POST, so the token stays out of the server's access log.
+@router.post("/links/check")
+def check_link(body: LinkIn, request: Request, db: DbSession) -> LinkCheckOut:
+    """What a link from the owner is for, before it's used."""
+    link = _link(db, request, body.token)
+    owner = db.get(User, link.created_by)
+    target = db.get(User, link.user_id) if link.user_id else None
+    return LinkCheckOut(
+        kind=link.kind,
+        username=target.username if target else None,
+        from_name=owner.display_name if owner else "",
+    )
+
+
+@router.post("/join", status_code=status.HTTP_201_CREATED)
+def join(
+    body: JoinIn, request: Request, response: Response, db: DbSession, settings: AppSettings
+) -> UserOut:
+    """Make an account with an invite from the owner, and sign in."""
+    link = _link(db, request, body.token, INVITE)
+    username = body.username.lower()
+    if db.scalar(select(User.id).where(User.username == username)) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="That username is taken")
+    if not use_link(db, link):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="This link has just been used")
+    user = new_account(
+        db,
+        username=username,
+        display_name=body.display_name,
+        password=body.password,
+        timezone=body.timezone,
+    )
+    return _sign_in(db, user, request, response, settings).user
+
+
+@router.post("/reset", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(body: PasswordResetIn, request: Request, db: DbSession) -> None:
+    """Set a new password with a link from the owner. Signs out everywhere and revokes the
+    access tokens; the person then signs in as usual."""
+    link = _link(db, request, body.token, RESET)
+    user = db.get(User, link.user_id)
+    if user is None or not use_link(db, link):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="This link has just been used")
+    set_password(db, user, body.password)
+    if link.clear_two_factor:
+        clear_two_factor(db, user)
     db.commit()

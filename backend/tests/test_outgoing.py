@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from openvitae.outgoing import ReplyTooLarge, fetch
+from openvitae.outgoing import NotPublic, ReplyTooLarge, fetch, public_only
 
 seen: list[tuple[str, str | None]] = []
 
@@ -56,3 +56,11 @@ def test_a_reply_past_the_limit_isnt_read(server: str):
     assert fetch(urllib.request.Request(f"{server}/small"), timeout=5, limit=100) == b"x" * 10
     with pytest.raises(ReplyTooLarge):
         fetch(urllib.request.Request(f"{server}/big"), timeout=5, limit=100)
+
+
+def test_a_request_for_someone_limited_to_public_addresses_isnt_made(server: str):
+    assert fetch(urllib.request.Request(f"{server}/ok"), timeout=5) == b"x" * 10
+    with public_only(), pytest.raises(NotPublic):
+        fetch(urllib.request.Request(f"{server}/ok"), timeout=5)
+    with public_only(), pytest.raises(NotPublic):
+        fetch(urllib.request.Request("http://localhost:9/"), timeout=5)
