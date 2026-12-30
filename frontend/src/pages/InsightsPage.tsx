@@ -14,12 +14,12 @@ import {
 } from "@mantine/core";
 import { useState } from "react";
 import { Link } from "react-router";
-import type { LoadSeries, RecoveryMetric } from "../api/client";
-import { useRecovery, useTrainingLoad } from "../api/insights";
+import type { GarminInsights, LoadSeries, RecoveryMetric } from "../api/client";
+import { useGarminInsights, useRecovery, useTrainingLoad } from "../api/insights";
 import { LoadRatioChart, WeeklyLoadChart } from "../components/insights/LoadCharts";
 import { RecoveryChart } from "../components/insights/RecoveryChart";
-import { addDays, todayIso } from "../lib/dates";
-import { describeLoadRatio, describeRecovery, type Tone } from "../lib/insights";
+import { addDays, formatDayLabel, todayIso } from "../lib/dates";
+import { describeGarminStatus, describeLoadRatio, describeRecovery, type Tone } from "../lib/insights";
 
 const RANGES = [
   { value: "91", label: "3 months" },
@@ -29,7 +29,7 @@ const RANGES = [
 
 const TONE_COLORS: Record<Tone, string> = { good: "teal", neutral: "gray", warning: "orange" };
 
-function LoadCard({ series }: { series: LoadSeries }) {
+function LoadCard({ series, garmin }: { series: LoadSeries; garmin?: GarminInsights }) {
   const thisWeek = series.weeks[series.weeks.length - 1];
   const latest = [...series.days].reverse().find((d) => d.ratio != null);
   const ratio = describeLoadRatio(latest?.ratio ?? null);
@@ -56,6 +56,17 @@ function LoadCard({ series }: { series: LoadSeries }) {
           )}
         </Group>
         {ratio && <Text size="sm">{ratio.label}.</Text>}
+        {garmin?.training_status && (
+          <Text size="sm">
+            Garmin's training status: <b>{describeGarminStatus(garmin.training_status)}</b>
+            {garmin.training_status_on && (
+              <Text span size="xs" c="dimmed">
+                {" "}
+                ({formatDayLabel(garmin.training_status_on)})
+              </Text>
+            )}
+          </Text>
+        )}
         {anyLoad ? (
           <>
             <WeeklyLoadChart weeks={series.weeks} />
@@ -107,7 +118,7 @@ function RecoveryCard({ metric }: { metric: RecoveryMetric }) {
         ) : (
           <Text size="sm" c="dimmed">
             No readings in this period. They come from a watch (link{" "}
-            <Anchor component={Link} to="/settings" inherit>
+            <Anchor component={Link} to="/settings/garmin" inherit>
               Garmin Connect
             </Anchor>
             ) or can be added on the{" "}
@@ -129,6 +140,7 @@ export function InsightsPage() {
   const range = { start: addDays(end, -Number(days)), end };
   const load = useTrainingLoad(range);
   const recovery = useRecovery(range);
+  const garmin = useGarminInsights();
   const error = load.error ?? recovery.error;
 
   return (
@@ -144,7 +156,7 @@ export function InsightsPage() {
         ) : (
           <div style={{ opacity: load.isPlaceholderData ? 0.5 : 1 }}>
             <Stack>
-              <LoadCard series={load.data} />
+              <LoadCard series={load.data} garmin={garmin.data} />
               {recovery.data.map((metric) => (
                 <RecoveryCard key={metric.metric} metric={metric} />
               ))}

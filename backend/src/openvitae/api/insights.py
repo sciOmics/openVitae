@@ -33,7 +33,9 @@ from openvitae.catalog import activity_types, metrics
 from openvitae.models import (
     Activity,
     ActivityStream,
+    ActivityTechnique,
     BestEffort,
+    Connection,
     Exercise,
     Gear,
     Measurement,
@@ -953,6 +955,47 @@ def running_insights(
     )
 
 
+class GarminPrediction(BaseModel):
+    distance_m: float
+    name: str
+    seconds: float
+
+
+class GarminInsights(BaseModel):
+    """What Garmin Connect last said about your training, when it's linked."""
+
+    # productive | maintaining | recovery | unproductive | detraining | peaking |
+    # overreaching | strained
+    training_status: str | None
+    training_status_on: dt.date | None
+    predictions: list[GarminPrediction]
+    predictions_on: dt.date | None
+
+
+@router.get("/garmin")
+def garmin_insights(user: CurrentUser, db: DbSession) -> GarminInsights:
+    """Garmin's training status and race predictions, as of the last sync that found them."""
+    connection = db.scalar(
+        select(Connection).where(Connection.user_id == user.id, Connection.provider == "garmin")
+    )
+    if connection is None:
+        return GarminInsights(
+            training_status=None, training_status_on=None, predictions=[], predictions_on=None
+        )
+    stored = connection.race_predictions or {}
+    predictions = [
+        GarminPrediction(distance_m=metres, name=name, seconds=stored[key])
+        for metres, name in PREDICTIONS.items()
+        if (key := f"{metres:g}") in stored
+    ]
+    return GarminInsights(
+        training_status=connection.training_status,
+        training_status_on=connection.training_status_on,
+        predictions=predictions,
+        predictions_on=connection.predictions_on,
+    )
+
+
 class ActivityAnalysis(BaseModel):
     # Metres a minute for each heartbeat a minute, over the whole activity.
     efficiency: float | None
@@ -988,6 +1031,16 @@ class MatWeek(BaseModel):
     mat_s: float
     # Seconds per discipline (activity type key).
     by_discipline: dict[str, float]
+    # Of the sessions that say so: time sparring (positional and rolling) and drilling.
+    sparring_s: float
+    drilling_s: float
+
+
+class TechniqueCount(BaseModel):
+    technique_id: uuid.UUID
+    name: str
+    sessions: int
+    last: dt.date
 
 
 class DisciplineSummary(BaseModel):
@@ -1003,17 +1056,70 @@ class DisciplineSummary(BaseModel):
     # The latest rank milestone, and the training since the day it was awarded (as the
     # milestone counts it).
     rank: str | None
+    stripes: int | None
     rank_milestone_id: uuid.UUID | None
     promoted_on: dt.date | None
     days_since_promotion: int | None
     sessions_since_promotion: int | None
     mat_s_since_promotion: float | None
+    # In the period: sparring and drilling time and rounds, from the sessions that say so,
+    # and what was covered most.
+    sparring_s: float
+    drilling_s: float
+    rounds: int
+    techniques: list[TechniqueCount]
 
 
 class MartialArtsInsights(BaseModel):
     weeks: list[MatWeek]
     # Disciplines with any session or promotion, the most recently trained first.
     disciplines: list[DisciplineSummary]
+
+
+TOP_TECHNIQUES = 5
+
+
+def _extra_number(activity: Activity, key: str) -> float:
+    value = (activity.extra or {}).get(key)
+    return value if isinstance(value, int | float) and not isinstance(value, bool) else 0
+
+
+def _covered(
+    db: Session, sessions: dict[uuid.UUID, Activity], summaries: dict[str, "DisciplineSummary"]
+) -> None:
+    """Each discipline's most covered techniques from the library in the period, the most
+    sessions first (blocks written in, such as a warm-up, aren't techniques)."""
+    counts: dict[str, dict[uuid.UUID, TechniqueCount]] = defaultdict(dict)
+    covered = db.scalars(
+        select(ActivityTechnique)
+        .where(
+            ActivityTechnique.activity_id.in_(list(sessions)),
+            ActivityTechnique.technique_id.is_not(None),
+        )
+        .order_by(ActivityTechnique.position)
+    )
+    seen: set[tuple[uuid.UUID, uuid.UUID]] = set()
+    for item in covered:
+        session = sessions[item.activity_id]
+        key = item.technique_id
+        assert key is not None
+        if (session.id, key) in seen:
+            continue  # once a session
+        seen.add((session.id, key))
+        found = counts[session.type].get(key)
+        if found is None:
+            counts[session.type][key] = TechniqueCount(
+                technique_id=key,
+                name=item.title,
+                sessions=1,
+                last=session.local_date,
+            )
+        else:
+            found.sessions += 1
+            found.last = max(found.last, session.local_date)
+    for discipline, found in counts.items():
+        top = sorted(found.values(), key=lambda t: (-t.sessions, -t.last.toordinal(), t.name))
+        summaries[discipline].techniques = top[:TOP_TECHNIQUES]
 
 
 @router.get("/martial-arts")
@@ -1059,11 +1165,16 @@ def martial_arts(
                 total_mat_s=0,
                 last_session=None,
                 rank=rank.title if rank else None,
+                stripes=rank.stripes if rank else None,
                 rank_milestone_id=rank.id if rank else None,
                 promoted_on=rank.date if rank else None,
                 days_since_promotion=(today - rank.date).days if rank else None,
                 sessions_since_promotion=0 if rank else None,
                 mat_s_since_promotion=0 if rank else None,
+                sparring_s=0,
+                drilling_s=0,
+                rounds=0,
+                techniques=[],
             )
         return summaries[key]
 
@@ -1071,8 +1182,11 @@ def martial_arts(
     weeks: dict[dt.date, MatWeek] = {}
     day = _week_start(start, week_start)
     while day <= end:
-        weeks[day] = MatWeek(week_start=day, sessions=0, mat_s=0, by_discipline={})
+        weeks[day] = MatWeek(
+            week_start=day, sessions=0, mat_s=0, by_discipline={}, sparring_s=0, drilling_s=0
+        )
         day += dt.timedelta(days=7)
+    in_period: dict[uuid.UUID, Activity] = {}
     for session in sessions:
         seconds = session.duration_s or session.moving_s or 0
         summary = summary_for(session.type)
@@ -1083,13 +1197,24 @@ def martial_arts(
             summary.mat_s_since_promotion = (summary.mat_s_since_promotion or 0) + seconds
         if session.local_date < start:
             continue
+        in_period[session.id] = session
+        sparring, drilling = (
+            _extra_number(session, "sparring_s"),
+            _extra_number(session, "drilling_s"),
+        )
         summary.sessions += 1
         summary.mat_s += seconds
         summary.untimed_sessions += 0 if seconds else 1
+        summary.sparring_s += sparring
+        summary.drilling_s += drilling
+        summary.rounds += int(_extra_number(session, "rounds"))
         week = weeks[_week_start(session.local_date, week_start)]
         week.sessions += 1
         week.mat_s += seconds
         week.by_discipline[session.type] = week.by_discipline.get(session.type, 0) + seconds
+        week.sparring_s += sparring
+        week.drilling_s += drilling
+    _covered(db, in_period, summaries)
     for key in latest:
         summary_for(key)
     return MartialArtsInsights(

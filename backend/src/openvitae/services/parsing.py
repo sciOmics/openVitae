@@ -14,7 +14,7 @@ from xml.etree.ElementTree import Element
 
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import ParseError, fromstring
-from garmin_fit_sdk import FIT_EPOCH_S, Decoder, Stream
+from garmin_fit_sdk import FIT_EPOCH_S, Decoder, Profile, Stream
 
 from openvitae.services.streams import Columns, tidy
 
@@ -110,6 +110,20 @@ class ParsedLap:
 
 
 @dataclass
+class ParsedSet:
+    """A strength set a watch recorded: what it took the exercise to be, and the numbers."""
+
+    start_at: dt.datetime | None
+    # The FIT exercise category ("bench_press") and name within it ("barbell_bench_press").
+    category: str | None
+    name: str | None
+    reps: int | None
+    weight_kg: float | None
+    unit: str | None  # kg | lb, as the watch showed it
+    duration_s: float | None
+
+
+@dataclass
 class ParsedActivity:
     kind: str  # fit | gpx | tcx
     # Identifies the recording, so another copy of the same file is recognised.
@@ -139,6 +153,8 @@ class ParsedActivity:
     # What the device worked out about the effort: aerobic_effect and anaerobic_effect
     # (Garmin's training effect, 0 to 5), training_load.
     training: dict[str, float] = field(default_factory=dict)
+    # Strength sets, in order (FIT only).
+    sets: list[ParsedSet] = field(default_factory=list)
     # Guesses and repairs, reported with the import.
     notes: list[str] = field(default_factory=list)
 
@@ -453,6 +469,38 @@ def _timestamp(message: dict[str, Any], key: str = "timestamp") -> dt.datetime |
     return value if isinstance(value, dt.datetime) else None
 
 
+def _first(value: Any) -> Any:
+    """A FIT field that may hold one value or a list of them."""
+    if isinstance(value, list | tuple):
+        return value[0] if value else None
+    return value
+
+
+def _set_time(raw: dict[str, Any]) -> dt.datetime | None:
+    return _timestamp(raw, "start_time") or _timestamp(raw)
+
+
+def _fit_set(raw: dict[str, Any]) -> ParsedSet:
+    category = _first(raw.get("category"))
+    if isinstance(category, int):
+        category = Profile["types"]["exercise_category"].get(category)
+    subtype = _first(raw.get("category_subtype"))
+    name = None
+    if isinstance(category, str) and isinstance(subtype, int):
+        name = Profile["types"].get(f"{category}_exercise_name", {}).get(subtype)
+    unit = raw.get("weight_display_unit")
+    reps = _int(raw.get("repetitions"))
+    return ParsedSet(
+        start_at=_set_time(raw),
+        category=category if isinstance(category, str) and category != "unknown" else None,
+        name=name if isinstance(name, str) else None,
+        reps=reps if reps else None,
+        weight_kg=_positive(raw.get("weight")),
+        unit="lb" if unit == "pound" else "kg" if unit == "kilogram" else None,
+        duration_s=_positive(raw.get("duration")),
+    )
+
+
 def parse_fit(content: bytes, fallback_id: str) -> list[ParsedActivity]:
     if not Decoder(Stream.from_byte_array(content)).is_fit():
         raise FileProblem("This isn't a FIT file")
@@ -491,6 +539,11 @@ def parse_fit(content: bytes, fallback_id: str) -> list[ParsedActivity]:
         notes.append("The file has no summary, so totals were worked out from its samples")
 
     laps = [lap for lap in messages.get("lap_mesgs", []) if _timestamp(lap, "start_time")]
+    # Strength sets, without the rests between them.
+    sets = [
+        s for s in messages.get("set_mesgs", []) if s.get("set_type") == "active" and _set_time(s)
+    ]
+    sets.sort(key=lambda s: _set_time(s))
     profiles = [s.get("name") for s in messages.get("sport_mesgs", [])]
     offset = _fit_offset((messages.get("activity_mesgs") or [{}])[0])
     device = _fit_device(file_id)
@@ -548,6 +601,7 @@ def parse_fit(content: bytes, fallback_id: str) -> list[ParsedActivity]:
         activity.laps = [
             _fit_lap(lap, both_feet) for lap in laps if start <= lap["start_time"] <= end
         ]
+        activity.sets = [_fit_set(raw) for raw in sets if start <= _set_time(raw) <= end]
         _fill_from_samples(activity)
         parsed.append(activity)
     return parsed

@@ -118,6 +118,9 @@ test("coach: set up with a model on the network, then asked about the week", asy
     const card = page.locator(".mantine-Card-root", { hasText: "What it may look at" });
     await card.getByLabel("Address").fill(model.url);
     await card.getByLabel("Model name").fill("fake-model");
+    // A new coach asks about every kind of data; the journal it may never see.
+    await expect(card.getByRole("group", { name: "Training" }).getByRole("radio", { name: "Ask" })).toBeChecked();
+    await card.getByRole("group", { name: "Journal and symptoms" }).getByText("Never").click();
     await card.getByRole("button", { name: "Save coach" }).click();
     await expectToast(page, "Coach saved");
     await card.getByRole("button", { name: "Test" }).click();
@@ -136,13 +139,18 @@ test("coach: set up with a model on the network, then asked about the week", asy
     await openMore(page, "Coach");
     await page.getByLabel("Your question").fill("How was my week?");
     await page.keyboard.press("Enter");
+    // It stops to ask before looking at training; allowed always, it isn't asked again.
+    const approval = page.getByRole("group", { name: "May the coach look at your training?" });
+    await expect(approval).toContainText("To answer, the coach wants to look at your training");
+    await approval.getByRole("button", { name: "Always allow" }).click();
     await expect(page.getByText("You ran 8.0 km this week, all of it easy.")).toBeVisible();
+    await expect(approval).toHaveCount(0);
     await expect(page.getByText("Looked at a weekly report")).toBeVisible();
     await page.getByRole("button", { name: "Show what was sent" }).click();
     await expect(page.locator("pre", { hasText: "run_distance_m" })).toBeVisible();
 
-    // The model got the instructions and only the tools for what's shared (symptoms aren't,
-    // by default), and the connection test sent nothing from the log.
+    // The model got the instructions and only the tools for what it may see (never symptoms,
+    // here), and the connection test sent nothing from the log.
     const asked = model.requests.find((r) => r.tools)!;
     expect(asked.messages[0].content).toContain("You are the coach in openVitae");
     const tools = asked.tools!.map((t) => t.function.name);
@@ -152,6 +160,14 @@ test("coach: set up with a model on the network, then asked about the week", asy
       "Reply with one short sentence.",
       "Say that you're ready.",
     ]);
+
+    // Training is now always allowed; the journal stays never.
+    await openMore(page, "Settings");
+    await page.getByRole("main").getByRole("link", { name: /^Coach/ }).click();
+    await expect(card.getByRole("group", { name: "Training" }).getByRole("radio", { name: "Always" })).toBeChecked();
+    await expect(
+      card.getByRole("group", { name: "Journal and symptoms" }).getByRole("radio", { name: "Never" }),
+    ).toBeChecked();
   } finally {
     model.server.close();
   }
@@ -165,6 +181,7 @@ test("coach: a note read into a workout, a ride and a weigh-in, checked, then lo
       base_url: model.url,
       model: "fake-model",
       shared: ["profile", "training", "body", "plans"],
+      ask: [],
       weekly_review: false,
     });
     await page.goto("/coach");
@@ -211,6 +228,7 @@ test("coach: a draft of the next weeks, picked from, then planned", async ({ pag
       base_url: model.url,
       model: "fake-model",
       shared: ["training", "plans"],
+      ask: [],
       weekly_review: false,
     });
     await page.goto("/plan");
@@ -250,12 +268,13 @@ test("coach: photos of a label and of a meal fill in food to check, and so does 
       base_url: model.url,
       model: "fake-model",
       shared: ["profile"],
+      ask: [],
       weekly_review: false,
     });
     await page.goto("/food");
     await page.getByRole("button", { name: "Add to snacks" }).click();
     const add = page.getByRole("dialog", { name: "Add food" });
-    await add.getByText("New food", { exact: true }).click();
+    await add.getByText("New", { exact: true }).click();
     await expect(add.getByText("The photo goes to fake-model, and isn't kept.")).toBeVisible();
     const label = page.waitForEvent("filechooser");
     await add.getByRole("button", { name: "Read a label" }).click();

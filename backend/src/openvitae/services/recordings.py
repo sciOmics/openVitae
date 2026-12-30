@@ -49,6 +49,7 @@ from openvitae.services.parsing import (
     sniff,
 )
 from openvitae.services.planning import RUN_TYPES, link_activity
+from openvitae.services.watch_sets import add_watch_sets
 
 log = logging.getLogger(__name__)
 
@@ -544,6 +545,7 @@ def import_recording(
     db.flush()
     for parsed, activity in zip(sessions, activities, strict=True):
         _store_details(db, activity, parsed, file.id)
+        add_watch_sets(db, activity, parsed.sets)
         link_activity(db, activity)
     _archive(files_dir, relative, content)
     return outcomes

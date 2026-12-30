@@ -1,5 +1,5 @@
 import { expect, test } from "./support/fixtures";
-import { expectNoModal, openMore } from "./support/ui";
+import { expectNoModal, openSettings } from "./support/ui";
 import { OWNER } from "./support/api";
 
 test("making a read-only access token, using it from a script, and revoking it", async ({
@@ -7,7 +7,7 @@ test("making a read-only access token, using it from a script, and revoking it",
   request,
 }) => {
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Sign-in and security");
   const card = page.locator(".mantine-Card-root", { hasText: "Access tokens" });
   await card.getByRole("button", { name: "New token" }).click();
   const form = page.getByRole("dialog", { name: "New access token" });
@@ -43,7 +43,7 @@ test("making a read-only access token, using it from a script, and revoking it",
 
 test("an assistant token, for MCP, with the kinds of data it may look at", async ({ page }) => {
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Sign-in and security");
   const card = page.locator(".mantine-Card-root", { hasText: "Access tokens" });
   await card.getByRole("button", { name: "New token" }).click();
   const form = page.getByRole("dialog", { name: "New access token" });
@@ -74,7 +74,7 @@ test("a new password revokes the access tokens too, unless the box is cleared", 
   const auth = { Authorization: `Bearer ${(await made.json()).token}` };
 
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Sign-in and security");
   const tokens = page.locator(".mantine-Card-root", { hasText: "Access tokens" });
   await expect(tokens.getByText("Old shortcut")).toBeVisible();
   const password = page.locator(".mantine-Card-root", { hasText: "Repeat new password" });

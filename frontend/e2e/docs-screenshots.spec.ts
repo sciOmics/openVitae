@@ -205,6 +205,11 @@ test("the user guide's screenshots", async ({ page }) => {
   await page.goto("/workouts");
   await page.locator(".mantine-Card-root", { hasText: "Upper" }).getByRole("button", { name: "Start" }).click();
   await expect(page.getByText("Bench press").first()).toBeVisible();
+  // One set rated, and the next just ticked, its "how hard?" choices open.
+  await page.getByRole("button", { name: "Mark set 1 of Bench press done" }).click();
+  await page.getByRole("group", { name: "How hard was set 1 of Bench press?" }).getByRole("button", { name: "2 left" }).click();
+  await page.getByRole("button", { name: "Mark set 2 of Bench press done" }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await shot("workout-session");
   await page.goto("/workouts/trends");
   await shot("strength-trends");
@@ -233,6 +238,10 @@ test("the user guide's screenshots", async ({ page }) => {
   await shot("goals");
   await page.goto("/races");
   await shot("races");
+  await page.request.patch(`/api/v1/races/${race.id}`, { headers: HEADERS, data: { block_weeks: 12 } });
+  await page.goto(`/races/${race.id}/block`);
+  await expect(page.getByText(/^Week \d+ of 12$/)).toBeVisible();
+  await shot("race-block");
 
   // The coach, with a stand-in model, and the photo buttons it brings to Food.
   const model = await standInModel();
@@ -242,6 +251,7 @@ test("the user guide's screenshots", async ({ page }) => {
       base_url: model.url,
       model: "local-model",
       shared: ["profile", "training", "body", "plans"],
+      ask: [],
       weekly_review: false,
     });
     await page.goto("/coach");
@@ -251,14 +261,25 @@ test("the user guide's screenshots", async ({ page }) => {
     await shot("coach");
     await page.goto("/food");
     await page.getByRole("button", { name: "Add to lunch" }).click();
-    await page.getByRole("dialog", { name: "Add food" }).getByText("New food", { exact: true }).click();
+    await page.getByRole("dialog", { name: "Add food" }).getByText("New", { exact: true }).click();
     await shot("add-food");
   } finally {
     model.server.close();
   }
 
+  // Two recent foods picked to add together.
+  await page.goto("/food");
+  await page.getByRole("button", { name: "Add to lunch" }).click();
+  const adding = page.getByRole("dialog", { name: "Add food" });
+  await adding.locator('button[aria-pressed="false"]').first().click();
+  await adding.locator('button[aria-pressed="false"]').first().click();
+  await expect(adding.getByRole("group", { name: "To add" })).toContainText("2 foods");
+  await shot("add-several");
+  await page.keyboard.press("Escape");
+
   await page.goto("/settings");
   await shot("settings");
+  await page.goto("/settings/data");
   await page.getByRole("button", { name: "From another app…" }).click();
   const sheet = page.getByRole("dialog", { name: "From another app" });
   const chooser = page.waitForEvent("filechooser");
@@ -272,6 +293,20 @@ test("the user guide's screenshots", async ({ page }) => {
   await shot("measurements-import");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press("Escape");
+
+  // A rough night before a hard session: Home suggests swapping it.
+  await post(page, "/api/v1/measurements", [
+    { metric: "hrv", value: 34, date: localDate() },
+    { metric: "resting_hr", value: 52, date: localDate() },
+    { metric: "sleep_duration", value: 5.6, date: localDate() },
+  ]);
+  await post(page, "/api/v1/planned-workouts", [
+    { plan_id: plan.id, date: localDate(), type: "run", title: "Intervals", target_distance_m: 8000 },
+  ]);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Readiness" }).getByText("Take it easy")).toBeVisible();
+  await shot("readiness");
+
   await page.request.patch("/api/v1/profile", { headers: HEADERS, data: { onboarded: false } });
   await page.goto("/");
   await expect(page.getByText("Step 1 of 5")).toBeVisible();

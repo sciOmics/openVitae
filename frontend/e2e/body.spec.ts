@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { addMeasurements, updateProfile } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { expectNoModal, expectToast, openMore, openTab, selectOption } from "./support/ui";
+import { expectNoModal, expectToast, openSettings, openTab, selectOption } from "./support/ui";
 
 const KG_PER_LB = 0.45359237;
 
@@ -66,7 +66,7 @@ async function trackBody(page: Page): Promise<void> {
   await expect(tile(page, "BMI")).toHaveCount(0);
 
   // BMI needs a height, and comes from the trend.
-  await openMore(page, "Settings");
+  await openSettings(page, "Profile and units");
   await page.getByLabel("Height (cm)").fill("180");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectToast(page, "Profile saved");
@@ -115,6 +115,14 @@ async function trackBody(page: Page): Promise<void> {
   await editForm.getByRole("button", { name: "Save" }).click();
   await expectNoModal(page);
   await expect(tile(page, "Latest reading")).toContainText("158.6 lb");
+
+  // The table lists the newest readings first, and more on request.
+  const rows = page.getByRole("row", { name: /^Edit reading from/ });
+  await expect(page.getByText(/^The newest 20 of \d+$/)).toBeVisible();
+  await expect(rows).toHaveCount(20);
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
+  expect(await rows.count()).toBeGreaterThan(20);
 }
 
 test("tracking body weight, body fat and resting heart rate", async ({ page }) => {

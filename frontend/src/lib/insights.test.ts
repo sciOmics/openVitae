@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeLoadRatio, describeRecovery } from "./insights";
+import { describeGarminStatus, describeLoadRatio, describeRecovery } from "./insights";
 
 describe("describeLoadRatio", () => {
   it("puts the ratio into words", () => {
@@ -28,5 +28,16 @@ describe("describeRecovery", () => {
     const early = { ...point, normal_low: null, normal_high: null };
     expect(describeRecovery(early, "up", "ms")?.text).toMatch(/two weeks/);
     expect(describeRecovery(undefined, "up", "ms")).toBeNull();
+  });
+});
+
+describe("describeGarminStatus", () => {
+  it("names Garmin's statuses and says what they mean", () => {
+    expect(describeGarminStatus("productive")).toBe("Productive: fitness is rising");
+    expect(describeGarminStatus("overreaching")).toBe("Overreaching: too much load");
+  });
+
+  it("capitalises one it doesn't know", () => {
+    expect(describeGarminStatus("rebuilding")).toBe("Rebuilding");
   });
 });

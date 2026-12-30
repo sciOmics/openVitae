@@ -11,6 +11,7 @@ import {
 } from "../../lib/planning";
 import { formatDistance, type DistanceUnit } from "../../lib/units";
 import { ActivityIcon } from "../activities/ActivityIcon";
+import { ClashNote } from "./ClashNote";
 import { DueAction } from "./DueAction";
 import { PlannedStatusBadge } from "./PlannedStatusBadge";
 
@@ -24,6 +25,7 @@ export function ScheduledRow({
   lookup,
   unit,
   back,
+  warning,
   onOpen,
 }: {
   entry: ScheduledEntry;
@@ -31,6 +33,8 @@ export function ScheduledRow({
   lookup: Lookup;
   unit: DistanceUnit;
   back: string;
+  /** The clash check's warning for it, if any. */
+  warning?: string;
   onOpen: () => void;
 }) {
   const { slot, activity } = entry;
@@ -54,6 +58,7 @@ export function ScheduledRow({
           <IconRepeat size={11} style={{ verticalAlign: "-1px" }} /> Weekly
           {details.filter(Boolean).map((d) => ` · ${d}`)}
         </Text>
+        {warning && <ClashNote text={warning} />}
       </Stack>
     </Group>
   );

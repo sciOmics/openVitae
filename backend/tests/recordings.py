@@ -67,6 +67,7 @@ def fit_activity(
     summary: bool = True,
     training_effect: tuple[float, float] | None = None,
     outdoors: bool = True,
+    sets: list[dict] | None = None,
 ) -> bytes:
     """A FIT activity file like a watch writes: records, laps, a session and the activity.
     Indoors, the records have no positions."""
@@ -102,6 +103,40 @@ def fit_activity(
                 "temperature": 24,
             }
         )
+    # Strength sets, each followed by a rest: {"category", "reps", "weight", "duration"} and
+    # optionally "subtype" and "unit" (kilogram or pound).
+    at = start
+    for n, item in enumerate(sets or []):
+        duration = item.get("duration", 40.0)
+        message = {
+            "mesg_num": MESG["SET"],
+            "timestamp": at + dt.timedelta(seconds=duration),
+            "start_time": at,
+            "duration": duration,
+            "set_type": "active",
+            "category": [item["category"]],
+            "message_index": 2 * n,
+        }
+        if "subtype" in item:
+            message["category_subtype"] = [item["subtype"]]
+        if item.get("reps"):
+            message["repetitions"] = item["reps"]
+        if item.get("weight"):
+            message["weight"] = item["weight"]
+            message["weight_display_unit"] = item.get("unit", "kilogram")
+        encoder.write_mesg(message)
+        at += dt.timedelta(seconds=duration)
+        encoder.write_mesg(
+            {
+                "mesg_num": MESG["SET"],
+                "timestamp": at + dt.timedelta(seconds=90),
+                "start_time": at,
+                "duration": 90.0,
+                "set_type": "rest",
+                "message_index": 2 * n + 1,
+            }
+        )
+        at += dt.timedelta(seconds=90)
     if summary:
         per_lap = seconds // laps
         for n in range(laps):

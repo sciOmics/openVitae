@@ -6,6 +6,7 @@ import {
   expectNoModal,
   expectToast,
   openMore,
+  openSettings,
   openTab,
   selectOption,
 } from "./support/ui";
@@ -15,7 +16,7 @@ test("logging a run in default shoes and a BJJ session, then editing and deletin
 }) => {
   // Pounds for body weight must leave distances in kilometres.
   await page.goto("/");
-  await openMore(page, "Settings");
+  await openSettings(page, "Profile and units");
   await chooseSegment(page, "Body weight", "lb");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectToast(page, "Profile saved");

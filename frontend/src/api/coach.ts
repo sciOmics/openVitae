@@ -48,13 +48,36 @@ export function useCoachMessages() {
   });
 }
 
-export function useAskCoach() {
+/** The question and answer join the conversation together, once answered. */
+function useJoin() {
   const queryClient = useQueryClient();
+  return ({ question, answer }: { question?: CoachMessage | null; answer?: CoachMessage | null }) => {
+    if (question && answer) {
+      queryClient.setQueryData<CoachMessage[]>(messagesKey, (old) => [...(old ?? []), question, answer]);
+    }
+  };
+}
+
+/** Ask the coach: an answer, or ``pending`` when it wants to look at a kind it asks about. */
+export function useAskCoach() {
+  const join = useJoin();
   return useMutation({
     mutationFn: (text: string) => unwrap(api.POST("/api/v1/coach/messages", { body: { text } })),
-    // The question and answer join the conversation together, once answered.
-    onSuccess: ({ question, answer }) =>
-      queryClient.setQueryData<CoachMessage[]>(messagesKey, (old) => [...(old ?? []), question, answer]),
+    onSuccess: join,
+  });
+}
+
+/** Whether the coach may look at what it asked for: this once, always, or not. */
+export function useChooseCoach() {
+  const join = useJoin();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, choice }: { id: string; choice: "once" | "always" | "deny" }) =>
+      unwrap(api.POST("/api/v1/coach/pending/{pending_id}", { params: { path: { pending_id: id } }, body: { choice } })),
+    onSuccess: (result, { choice }) => {
+      join(result);
+      if (choice === "always") void queryClient.invalidateQueries({ queryKey: settingsKey });
+    },
   });
 }
 

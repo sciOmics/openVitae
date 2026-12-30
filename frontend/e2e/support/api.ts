@@ -70,6 +70,10 @@ export function createFood(
   return call<Schemas["FoodOut"]>(request, "POST", "/api/v1/foods", food);
 }
 
+export function addFoodEntry(request: APIRequestContext, entry: Schemas["EntryIn"]) {
+  return call<Schemas["EntryOut"]>(request, "POST", "/api/v1/food-entries", entry);
+}
+
 export function addMeasurements(request: APIRequestContext, readings: Schemas["MeasurementIn"][]) {
   return call<Schemas["MeasurementOut"][]>(request, "POST", "/api/v1/measurements", readings);
 }
@@ -136,6 +140,14 @@ export function createSlot(request: APIRequestContext, slot: Schemas["SlotIn"]) 
 
 export function listSchedule(request: APIRequestContext) {
   return call<Schemas["SlotOut"][]>(request, "GET", "/api/v1/schedule");
+}
+
+export function createPlanned(request: APIRequestContext, planned: Schemas["PlannedIn"][]) {
+  return call<Schemas["PlannedOut"][]>(request, "POST", "/api/v1/planned-workouts", planned);
+}
+
+export function addSymptom(request: APIRequestContext, symptom: Schemas["SymptomIn"]) {
+  return call<Schemas["SymptomOut"]>(request, "POST", "/api/v1/symptoms", symptom);
 }
 
 export function listPlanned(request: APIRequestContext, query: Record<string, string> = {}) {

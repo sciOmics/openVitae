@@ -130,6 +130,9 @@ function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
   );
 }
 
+// Readings listed at first, and added with each "Show more".
+const READINGS_AT_A_TIME = 20;
+
 function ReadingsTable({
   points,
   metric,
@@ -142,49 +145,62 @@ function ReadingsTable({
   onOpen: (point: SeriesPoint) => void;
 }) {
   const display = metricDisplay(metric.key, weightUnit);
+  const [shown, setShown] = useState(READINGS_AT_A_TIME);
   const newestFirst = [...points].reverse();
   return (
-    <Table highlightOnHover verticalSpacing="xs" style={{ fontVariantNumeric: "tabular-nums" }}>
-      <Table.Thead>
-        <Table.Tr>
-          <Table.Th>Date</Table.Th>
-          <Table.Th ta="right">Reading</Table.Th>
-          <Table.Th ta="right">Trend</Table.Th>
-        </Table.Tr>
-      </Table.Thead>
-      <Table.Tbody>
-        {newestFirst.map((point) => (
-          <Table.Tr
-            key={point.id}
-            onClick={() => onOpen(point)}
-            // Reachable by keyboard too: Tab to a row, Enter or Space to edit it.
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onOpen(point);
-              }
-            }}
-            aria-label={`Edit reading from ${formatDayLabel(point.date)}`}
-            style={{ cursor: "pointer" }}
-          >
-            <Table.Td>
-              {formatDayLabel(point.date)}
-              {point.time && (
-                <Text span c="dimmed" size="sm">
-                  {" "}
-                  {point.time.slice(0, 5)}
-                </Text>
-              )}
-            </Table.Td>
-            <Table.Td ta="right">{formatMetric(point.value, display)}</Table.Td>
-            <Table.Td ta="right" c="dimmed">
-              {formatMetric(point.trend, display)}
-            </Table.Td>
+    <>
+      <Table highlightOnHover verticalSpacing="xs" style={{ fontVariantNumeric: "tabular-nums" }}>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>Date</Table.Th>
+            <Table.Th ta="right">Reading</Table.Th>
+            <Table.Th ta="right">Trend</Table.Th>
           </Table.Tr>
-        ))}
-      </Table.Tbody>
-    </Table>
+        </Table.Thead>
+        <Table.Tbody>
+          {newestFirst.slice(0, shown).map((point) => (
+            <Table.Tr
+              key={point.id}
+              onClick={() => onOpen(point)}
+              // Reachable by keyboard too: Tab to a row, Enter or Space to edit it.
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onOpen(point);
+                }
+              }}
+              aria-label={`Edit reading from ${formatDayLabel(point.date)}`}
+              style={{ cursor: "pointer" }}
+            >
+              <Table.Td>
+                {formatDayLabel(point.date)}
+                {point.time && (
+                  <Text span c="dimmed" size="sm">
+                    {" "}
+                    {point.time.slice(0, 5)}
+                  </Text>
+                )}
+              </Table.Td>
+              <Table.Td ta="right">{formatMetric(point.value, display)}</Table.Td>
+              <Table.Td ta="right" c="dimmed">
+                {formatMetric(point.trend, display)}
+              </Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
+      {newestFirst.length > shown && (
+        <Group justify="space-between" mt="xs">
+          <Text size="sm" c="dimmed">
+            The newest {shown} of {newestFirst.length}
+          </Text>
+          <Button variant="default" size="xs" onClick={() => setShown((n) => n + READINGS_AT_A_TIME * 5)}>
+            Show more
+          </Button>
+        </Group>
+      )}
+    </>
   );
 }
 
@@ -285,6 +301,8 @@ export function BodyPage() {
                     Readings
                   </Text>
                   <ReadingsTable
+                    // A new metric or period starts again from the newest.
+                    key={`${metric.key} ${range}`}
                     points={visible}
                     metric={metric}
                     weightUnit={units.mass}

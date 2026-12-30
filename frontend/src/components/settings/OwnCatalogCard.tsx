@@ -32,6 +32,7 @@ import {
 import type { ActivityType, Metric } from "../../api/client";
 import { useMetrics } from "../../api/measurements";
 import { CATEGORY_LABELS, type Category } from "../../lib/activityTypes";
+import { CardTitle } from "./CardTitle";
 
 const METRIC_CATEGORIES = [
   { value: "body", label: "Body" },
@@ -195,7 +196,7 @@ export function OwnCatalogCard() {
   return (
     <Card withBorder>
       <Stack gap="sm">
-        <Text fw={500}>Your own activity types and measurements</Text>
+        <CardTitle>Your own activity types and measurements</CardTitle>
         <Text size="sm" c="dimmed">
           For anything the built-in lists don't cover, like rock climbing or a blood test result.
         </Text>

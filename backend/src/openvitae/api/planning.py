@@ -35,6 +35,9 @@ Name = Annotated[str, Field(min_length=1, max_length=200)]
 RotationGroup = Annotated[str, Field(min_length=1, max_length=100)]
 Weekday = Annotated[int, Field(ge=0, le=6, description="0 = Monday … 6 = Sunday")]
 Url = Annotated[str, Field(max_length=500)]
+BlockWeeks = Annotated[
+    int, Field(ge=2, le=40, description="The build-up's weeks, race week included")
+]
 
 
 def _clean_tags(tags: list[str]) -> list[str]:
@@ -89,6 +92,7 @@ class RaceIn(BaseModel):
     activity_id: uuid.UUID | None = None
     notes: Notes | None = None
     fuel_plan: FuelPlan | None = None
+    block_weeks: BlockWeeks | None = None
 
 
 class RaceUpdate(BaseModel):
@@ -104,6 +108,7 @@ class RaceUpdate(BaseModel):
     activity_id: uuid.UUID | None = None
     notes: Notes | None = None
     fuel_plan: FuelPlan | None = None
+    block_weeks: BlockWeeks | None = None
 
 
 class RaceOut(RaceIn):

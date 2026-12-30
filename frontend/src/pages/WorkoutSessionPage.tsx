@@ -176,7 +176,7 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
 
   /** Another set like ``index``, after it. */
   function duplicate(index: number) {
-    const copy = { ...draft!.sets[index], key: crypto.randomUUID(), done: false, hint: null, previous: null };
+    const copy = { ...draft!.sets[index], key: crypto.randomUUID(), done: false, hint: null, previous: null, rir: null };
     setSets([...draft!.sets.slice(0, index + 1), copy, ...draft!.sets.slice(index + 1)]);
   }
 

@@ -4,6 +4,7 @@ import { todayIso } from "../../lib/dates";
 import { describeTarget, plannedName, type Lookup } from "../../lib/planning";
 import type { DistanceUnit } from "../../lib/units";
 import { ActivityIcon } from "../activities/ActivityIcon";
+import { ClashNote } from "./ClashNote";
 import { DueAction } from "./DueAction";
 import { PlannedStatusBadge } from "./PlannedStatusBadge";
 
@@ -13,6 +14,7 @@ export function PlannedRow({
   lookup,
   unit,
   back,
+  warning,
   onOpen,
 }: {
   planned: PlannedWorkout;
@@ -20,6 +22,8 @@ export function PlannedRow({
   unit: DistanceUnit;
   /** Where "Log" returns to after saving. */
   back: string;
+  /** The clash check's warning for it, if any. */
+  warning?: string;
   onOpen: () => void;
 }) {
   const target = describeTarget(planned, unit);
@@ -47,6 +51,7 @@ export function PlannedRow({
                 {[when, target, ...planned.tags].filter(Boolean).join(" · ")}
               </Text>
             )}
+            {warning && <ClashNote text={warning} />}
           </Stack>
         </Group>
       </UnstyledButton>

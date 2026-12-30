@@ -1,7 +1,7 @@
 import { createActivity } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { expectToast, openMore } from "./support/ui";
+import { expectToast, openSettings } from "./support/ui";
 
 test("the weather found for an activity shows on it, and lookups are switched on in Settings", async ({
   page,
@@ -17,7 +17,7 @@ test("the weather found for an activity shows on it, and lookups are switched on
   await page.goto(`/activities/${run.id}`);
   await expect(page.getByText("Weather: Rain · feels like 4°C · wind 18 km/h")).toBeVisible();
 
-  await openMore(page, "Settings");
+  await openSettings(page, "Profile and units");
   const lookups = page.getByRole("switch", { name: /Look up the weather/ });
   await expect(lookups).not.toBeChecked();
   // From the keyboard: at phone size the fixed header and tab bar can cover the switch.

@@ -103,3 +103,45 @@ def test_nothing_logged(client: TestClient):
     result = martial_arts(client, "2026-09-01")
     assert result["disciplines"] == []
     assert all(w["sessions"] == 0 for w in result["weeks"])
+
+
+def test_rounds_sparring_drilling_stripes_and_what_was_covered(client: TestClient):
+    promoted = rank(client, "bjj", "Blue belt", dt.date(2026, 9, 1))
+    client.patch(f"/api/v1/milestones/{promoted['id']}", json={"stripes": 2})
+    armbar = client.post("/api/v1/techniques", json={"name": "Armbar"}).json()
+    sweep = client.post("/api/v1/techniques", json={"name": "Scissor sweep"}).json()
+    covered = {
+        "2026-09-22": [armbar, sweep],
+        "2026-09-24": [armbar],
+        "2026-09-29": [armbar, armbar],  # twice in one session counts once
+    }
+    for day, techniques in covered.items():
+        body = {
+            "type": "bjj",
+            "date": day,
+            "duration_s": 5400,
+            "extra": {"rounds": 5, "round_s": 300, "sparring_s": 1500, "drilling_s": 1800},
+        }
+        activity = client.post("/api/v1/activities", json=body).json()
+        items = [{"technique_id": t["id"]} for t in techniques] + [
+            {"block": "warmup", "title": "Shrimping"}
+        ]
+        client.put(f"/api/v1/activities/{activity['id']}/techniques", json=items)
+
+    (bjj,) = martial_arts(client, "2026-09-14")["disciplines"]
+    assert (bjj["rank"], bjj["stripes"]) == ("Blue belt", 2)
+    assert (bjj["rounds"], bjj["sparring_s"], bjj["drilling_s"]) == (15, 4500, 5400)
+    assert [(t["name"], t["sessions"], t["last"]) for t in bjj["techniques"]] == [
+        ("Armbar", 3, "2026-09-29"),
+        ("Scissor sweep", 1, "2026-09-22"),
+    ]
+    weeks = {w["week_start"]: w for w in martial_arts(client, "2026-09-14")["weeks"]}
+    assert weeks["2026-09-21"]["sparring_s"] == 3000
+
+
+@pytest.mark.parametrize(
+    "extra", [{"rounds": 0}, {"round_s": 5}, {"sparring_s": "lots"}, {"drilling_s": True}]
+)
+def test_session_details_are_checked(client: TestClient, extra: dict):
+    body = {"type": "bjj", "date": "2026-09-22", "extra": extra}
+    assert client.post("/api/v1/activities", json=body).status_code == 422

@@ -46,7 +46,7 @@ Signing out clears the copy. Changes that are still waiting stay on the phone an
 
 On a phone, the tabs along the bottom are:
 
-- **Home:** today at a glance. Start your next workout, then see what's planned for today, your next race, today's supplements to tick off, your latest body numbers and your recent activities.
+- **Home:** today at a glance. Start your next workout, then see whether you're [ready to train](insights.md#ready-to-train) today, what's planned for today, your next race, today's supplements to tick off, your latest body numbers and your recent activities.
 
   The row of four buttons near the top logs the everyday things without leaving Home. Each opens a sheet from the bottom of the screen:
 

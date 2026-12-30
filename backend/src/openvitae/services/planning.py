@@ -1,6 +1,7 @@
 """Linking logged activities to planned workouts, and planned-workout status."""
 
 import datetime as dt
+import re
 from typing import Literal
 
 from sqlalchemy import select
@@ -108,3 +109,31 @@ def link_planned(db: Session, planned: PlannedWorkout) -> None:
             planned.activity_id = activity.id
             break
     db.flush()
+
+
+# Words in a planned workout's tags or title that mark it as a hard session: the kind to move
+# on a day the body isn't ready, and that heavy legs the day before would spoil.
+HARD_WORDS = frozenset(
+    {
+        "long", "tempo", "interval", "intervals", "hill", "hills", "race", "threshold",
+        "fartlek", "vo2", "vo2max", "track", "speed", "hard", "key", "sparring", "competition",
+    }
+)  # fmt: skip
+EASY_WORDS = frozenset({"easy", "recovery", "shakeout", "rest"})
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def is_hard(planned: PlannedWorkout) -> bool:
+    """A long run, intervals, tempo, hills, a race, sparring or anything tagged hard; tags
+    decide before the title, and an easy or recovery tag keeps a session easy. A tag about the
+    week (a recovery week) says nothing about the session itself."""
+    tags = set().union(*(_words(tag) for tag in planned.tags or [] if "week" not in _words(tag)))
+    if tags & EASY_WORDS:
+        return False
+    if tags & HARD_WORDS:
+        return True
+    title = _words(planned.title or "")
+    return bool(title & HARD_WORDS) and not title & EASY_WORDS

@@ -15,6 +15,7 @@ import { useChangeAppearance } from "../../hooks/useChangeAppearance";
 import { useAppearance } from "../../lib/appearance";
 import { THEME_NAMES, THEMES, type ThemeName } from "../../theme";
 import { SchemeControl } from "../SchemeControl";
+import { CardTitle } from "./CardTitle";
 
 /** A small picture of the theme in the scheme in use: a card on the background, with a button. */
 function Preview({ name, dark }: { name: ThemeName; dark: boolean }) {
@@ -42,7 +43,7 @@ export function AppearanceCard() {
   return (
     <Card withBorder>
       <Stack gap="sm">
-        <Text fw={500}>Appearance</Text>
+        <CardTitle>Appearance</CardTitle>
         <Input.Wrapper label="Light or dark" description="On this device">
           <Box mt={6}>
             <SchemeControl />

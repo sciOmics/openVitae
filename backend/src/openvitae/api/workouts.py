@@ -27,6 +27,7 @@ from openvitae.api.strength_fields import (
     LoadKg,
     MassUnit,
     Reps,
+    RepsInReserve,
     SetMetres,
     SetNote,
     SetSeconds,
@@ -56,6 +57,7 @@ class SetIn(BaseModel):
     level: Level | None = None
     per_side: bool = False
     notes: SetNote | None = None
+    rir: RepsInReserve | None = None
 
     @model_validator(mode="after")
     def _counts_something(self) -> "SetIn":
@@ -132,7 +134,11 @@ def _workout_out(db: Session, activity: Activity) -> WorkoutOut:
         )
     )
     return WorkoutOut(
-        activity=activity_out(activity, set_count=len(sets)),
+        activity=activity_out(
+            activity,
+            set_count=len(sets),
+            leg_sets=sum(s.exercise.category == "legs" for s in sets),
+        ),
         sets=[
             SetOut(
                 id=s.id,

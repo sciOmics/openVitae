@@ -17,6 +17,7 @@ import { WorkoutsPage } from "./pages/WorkoutsPage";
 const ActivityFormPage = lazy(() =>
   import("./pages/ActivityFormPage").then((m) => ({ default: m.ActivityFormPage })),
 );
+const RaceBlockPage = lazy(() => import("./pages/RaceBlockPage").then((m) => ({ default: m.RaceBlockPage })));
 const ExerciseProgressPage = lazy(() =>
   import("./pages/ExerciseProgressPage").then((m) => ({ default: m.ExerciseProgressPage })),
 );
@@ -34,6 +35,9 @@ const WeeklyReportPage = lazy(() =>
 );
 const SchedulePage = lazy(() => import("./pages/SchedulePage").then((m) => ({ default: m.SchedulePage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const SettingsSectionPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsSectionPage })),
+);
 const SupplementsPage = lazy(() =>
   import("./pages/SupplementsPage").then((m) => ({ default: m.SupplementsPage })),
 );
@@ -128,6 +132,7 @@ export function App() {
         <Route path="plan" element={<PlanPage />} />
         <Route path="plan/schedule" element={<SchedulePage />} />
         <Route path="races" element={<RacesPage />} />
+        <Route path="races/:raceId/block" element={<RaceBlockPage />} />
         <Route path="records" element={<RecordsPage />} />
         <Route path="running" element={<RunningPage />} />
         <Route path="martial-arts" element={<MartialArtsPage />} />
@@ -164,6 +169,7 @@ export function App() {
         <Route path="gear" element={<GearPage />} />
         <Route path="fuel" element={<FuelPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/:section" element={<SettingsSectionPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

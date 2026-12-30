@@ -2,7 +2,6 @@ import {
   Alert,
   Button,
   Card,
-  Checkbox,
   Group,
   Input,
   PasswordInput,
@@ -17,8 +16,28 @@ import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
 import { useCoachSettings, useRemoveCoachSettings, useSaveCoachSettings, useTestCoach } from "../../api/coach";
 import type { CoachSettings, CoachSettingsInput } from "../../api/client";
+import { CardTitle } from "./CardTitle";
 
 const MODEL_EXAMPLES = { openai: "e.g. llama3.1:8b", anthropic: "e.g. claude-opus-5-5" } as const;
+
+type Access = "always" | "ask" | "never";
+type Kind = CoachSettingsInput["shared"][number];
+
+/** Each kind of data: always, asked about each time, or never. A new coach asks about all. */
+function accessOf(current: CoachSettings): Record<string, Access> {
+  return Object.fromEntries(
+    current.categories.map((c) => [
+      c.key,
+      !current.configured
+        ? "ask"
+        : current.shared.includes(c.key)
+          ? "always"
+          : current.ask.includes(c.key)
+            ? "ask"
+            : "never",
+    ]),
+  );
+}
 
 function CoachForm({ current }: { current: CoachSettings }) {
   const save = useSaveCoachSettings();
@@ -31,7 +50,7 @@ function CoachForm({ current }: { current: CoachSettings }) {
       base_url: current.base_url ?? "",
       model: current.model ?? "",
       api_key: "",
-      shared: current.configured ? current.shared : ["profile", "training", "body", "plans"],
+      access: accessOf(current),
       weekly_review: current.weekly_review,
     },
     validate: {
@@ -55,7 +74,8 @@ function CoachForm({ current }: { current: CoachSettings }) {
             model: values.model.trim(),
             // Blank keeps the saved key.
             api_key: values.api_key.trim() ? values.api_key.trim() : null,
-            shared: values.shared as CoachSettingsInput["shared"],
+            shared: Object.keys(values.access).filter((k) => values.access[k] === "always") as Kind[],
+            ask: Object.keys(values.access).filter((k) => values.access[k] === "ask") as Kind[],
             weekly_review: values.weekly_review,
           },
           {
@@ -101,25 +121,38 @@ function CoachForm({ current }: { current: CoachSettings }) {
           autoComplete="off"
           {...form.getInputProps("api_key")}
         />
-        <Checkbox.Group
+        <Input.Wrapper
           label="What it may look at"
-          description="Only what it looks up in these goes to the model"
-          {...form.getInputProps("shared")}
+          description="Only what it looks up goes to the model. Ask: it asks you each time it wants to look, and you can allow it once, always, or not."
         >
-          <Stack gap={6} mt={6}>
+          <Stack gap="sm" mt={6}>
             {current.categories.map((category) => (
-              <Checkbox
-                key={category.key}
-                value={category.key}
-                label={category.label}
-                description={category.description}
-              />
+              <div key={category.key} role="group" aria-label={category.label}>
+                <Group justify="space-between" wrap="nowrap" align="flex-start" gap="xs">
+                  <div style={{ minWidth: 0 }}>
+                    <Text size="sm">{category.label}</Text>
+                    <Text size="xs" c="dimmed">
+                      {category.description}
+                    </Text>
+                  </div>
+                  <SegmentedControl
+                    size="xs"
+                    style={{ flexShrink: 0 }}
+                    data={[
+                      { value: "always", label: "Always" },
+                      { value: "ask", label: "Ask" },
+                      { value: "never", label: "Never" },
+                    ]}
+                    {...form.getInputProps(`access.${category.key}`)}
+                  />
+                </Group>
+              </div>
             ))}
           </Stack>
-        </Checkbox.Group>
+        </Input.Wrapper>
         <Switch
           label="Weekly review"
-          description="On Monday morning (or Sunday, if your weeks start then), the coach reviews the week before. It joins the conversation, and your notifications if they're set up."
+          description="On Monday morning (or Sunday, if your weeks start then), the coach reviews the week before. It joins the conversation, and your notifications if they're set up. It only looks at what it may always see: nobody's there to ask."
           {...form.getInputProps("weekly_review", { type: "checkbox" })}
         />
         {test.data && (
@@ -154,7 +187,7 @@ export function CoachCard() {
   return (
     <Card withBorder>
       <Stack gap="sm">
-        <Text fw={500}>Coach</Text>
+        <CardTitle>Coach</CardTitle>
         <Text size="sm" c="dimmed">
           A chat that looks things up in your log, with a language model you choose: one running
           on your network, any OpenAI-compatible service, or Anthropic's Claude. What it looks up

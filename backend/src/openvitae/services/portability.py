@@ -43,6 +43,7 @@ from openvitae.api.measurements import MeasurementIn
 from openvitae.api.planning import PlanIn, PlannedIn, RaceIn, SlotIn
 from openvitae.api.profile import ProfileUpdate, get_profile
 from openvitae.api.recipes import IngredientIn, Makes
+from openvitae.api.saved_meals import SavedMealItemIn
 from openvitae.api.session_plans import SessionPlanIn, SessionPlanItemIn
 from openvitae.api.supplements import IntakeIn, SupplementIn
 from openvitae.api.symptoms import SymptomIn
@@ -71,6 +72,8 @@ from openvitae.models import (
     Race,
     RecipeIngredient,
     SavedChart,
+    SavedMeal,
+    SavedMealItem,
     ScheduleSlot,
     SessionPlan,
     SessionPlanItem,
@@ -113,12 +116,16 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
 - List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles,
   spec, fuel_plan, links) hold JSON.
+- strength_sets.csv rir is how hard the set was, as reps left in the tank: 0 is failure,
+  4 is four or more (easy), empty if not rated.
 - techniques.csv lists each entry after the one it sits under (parent_id).
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
 - planned_workouts.csv linked_by_hand is true for a link to an activity made by hand, which
   stays when the activity's day or kind changes.
 - Recipes are foods with "makes" (how many servings); recipe_ingredients.csv lists what goes
   in them, with the numbers for the amount used.
+- saved_meal_items.csv lists the foods of each saved meal (saved_meal_id), with the numbers
+  for the amount, kept for when the food is gone.
 - Text starting with =, +, -, @ or ' then one of those has a ' in front, so a spreadsheet app
   shows it as text instead of running it as a formula. Importing takes the ' off again.
 
@@ -614,6 +621,7 @@ SET_VALUES = [
     "level",
     "per_side",
     "notes",
+    "rir",
 ]
 
 
@@ -1244,6 +1252,73 @@ def _ingredient_load(ctx: Context, row: dict[str, Any]) -> str:
     )
 
 
+def _saved_meal_rows(db: Session, user: User):
+    meals = db.scalars(
+        select(SavedMeal).where(SavedMeal.user_id == user.id).order_by(SavedMeal.name)
+    )
+    for meal in meals:
+        yield {"id": meal.id, "name": meal.name}
+
+
+def _saved_meal_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    name = (row.get("name") or "").strip()
+    if not name or len(name) > 200:
+        raise RowError("name: 1 to 200 characters")
+    return _upsert(ctx, SavedMeal, row_id, {"name": name}, match=_by_name(SavedMeal, name))
+
+
+SAVED_ITEM_COLUMNS = [
+    "id",
+    "saved_meal_id",
+    "position",
+    "food_id",
+    "name",
+    "servings",
+    *NUTRIENTS,
+]
+
+
+def _saved_item_rows(db: Session, user: User):
+    items = db.scalars(
+        select(SavedMealItem)
+        .join(SavedMeal, SavedMeal.id == SavedMealItem.saved_meal_id)
+        .where(SavedMeal.user_id == user.id)
+        .order_by(SavedMeal.name, SavedMeal.id, SavedMealItem.position)
+    )
+    for item in items:
+        yield {column: getattr(item, column) for column in SAVED_ITEM_COLUMNS}
+
+
+def _saved_item_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SavedMealItemIn, row)
+    meal_id = _owned(ctx, SavedMeal, _uuid(row.get("saved_meal_id"), "saved_meal_id"), "meal")
+    if meal_id is None:
+        raise RowError("saved_meal_id is required")
+    if body.name is None or body.calories is None:
+        raise RowError("name and calories are required")
+    try:
+        position = int(row.get("position") or 0)
+    except ValueError:
+        raise RowError("position: not a whole number") from None
+    values = {
+        "saved_meal_id": meal_id,
+        "position": position,
+        "food_id": _owned(ctx, Food, body.food_id, "food"),
+        "name": body.name,
+        "servings": body.servings,
+        **{n: getattr(body, n) for n in NUTRIENTS},
+    }
+    return _upsert(
+        ctx,
+        SavedMealItem,
+        row_id,
+        values,
+        owner=lambda item: ctx.db.get(SavedMeal, item.saved_meal_id).user_id,
+    )
+
+
 ENTRY_COLUMNS = ["id", "date", "meal", "food_id", "name", "servings", *NUTRIENTS, "note"]
 
 
@@ -1465,6 +1540,8 @@ TABLES = [
     Table("charts.csv", ["id", "name", "spec"], _chart_rows, _chart_load),
     Table("foods.csv", ["id", *FOOD_FIELDS, "external_id"], _food_rows, _food_load),
     Table("recipe_ingredients.csv", INGREDIENT_COLUMNS, _ingredient_rows, _ingredient_load),
+    Table("saved_meals.csv", ["id", "name"], _saved_meal_rows, _saved_meal_load),
+    Table("saved_meal_items.csv", SAVED_ITEM_COLUMNS, _saved_item_rows, _saved_item_load),
     Table("food_entries.csv", ENTRY_COLUMNS, _food_entry_rows, _food_entry_load),
     # Only in an export that asks for photos (they can be large).
     Table("meal_photos.csv", ["id", "date", "meal", "file"], _meal_photo_rows, _meal_photo_load),

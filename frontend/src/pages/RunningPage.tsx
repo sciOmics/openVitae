@@ -13,8 +13,8 @@ import {
 } from "@mantine/core";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import type { EfficiencyPoint, RunningWeek, WeekZones } from "../api/client";
-import { useRunningInsights } from "../api/insights";
+import type { EfficiencyPoint, GarminInsights, RunningWeek, WeekZones } from "../api/client";
+import { useGarminInsights, useRunningInsights } from "../api/insights";
 import { EChart, type ChartOption } from "../components/charts/EChart";
 import { useChartTheme } from "../hooks/useChartTheme";
 import { useUnits } from "../hooks/useUnits";
@@ -280,11 +280,36 @@ function ZonesSummary({
 }
 
 /** Running: race predictions, distance and heart-rate zones per week, aerobic efficiency. */
+/** Garmin Connect's own race predictions, beside openVitae's, when Garmin is linked. */
+function GarminPredictions({ insights }: { insights: GarminInsights }) {
+  return (
+    <Stack gap={4} mt="sm" role="group" aria-label="Garmin's predictions">
+      <Text size="sm" fw={600}>
+        Garmin's predictions
+      </Text>
+      {insights.predictions.map((p) => (
+        <Group key={p.distance_m} justify="space-between" wrap="nowrap" role="row" aria-label={`Garmin ${p.name}`}>
+          <Text size="sm">{p.name}</Text>
+          <Text size="sm" style={{ fontVariantNumeric: "tabular-nums" }}>
+            {formatDuration(p.seconds)}
+          </Text>
+        </Group>
+      ))}
+      {insights.predictions_on && (
+        <Text size="xs" c="dimmed">
+          From Garmin Connect, {formatDayLabel(insights.predictions_on)}.
+        </Text>
+      )}
+    </Stack>
+  );
+}
+
 export function RunningPage() {
   const units = useUnits();
   const [days, setDays] = useState("182");
   const end = todayIso();
   const insights = useRunningInsights({ start: addDays(end, -Number(days)), end });
+  const garmin = useGarminInsights();
 
   return (
     <Container size="sm" p={0}>
@@ -343,6 +368,9 @@ export function RunningPage() {
                 From your fastest efforts of the last 12 weeks (Riegel's formula), assuming you
                 train for the distance.
               </Text>
+              {garmin.data && garmin.data.predictions.length > 0 && (
+                <GarminPredictions insights={garmin.data} />
+              )}
             </Card>
             <Card withBorder padding="sm">
               <Text fw={600} mb={4}>
@@ -355,7 +383,7 @@ export function RunningPage() {
               {!insights.data.max_hr ? (
                 <Text size="sm" c="dimmed">
                   Add your maximum heart rate (or birth date) in{" "}
-                  <Anchor component={Link} to="/settings" inherit>
+                  <Anchor component={Link} to="/settings/profile" inherit>
                     Settings
                   </Anchor>{" "}
                   to see this.

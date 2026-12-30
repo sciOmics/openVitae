@@ -35,6 +35,8 @@ class Race(UUIDPrimaryKey, Timestamps, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     # How fueling on race day is planned (see openvitae.api.planning.FuelPlan).
     fuel_plan: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # The build-up's length in weeks, race week included, when its race-block view is on.
+    block_weeks: Mapped[int | None]
 
 
 class TrainingPlan(UUIDPrimaryKey, Timestamps, Base):

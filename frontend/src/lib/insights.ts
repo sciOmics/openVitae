@@ -45,3 +45,19 @@ export function describeRecovery(
 export function dayTime(iso: string): number {
   return new Date(`${iso}T12:00:00`).getTime();
 }
+
+const GARMIN_STATUSES: Record<string, string> = {
+  productive: "Productive: fitness is rising",
+  maintaining: "Maintaining: fitness is holding",
+  recovery: "Recovery: a lighter spell",
+  unproductive: "Unproductive: load is up but fitness isn't",
+  detraining: "Detraining: fitness is slipping",
+  peaking: "Peaking: ready to race",
+  overreaching: "Overreaching: too much load",
+  strained: "Strained: recovery is falling behind",
+};
+
+/** Garmin's training status code ("productive"), as a phrase to read. */
+export function describeGarminStatus(status: string): string {
+  return GARMIN_STATUSES[status] ?? status.charAt(0).toUpperCase() + status.slice(1);
+}

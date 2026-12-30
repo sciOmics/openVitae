@@ -100,3 +100,38 @@ class MealPhoto(UUIDPrimaryKey, Timestamps, Base):
     width: Mapped[int]
     height: Mapped[int]
     size: Mapped[int]
+
+
+class SavedMeal(UUIDPrimaryKey, Timestamps, Base):
+    """Foods often eaten together, such as a usual breakfast, logged in one go: each becomes an
+    entry of its own."""
+
+    __tablename__ = "saved_meals"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+
+
+class SavedMealItem(UUIDPrimaryKey, Base):
+    """One food in a saved meal: servings of a food (its numbers follow the food), or a name and
+    numbers of its own, kept for when the food is gone. Owned by its saved meal."""
+
+    __tablename__ = "saved_meal_items"
+
+    saved_meal_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("saved_meals.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    food_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("foods.id", ondelete="SET NULL"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    servings: Mapped[float] = mapped_column(default=1)
+    # For the amount.
+    calories: Mapped[float]
+    protein_g: Mapped[float | None]
+    carbs_g: Mapped[float | None]
+    fat_g: Mapped[float | None]
+    fiber_g: Mapped[float | None]

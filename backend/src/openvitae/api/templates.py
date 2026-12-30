@@ -85,6 +85,8 @@ class TemplateOut(BaseModel):
     archived: bool
     items: list[TemplateItemOut]
     last_done_on: dt.date | None
+    # How hard it was (effort, 1 to 10) the last time it was done with an effort given.
+    last_effort: int | None
     # The template in its rotation group that was done least recently.
     up_next: bool
 
@@ -107,6 +109,8 @@ class PrefillSet(BaseModel):
     # exercise's most recent set elsewhere, or nothing yet.
     source: Literal["last_time", "template", "history", "empty"]
     last_done_on: dt.date | None
+    # How hard that set was, as reps left in the tank, when it was rated (a logged set only).
+    rir: int | None
 
 
 class Prefill(BaseModel):
@@ -133,8 +137,22 @@ def _last_done(db: Session, user: User, ids: list[uuid.UUID]) -> dict[uuid.UUID,
     return dict(rows.all())
 
 
+def _last_effort(db: Session, user: User, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    rows = db.execute(
+        select(Activity.template_id, Activity.rpe)
+        .where(
+            Activity.user_id == user.id,
+            Activity.template_id.in_(ids),
+            Activity.rpe.is_not(None),
+        )
+        .order_by(Activity.local_date, Activity.start_at.nulls_first())
+    )
+    return dict(rows.all())  # the latest wins
+
+
 def _outs(db: Session, user: User, templates: list[WorkoutTemplate]) -> list[TemplateOut]:
     last_done = _last_done(db, user, [t.id for t in templates])
+    last_effort = _last_effort(db, user, [t.id for t in templates])
     groups: defaultdict[str, list[WorkoutTemplate]] = defaultdict(list)
     for template in templates:
         if template.rotation_group and not template.archived:
@@ -153,6 +171,7 @@ def _outs(db: Session, user: User, templates: list[WorkoutTemplate]) -> list[Tem
             archived=t.archived,
             items=[_item_out(item) for item in t.items],
             last_done_on=last_done.get(t.id),
+            last_effort=last_effort.get(t.id),
             up_next=t.id in up_next,
         )
         for t in templates
@@ -277,17 +296,18 @@ def prefill(template_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Prefill
         exercise = item.exercise
         values = {name: None for name in SET_VALUES}
         last_done_on = None
+        rir = None
         if found := _latest_set(db, user, StrengthSet.template_item_id == item.id):
             source = "last_time"
             values = {name: getattr(found[0], name) for name in SET_VALUES}
-            last_done_on = found[1]
+            last_done_on, rir = found[1], found[0].rir
         elif any(getattr(item, name) is not None for name in SET_VALUES):
             source = "template"
             values = {name: getattr(item, name) for name in SET_VALUES}
         elif found := _latest_set(db, user, StrengthSet.exercise_id == item.exercise_id):
             source = "history"
             values = {name: getattr(found[0], name) for name in SET_VALUES}
-            last_done_on = found[1]
+            last_done_on, rir = found[1], found[0].rir
         else:
             source = "empty"
         values["implements"] = values["implements"] or item.implements or exercise.implements
@@ -300,6 +320,7 @@ def prefill(template_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Prefill
                 notes=item.notes,
                 source=source,
                 last_done_on=last_done_on,
+                rir=rir,
                 **values,
             )
         )

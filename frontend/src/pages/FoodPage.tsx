@@ -8,19 +8,31 @@ import {
   Container,
   Group,
   Loader,
+  Menu,
+  Modal,
   Progress,
   SimpleGrid,
   Stack,
   Text,
+  TextInput,
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { IconChevronLeft, IconChevronRight, IconPlus, IconTarget } from "@tabler/icons-react";
+import { notifications } from "@mantine/notifications";
+import {
+  IconBookmark,
+  IconChevronLeft,
+  IconChevronRight,
+  IconCopy,
+  IconDots,
+  IconPlus,
+  IconTarget,
+} from "@tabler/icons-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import type { FoodEntry, NutritionDay, NutritionTargets } from "../api/client";
 import { useAuthStatus } from "../api/auth";
-import { useFoodEntries, useNutrition } from "../api/food";
+import { useCreateEntries, useFoodEntries, useNutrition, useSaveMeal } from "../api/food";
 import { useMealPhotos, type MealPhoto } from "../api/mealPhotos";
 import { AddFoodModal } from "../components/food/AddFoodModal";
 import { AddPhotoButton, PhotoStrip, PhotoViewer } from "../components/food/MealPhotos";
@@ -29,7 +41,17 @@ import { TargetsModal } from "../components/food/TargetsModal";
 import { useOutbox } from "../hooks/useOutbox";
 import { isWaiting } from "../lib/outbox";
 import { addDays, formatDayLabel, todayIso } from "../lib/dates";
-import { amount, MEALS, mealCalories, mealNow, servingsLabel, share, type Meal } from "../lib/food";
+import {
+  amount,
+  copyOfEntry,
+  MEALS,
+  mealCalories,
+  mealNow,
+  savedItemsOf,
+  servingsLabel,
+  share,
+  type Meal,
+} from "../lib/food";
 
 /** One number against its target: "79.8 of 140 g", with a bar when there's a target. Narrow
  * ones put the label above the numbers. */
@@ -116,21 +138,49 @@ function MealCard({
   label,
   date,
   entries,
+  before,
+  beforeLabel,
   photos,
   onAdd,
   onOpen,
   onOpenPhoto,
+  onSave,
 }: {
   meal: Meal;
   label: string;
   date: string;
   entries: FoodEntry[];
+  /** The same meal the day before, to copy; undefined while it loads. */
+  before: FoodEntry[] | undefined;
+  /** "yesterday", or the day before's date. */
+  beforeLabel: string;
   photos: MealPhoto[];
   onAdd: () => void;
   onOpen: (entry: FoodEntry) => void;
   onOpenPhoto: (photo: MealPhoto) => void;
+  onSave: (entries: FoodEntry[]) => void;
 }) {
   const these = entries.filter((e) => e.meal === meal);
+  const copy = useCreateEntries();
+  const lower = label.toLowerCase();
+
+  function copyBefore() {
+    if (!before?.length) return;
+    copy.mutate(
+      before.map((entry) => ({
+        entry: copyOfEntry(entry, date, meal),
+        label: `${entry.name}: ${amount(entry.calories, "kcal")} kcal`,
+      })),
+      {
+        onSuccess: ({ kept }) =>
+          notifications.show({
+            message: kept
+              ? "Saved on this phone: it's sent once you're back online"
+              : `${label} from ${beforeLabel} copied`,
+          }),
+      },
+    );
+  }
   const pictured = photos.filter((p) => p.meal === meal);
   const calories = mealCalories(entries, meal);
   return (
@@ -147,11 +197,45 @@ function MealCard({
         </Text>
         <Group gap={4}>
           <AddPhotoButton date={date} meal={meal} label={label} />
-          <ActionIcon variant="subtle" aria-label={`Add to ${label.toLowerCase()}`} onClick={onAdd}>
+          <ActionIcon variant="subtle" aria-label={`Add to ${lower}`} onClick={onAdd}>
             <IconPlus size={18} />
           </ActionIcon>
+          <Menu position="bottom-end">
+            <Menu.Target>
+              <ActionIcon variant="subtle" aria-label={`More for ${lower}`}>
+                <IconDots size={18} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item leftSection={<IconCopy size={16} />} disabled={!before?.length} onClick={copyBefore}>
+                Copy {lower} from {beforeLabel}
+              </Menu.Item>
+              <Menu.Item leftSection={<IconBookmark size={16} />} disabled={these.length === 0} onClick={() => onSave(these)}>
+                Save as a meal…
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         </Group>
       </Group>
+      {copy.error && (
+        <Alert color="red" mb={4}>
+          {copy.error.message}
+        </Alert>
+      )}
+      {/* An empty meal that was eaten the day before: the same again in one tap. */}
+      {these.length === 0 && before && before.length > 0 && (
+        <UnstyledButton onClick={copyBefore} disabled={copy.isPending} py={4} style={{ display: "block", width: "100%" }}>
+          <Group gap={6} wrap="nowrap">
+            <IconCopy size={14} style={{ flexShrink: 0 }} aria-hidden />
+            <Text size="sm" c="var(--mantine-primary-color-filled)" truncate>
+              Same as {beforeLabel}: {before.map((e) => e.name).join(", ")}
+            </Text>
+            <Text size="sm" c="dimmed" style={{ flexShrink: 0 }}>
+              {amount(mealCalories(before, meal), "kcal")} kcal
+            </Text>
+          </Group>
+        </UnstyledButton>
+      )}
       <PhotoStrip photos={pictured} label={label} onOpen={onOpenPhoto} />
       {these.map((entry) => {
         // Entries keep their numbers, not the food's serving: just how many servings.
@@ -186,6 +270,9 @@ function MealCard({
 export function FoodPage() {
   const [date, setDate] = useState(todayIso());
   const entries = useFoodEntries(date);
+  const dayBefore = addDays(date, -1);
+  const before = useFoodEntries(dayBefore);
+  const [saving, setSaving] = useState<FoodEntry[] | null>(null);
   const nutrition = useNutrition(date);
   const [adding, setAdding] = useState<Meal | null>(null);
   const [open, setOpen] = useState<FoodEntry | null>(null);
@@ -252,7 +339,10 @@ export function FoodPage() {
                 label={m.label}
                 date={date}
                 entries={entries.data}
+                before={before.data?.filter((e) => e.meal === m.value)}
+                beforeLabel={date === today ? "yesterday" : formatDayLabel(dayBefore)}
                 photos={photos.data ?? []}
+                onSave={setSaving}
                 onAdd={() => setAdding(m.value)}
                 onOpen={setOpen}
                 onOpenPhoto={setViewing}
@@ -278,6 +368,7 @@ export function FoodPage() {
       </Stack>
       <AddFoodModal opened={adding !== null} date={date} meal={adding ?? "snack"} onClose={() => setAdding(null)} />
       <EntryModal entry={open} onClose={() => setOpen(null)} />
+      <SaveMealModal entries={saving} onClose={() => setSaving(null)} />
       <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />
       {nutrition.data && (
         <TargetsModal
@@ -288,5 +379,43 @@ export function FoodPage() {
         />
       )}
     </Container>
+  );
+}
+
+/** Keep a meal's foods together under a name, to add them again in one go. */
+function SaveMealModal({ entries, onClose }: { entries: FoodEntry[] | null; onClose: () => void }) {
+  return (
+    <Modal opened={entries !== null} onClose={onClose} title="Save as a meal">
+      {entries && <SaveMeal entries={entries} onDone={onClose} />}
+    </Modal>
+  );
+}
+
+function SaveMeal({ entries, onDone }: { entries: FoodEntry[]; onDone: () => void }) {
+  const meal = MEALS.find((m) => m.value === entries[0].meal)!;
+  const [name, setName] = useState(`Usual ${meal.label.toLowerCase()}`);
+  const save = useSaveMeal();
+  function submit() {
+    save.mutate(
+      { id: null, body: { name: name.trim(), items: savedItemsOf(entries) } },
+      {
+        onSuccess: (saved) => {
+          notifications.show({ message: `${saved.name} saved: find it under Meals when you add food` });
+          onDone();
+        },
+      },
+    );
+  }
+  return (
+    <Stack>
+      <Text size="sm">{entries.map((e) => e.name).join(", ")}</Text>
+      <TextInput label="Name" value={name} onChange={(e) => setName(e.currentTarget.value)} maxLength={200} data-autofocus />
+      {save.error && <Alert color="red">{save.error.message}</Alert>}
+      <Group>
+        <Button onClick={submit} loading={save.isPending} disabled={!name.trim()}>
+          Save
+        </Button>
+      </Group>
+    </Stack>
   );
 }

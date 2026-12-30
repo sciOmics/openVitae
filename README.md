@@ -19,9 +19,9 @@ From the command line, `uv run openvitae convert-workbook Training.xlsx` writes 
 
 **Activities → Import** takes recordings from a watch, phone or another app: FIT, GPX and TCX files, or .zip and .gz files of them. Each becomes an activity with its laps and second-by-second samples, or fills in the measurements of a session you already logged by hand (your notes, effort and gear stay). The original files are kept on the server. For a large batch, such as a whole-account export, put it in the `import` folder in the data folder instead; it's imported in the background (see [Deploying](docs/DEPLOYMENT.md#8-recordings-from-a-watch-or-app-optional)).
 
-Assistants that speak MCP, such as Claude, can read your data at `/mcp` with a personal access token (Settings → Security); see [Deploying](docs/DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional).
+Assistants that speak MCP, such as Claude, can read your data at `/mcp` with a personal access token (Settings → Sign-in and security); see [Deploying](docs/DEPLOYMENT.md#7-scripts-and-phone-shortcuts-optional).
 
-**Settings → Connections** links Garmin Connect: new activities and daily numbers (resting heart rate, HRV, sleep, steps and more) then arrive by themselves, and history can be fetched back to a day you pick. See [Deploying](docs/DEPLOYMENT.md#9-garmin-connect-optional) for how it signs in.
+**Settings → Garmin Connect** links your watch's account: new activities and daily numbers (resting heart rate, HRV, sleep, steps and more) then arrive by themselves, and history can be fetched back to a day you pick. See [Deploying](docs/DEPLOYMENT.md#9-garmin-connect-optional) for how it signs in.
 
 The same page sets up notifications: a summary of each week and the alerts you choose (worn-out shoes, a missed weigh-in, a jump in training load), from the app itself on your phone or computer, through ntfy, or, with Apprise, Telegram, Signal, email and many other services.
 
@@ -29,7 +29,7 @@ The same page sets up notifications: a summary of each week and the alerts you c
 
 ## The coach
 
-**More → Coach** answers questions about your training and health by looking things up in your log, with a language model you choose in Settings: one on your own network through an OpenAI-compatible server such as Ollama, a hosted service, or Anthropic's API. It can also read a note ("bench 3x8 @ 135, 20 min easy bike") into records to log, read a photo of a nutrition or supplement label into a new food or supplement, estimate a meal from a photo, draft the next weeks of your plan, and review each week; nothing it reads or drafts is saved until you confirm it. Nothing is sent anywhere until you set it up, you choose which kinds of data it may look at, and each answer shows exactly what it looked up. See [Deploying](docs/DEPLOYMENT.md#10-coach-optional).
+**More → Coach** answers questions about your training and health by looking things up in your log, with a language model you choose in Settings: one on your own network through an OpenAI-compatible server such as Ollama, a hosted service, or Anthropic's API. It can also read a note ("bench 3x8 @ 135, 20 min easy bike") into records to log, read a photo of a nutrition or supplement label into a new food or supplement, estimate a meal from a photo, draft the next weeks of your plan, and review each week; nothing it reads or drafts is saved until you confirm it. Nothing is sent anywhere until you set it up, you choose which kinds of data it may look at (always, never, or ask each time), and each answer shows exactly what it looked up. See [Deploying](docs/DEPLOYMENT.md#10-coach-optional).
 
 ## Development
 

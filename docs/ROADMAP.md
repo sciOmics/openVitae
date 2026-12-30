@@ -84,7 +84,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Fuel library: gels, chews, bars, drink mixes and real food, with carbs, sodium, caffeine and calories per serving, a rating and a buy-again verdict.
 - [x] Today view (Home): today's planned and scheduled workouts with Start or Log, the next template in the rotation, the countdown to the next race, shoes near the end of their planned life, supplements to take, and the latest body and recovery numbers with their 30-day trend. A row of quick-log buttons (weigh-in, food, journal, activity) opens each as a sheet over Home.
 - [x] Charts: weekly running distance (planned vs done), weight and body fat with trend and goal lines, and lift progression per exercise (estimated 1RM and top set per workout, records and history, from the exercise library or any logged set). Every chart has a table view.
-- [x] Personal access tokens for scripts and phone shortcuts (Settings → Security): read-only or read-and-write, with an optional expiry; made with the password, shown once, stored only as a hash, revocable, and never usable for sign-in, two-factor or token settings.
+- [x] Personal access tokens for scripts and phone shortcuts (Settings → Sign-in and security): read-only or read-and-write, with an optional expiry; made with the password, shown once, stored only as a hash, revocable, and never usable for sign-in, two-factor or token settings.
 
 ## Phase 2: Automatic data
 
@@ -92,12 +92,12 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Matching recordings to activities logged by hand or imported from the spreadsheet: same session when times overlap (or, for date-only entries, same day with distance within 5%). Device measurements fill in the activity; effort, notes, gear and type stay.
 - [x] Undoing a match: Separate on an activity's recording makes it an activity of its own again and restores what was there before. Synced Garmin activities go through the same matching, so the history backfill meets the imported spreadsheet history.
 - [x] Activity detail page: the numbers, the route (drawn without map tiles), pace or speed, heart rate and elevation charts with a shared hover, splits per kilometre or mile and the device's laps, time in heart-rate zones (from a max heart rate in Settings, or estimated from age), notes, sets, symptoms and the original files.
-- [x] Connections: a link per person with status, cursors, last sync and errors; a record of what was fetched, so nothing comes twice and deleted activities stay deleted; Settings → Connections with Sync now.
+- [x] Connections: a link per person with status, cursors, last sync and errors; a record of what was fetched, so nothing comes twice and deleted activities stay deleted; Settings → Garmin Connect with Sync now.
 - [x] Garmin Connect: sign-in with two-step verification in the web UI (password never stored; tokens in the secrets folder), hourly and on-demand sync, one request a second, pausing when Garmin asks, history back to a chosen day in batches.
 - [x] Activities from Garmin Connect as their original FIT files (matched with what was logged by hand), or from the summary for ones typed in on the website.
 - [x] Daily wellness from Garmin Connect: resting HR, HRV, sleep duration and score, Body Battery, stress, steps, VO2 max, training readiness; a reading entered by hand wins.
 - [x] Gear from Garmin Connect: the shoes picked there are used when gear here has that name or alias.
-- [ ] From Garmin Connect, still to come: strength sets, training status and load, race predictions.
+- [x] From Garmin Connect: strength sets from the watch (only when none were logged in the app; unknown exercises are added to the library), training status and race predictions once a day, shown on Load and recovery and Running.
 - [x] Weather from Open-Meteo, if switched on in the profile: conditions, temperature, feels-like, humidity, wind and rain at the start, sending only the area rounded to about 10 km.
 - [ ] Offline place names.
 - [ ] Optional: push manual weigh-ins to Garmin Connect.
@@ -108,6 +108,10 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
   - session load (RPE × minutes) across every sport, per week, with sessions that have no effort counted and pointed out;
   - the acute:chronic load ratio (7- and 28-day weighted averages), with the usual range and a sharp rise marked;
   - HRV and resting heart rate: daily readings, 7-day average and a normal range from the 60 days before, with a plain-words status.
+- [x] Martial arts in detail: a session's rounds (number × length) and minutes sparring and drilling (filled in from a class plan's blocks), shown on the activity and summed per discipline; a rank's stripes, with Add a stripe recording a dated promotion on the same belt; and each discipline's techniques covered most from the library.
+- [x] Race block (Races → Build-up), for races it's switched on for: week by week through the build-up, the long run (done, or planned for weeks to come), time on feet (runs, hikes, walks), climb and back-to-back days, with the week you're in and the countdown to the taper (one, two or three weeks by the race's distance).
+- [x] Clash check in the plan: a hard leg session (effort 7 or more, at least half leg sets; a planned one by its template's sets and last effort) the day before a key run (long run, intervals or race), or the same morning before an evening run, is flagged on both.
+- [x] Readiness on Home: go, easy or rest for the day, with the reasons (overnight HRV and resting heart rate against their normal range, last night's sleep against the usual, the load ratio going into the day, Garmin's training readiness, and an ongoing illness, ache, injury or tiredness from the journal); on an easy or rest day, a hard planned session (long run, tempo, intervals, hills, race, sparring, or tagged Hard) can be swapped with an easier one in the next three days or moved to a day without a hard one, in one tap, or kept.
 - [x] Device training load: Garmin's aerobic and anaerobic training effect (from FIT files) and training load (from Garmin Connect) are kept with the activity and shown on its page.
 - [x] Chart builder (More → Charts): up to three series (any metric, or distance, time, load, sessions or elevation gain over all training, a kind or a type, per day, week or month); series that share a unit share a chart, others get their own with a linked hover; trailing averages over 7, 28 or 90 days; ranges from 3 months to all of it, or chosen dates; a table view; kept in the address and savable by name (exported as charts.csv).
 - [x] Running records: the fastest 400 m, 1 km, mile, 5 km, 10 km, half and full marathon within each recorded run (interpolated between samples), ranked on the run's page and listed under More → Running records.
@@ -115,11 +119,12 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Running: time in heart-rate zones per week (easy, moderate and hard, from recorded runs' samples), with the last four weeks' split.
 - [x] Strength trends (Workouts → Trends): sets per week by kind of exercise (push, pull, legs, core…) against the 12-week average, workouts a week and weeks in a row, and the bests beaten (estimated 1RM, heaviest, most reps, longest hold) in the unit they were lifted in.
 - [x] Strength: sets per muscle (Workouts → Trends), counting once for an exercise's main muscles and half for those that help; the starter library says what each exercise trains (existing libraries were filled in by name), and any exercise's muscles can be changed in its form.
+- [x] How hard each strength set was, as reps left in the tank (optional, Easy to Failure); next time the exercise's card suggests going up a step, a rep more, or staying, and the coach and the exercise's history see it.
 - [x] Symptoms vs mileage, gear, terrain and load: each symptom's page shows the two weeks before it started against the eight weeks before those (running and load per week, longest run, the load ratio that day, terrain, the shoes and how far they'd gone), and weekly running around it with the symptom shaded.
 - [x] Goal projections: a measurement goal shows when its smoothed trend would reach the target at the rate of the last four weeks, and whether that's before its deadline.
 - [x] Martial arts (More → Martial arts): mat time per week, and per discipline the current rank (the latest rank milestone), how long ago it was awarded, the sessions and hours since, and the ranks before with how long each was held.
 - [x] Weekly report (More → Weekly report): sessions, time, running distance and load against the four weeks before, the kinds of training, the plan done, new running records, the weight trend, daily averages of sleep, HRV, resting heart rate and steps against the usual, and the week's symptoms; any week back.
-- [x] Notifications through ntfy (Settings → Connections): the weekly summary on Monday morning (or Sunday), and gear past its retirement distance; the topic's token is stored encrypted.
+- [x] Notifications through ntfy (Settings → Notifications): the weekly summary on Monday morning (or Sunday), and gear past its retirement distance; the topic's token is stored encrypted.
 - [x] More alerts, each opt-in and sent in the daytime: a weigh-in reminder after a chosen number of days, and a word when the training load jumps (load ratio over 1.5).
 - [x] Notifications through Apprise as well as ntfy (Telegram, Pushover, Signal, email and many more); its address carries the service's credentials, so it's stored encrypted and never shown again, only the services' names.
 - [x] Notifications from the app itself (Web Push), turned on for each phone or computer: each message is encrypted for that device alone and signed with the server's own key; on an iPhone, for the app added to the Home Screen.
@@ -137,6 +142,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] A weekly review generated on a schedule (opt-in on the coach card): from 7:00 on the first day of the week, the coach reviews the week before; it joins the conversation and, if they're set up, the notifications, and is tried again hourly through the week if the model can't be reached.
 - [x] Plan drafting as proposals the user approves (Plan → Draft): the coach gets the last six weeks a week at a time, what's planned in the window and races ahead, and proposes workouts in one form; they're checked (dates in the window, known kinds, strength templates by name, the usual limits), and only those ticked are added, with client ids. Needs training and plans shared with the coach.
 - [x] Natural-language logging ("bench 3×8 @ 135 lb") with confirmation (Coach → Log a note): the model fills in one form from the note; the server matches exercises to the library (same name, singular or plural, or nearly the same spelling), converts units and checks every value; the person ticks what to keep and picks any exercise that wasn't found, then it's saved through the usual endpoints with client ids, so a retried save logs nothing twice.
+- [x] The coach asks before it looks: each kind of data is Always, Ask (the first setting) or Never; asked, the person allows it once, always, or not, and the coach goes on from where it stopped.
 - [ ] Optional: push planned workouts to the watch.
 
 ## Phase 5: Food and calorie tracking
@@ -154,6 +160,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Energy balance (Food → Energy balance): intake against the watch's estimate of energy burned (Garmin's daily total, a new "Energy burned" metric) and the weight trend, a week at a time, and an adaptive estimate of what's actually burned: the last four weeks' average intake minus the weight trend's slope times 7,700 kcal/kg, once 21 of 28 days are logged and there are 4 weigh-ins.
 - [x] An in-run fuel log: what was taken during an endurance activity (from the fuel library, or something else), when, with carbs and sodium an hour; it counts toward the day's food.
 - [x] A race fueling planner using the fuel library (Races → Fueling plan): products taken in turn at a rate of carbs an hour from a first minute, under an optional caffeine limit, over the goal or an expected time; the schedule, totals and rates update as you change it, and the plan's settings are kept with the race.
+- [x] Faster meals: the same meal as the day before in one tap, saved meals (foods kept together under a name, added in one go), and several foods picked at once with their servings.
 
 ## Phase 6: Public release
 

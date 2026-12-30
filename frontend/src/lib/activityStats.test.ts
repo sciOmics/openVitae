@@ -37,6 +37,7 @@ function activity(fields: Partial<Activity>): Activity {
     external_id: null,
     pace_s_per_km: null,
     set_count: 0,
+    leg_sets: 0,
     has_stream: false,
     has_route: false,
     created_at: "2026-05-02T08:00:00Z",

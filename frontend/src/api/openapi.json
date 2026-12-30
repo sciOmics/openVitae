@@ -4250,6 +4250,157 @@
         }
       }
     },
+    "/api/v1/saved-meals": {
+      "get": {
+        "tags": [
+          "food"
+        ],
+        "summary": "List Saved Meals",
+        "operationId": "list_saved_meals_api_v1_saved_meals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedMealOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Saved Meals Api V1 Saved Meals Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Create Saved Meal",
+        "operationId": "create_saved_meal_api_v1_saved_meals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedMealIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMealOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/saved-meals/{meal_id}": {
+      "put": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Update Saved Meal",
+        "operationId": "update_saved_meal_api_v1_saved_meals__meal_id__put",
+        "parameters": [
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedMealIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedMealOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "food"
+        ],
+        "summary": "Delete Saved Meal",
+        "operationId": "delete_saved_meal_api_v1_saved_meals__meal_id__delete",
+        "parameters": [
+          {
+            "name": "meal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Meal Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fuel": {
       "get": {
         "tags": [
@@ -6186,6 +6337,50 @@
         }
       }
     },
+    "/api/v1/races/{race_id}/block": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Race Block",
+        "description": "Week by week from the start of the build-up to race week.",
+        "operationId": "race_block_api_v1_races__race_id__block_get",
+        "parameters": [
+          {
+            "name": "race_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Race Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceBlock"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/goals": {
       "get": {
         "tags": [
@@ -6861,6 +7056,28 @@
         }
       }
     },
+    "/api/v1/insights/garmin": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Garmin Insights",
+        "description": "Garmin's training status and race predictions, as of the last sync that found them.",
+        "operationId": "garmin_insights_api_v1_insights_garmin_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarminInsights"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/insights/activities/{activity_id}": {
       "get": {
         "tags": [
@@ -6956,6 +7173,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MartialArtsInsights"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insights/readiness": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Readiness",
+        "description": "Go, easy or rest for the day (today by default), from overnight HRV and resting heart\nrate against their normal range, last night's sleep, the load ratio, Garmin's training\nreadiness and anything ongoing in the journal, with what to do about a hard session.",
+        "operationId": "readiness_api_v1_insights_readiness_get",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
                 }
               }
             }
@@ -7346,7 +7614,7 @@
           "coach"
         ],
         "summary": "Ask Coach",
-        "description": "Ask the coach. It looks things up with the tools for the kinds of data shared with it;\nthe question and answer are kept only once it has answered.",
+        "description": "Ask the coach. It looks things up with the tools for the kinds of data shared with it,\nand stops to ask before looking at a kind the person wants to be asked about (answer with\nPOST /coach/pending/{id}). The question and answer are kept only once it has answered.",
         "operationId": "ask_coach_api_v1_coach_messages_post",
         "requestBody": {
           "content": {
@@ -7390,6 +7658,60 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/coach/pending/{pending_id}": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Choose",
+        "description": "Whether the coach may look at what it asked for: this once, always (kept in the\nsettings), or not, when it answers with what it has. It then goes on, and may stop again\nfor another kind.",
+        "operationId": "choose_api_v1_coach_pending__pending_id__post",
+        "parameters": [
+          {
+            "name": "pending_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Pending Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoiceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -8947,6 +9269,10 @@
             "type": "integer",
             "title": "Set Count"
           },
+          "leg_sets": {
+            "type": "integer",
+            "title": "Leg Sets"
+          },
           "has_stream": {
             "type": "boolean",
             "title": "Has Stream"
@@ -8999,6 +9325,7 @@
           "external_id",
           "pace_s_per_km",
           "set_count",
+          "leg_sets",
           "has_stream",
           "has_route",
           "created_at",
@@ -9474,17 +9801,37 @@
       "AskOut": {
         "properties": {
           "question": {
-            "$ref": "#/components/schemas/CoachMessageOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachMessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "answer": {
-            "$ref": "#/components/schemas/CoachMessageOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoachMessageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
-        "required": [
-          "question",
-          "answer"
-        ],
         "title": "AskOut"
       },
       "AuthStatus": {
@@ -9540,6 +9887,88 @@
           "found"
         ],
         "title": "BarcodeResult"
+      },
+      "BlockWeek": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "long_run_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Long Run M"
+          },
+          "long_run_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Long Run S"
+          },
+          "time_on_feet_s": {
+            "type": "number",
+            "title": "Time On Feet S"
+          },
+          "climb_m": {
+            "type": "number",
+            "title": "Climb M"
+          },
+          "back_to_backs": {
+            "type": "integer",
+            "title": "Back To Backs"
+          },
+          "planned_long_run_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Long Run M"
+          },
+          "planned_long_run_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Long Run S"
+          },
+          "taper": {
+            "type": "boolean",
+            "title": "Taper"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "long_run_m",
+          "long_run_s",
+          "time_on_feet_s",
+          "climb_m",
+          "back_to_backs",
+          "planned_long_run_m",
+          "planned_long_run_s",
+          "taper"
+        ],
+        "title": "BlockWeek"
       },
       "Body_add_meal_photo_api_v1_meal_photos_post": {
         "properties": {
@@ -10033,6 +10462,24 @@
         "type": "object",
         "title": "ChartUpdate"
       },
+      "ChoiceIn": {
+        "properties": {
+          "choice": {
+            "type": "string",
+            "enum": [
+              "once",
+              "always",
+              "deny"
+            ],
+            "title": "Choice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "choice"
+        ],
+        "title": "ChoiceIn"
+      },
       "CoachMessageOut": {
         "properties": {
           "id": {
@@ -10136,6 +10583,22 @@
               "plans"
             ]
           },
+          "ask": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "profile",
+                "training",
+                "body",
+                "symptoms",
+                "plans",
+                "food"
+              ]
+            },
+            "type": "array",
+            "title": "Ask",
+            "default": []
+          },
           "weekly_review": {
             "type": "boolean",
             "title": "Weekly Review",
@@ -10211,6 +10674,21 @@
             "type": "array",
             "title": "Shared"
           },
+          "ask": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "profile",
+                "training",
+                "body",
+                "symptoms",
+                "plans",
+                "food"
+              ]
+            },
+            "type": "array",
+            "title": "Ask"
+          },
           "weekly_review": {
             "type": "boolean",
             "title": "Weekly Review"
@@ -10231,6 +10709,7 @@
           "model",
           "has_key",
           "shared",
+          "ask",
           "weekly_review",
           "categories"
         ],
@@ -10694,6 +11173,17 @@
             ],
             "title": "Rank"
           },
+          "stripes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stripes"
+          },
           "rank_milestone_id": {
             "anyOf": [
               {
@@ -10750,6 +11240,25 @@
               }
             ],
             "title": "Mat S Since Promotion"
+          },
+          "sparring_s": {
+            "type": "number",
+            "title": "Sparring S"
+          },
+          "drilling_s": {
+            "type": "number",
+            "title": "Drilling S"
+          },
+          "rounds": {
+            "type": "integer",
+            "title": "Rounds"
+          },
+          "techniques": {
+            "items": {
+              "$ref": "#/components/schemas/TechniqueCount"
+            },
+            "type": "array",
+            "title": "Techniques"
           }
         },
         "type": "object",
@@ -10762,11 +11271,16 @@
           "total_mat_s",
           "last_session",
           "rank",
+          "stripes",
           "rank_milestone_id",
           "promoted_on",
           "days_since_promotion",
           "sessions_since_promotion",
-          "mat_s_since_promotion"
+          "mat_s_since_promotion",
+          "sparring_s",
+          "drilling_s",
+          "rounds",
+          "techniques"
         ],
         "title": "DisciplineSummary"
       },
@@ -13398,6 +13912,61 @@
         ],
         "title": "GarminCodeIn"
       },
+      "GarminInsights": {
+        "properties": {
+          "training_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Status"
+          },
+          "training_status_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Status On"
+          },
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/GarminPrediction"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "predictions_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predictions On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "training_status",
+          "training_status_on",
+          "predictions",
+          "predictions_on"
+        ],
+        "title": "GarminInsights",
+        "description": "What Garmin Connect last said about your training, when it's linked."
+      },
       "GarminLoginIn": {
         "properties": {
           "email": {
@@ -13419,6 +13988,29 @@
           "password"
         ],
         "title": "GarminLoginIn"
+      },
+      "GarminPrediction": {
+        "properties": {
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "name",
+          "seconds"
+        ],
+        "title": "GarminPrediction"
       },
       "GarminSettings": {
         "properties": {
@@ -15727,6 +16319,14 @@
             },
             "type": "object",
             "title": "By Discipline"
+          },
+          "sparring_s": {
+            "type": "number",
+            "title": "Sparring S"
+          },
+          "drilling_s": {
+            "type": "number",
+            "title": "Drilling S"
           }
         },
         "type": "object",
@@ -15734,7 +16334,9 @@
           "week_start",
           "sessions",
           "mat_s",
-          "by_discipline"
+          "by_discipline",
+          "sparring_s",
+          "drilling_s"
         ],
         "title": "MatWeek"
       },
@@ -16518,6 +17120,20 @@
             "title": "Activity Type",
             "description": "Count the training of this type since (or during) it"
           },
+          "stripes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "description": "A rank's stripes or degrees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stripes"
+          },
           "notes": {
             "anyOf": [
               {
@@ -16586,6 +17202,20 @@
             "title": "Activity Type",
             "description": "Count the training of this type since (or during) it"
           },
+          "stripes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "description": "A rank's stripes or degrees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stripes"
+          },
           "notes": {
             "anyOf": [
               {
@@ -16645,6 +17275,7 @@
           "kind",
           "title",
           "activity_type",
+          "stripes",
           "notes",
           "id",
           "until",
@@ -16719,6 +17350,20 @@
               }
             ],
             "title": "Activity Type"
+          },
+          "stripes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "description": "A rank's stripes or degrees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stripes"
           },
           "notes": {
             "anyOf": [
@@ -17273,6 +17918,60 @@
           "password"
         ],
         "title": "PasswordIn"
+      },
+      "PendingOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "profile",
+              "training",
+              "body",
+              "symptoms",
+              "plans",
+              "food"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "tool": {
+            "type": "string",
+            "title": "Tool"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "kind",
+          "label",
+          "description",
+          "tool",
+          "arguments"
+        ],
+        "title": "PendingOut",
+        "description": "A question stopped until the person says whether the coach may look at a kind of data."
       },
       "PersonalRecord": {
         "properties": {
@@ -18216,6 +18915,17 @@
               }
             ],
             "title": "Last Done On"
+          },
+          "rir": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rir"
           }
         },
         "type": "object",
@@ -18232,7 +18942,8 @@
           "per_side",
           "notes",
           "source",
-          "last_done_on"
+          "last_done_on",
+          "rir"
         ],
         "title": "PrefillSet",
         "description": "A starting point for one line of a new workout."
@@ -18967,6 +19678,50 @@
         ],
         "title": "ProposedWorkout"
       },
+      "RaceBlock": {
+        "properties": {
+          "race_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Race Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "taper_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Taper Start"
+          },
+          "taper_days": {
+            "type": "integer",
+            "title": "Taper Days"
+          },
+          "days_until": {
+            "type": "integer",
+            "title": "Days Until"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "race_id",
+          "start",
+          "taper_start",
+          "taper_days",
+          "days_until",
+          "weeks"
+        ],
+        "title": "RaceBlock"
+      },
       "RaceIn": {
         "properties": {
           "name": {
@@ -19100,6 +19855,20 @@
                 "type": "null"
               }
             ]
+          },
+          "block_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 40.0,
+                "minimum": 2.0,
+                "description": "The build-up's weeks, race week included"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Weeks"
           }
         },
         "type": "object",
@@ -19243,6 +20012,20 @@
               }
             ]
           },
+          "block_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 40.0,
+                "minimum": 2.0,
+                "description": "The build-up's weeks, race week included"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Weeks"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -19267,6 +20050,7 @@
           "activity_id",
           "notes",
           "fuel_plan",
+          "block_weeks",
           "id",
           "days_until"
         ],
@@ -19431,10 +20215,186 @@
                 "type": "null"
               }
             ]
+          },
+          "block_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 40.0,
+                "minimum": 2.0,
+                "description": "The build-up's weeks, race week included"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Weeks"
           }
         },
         "type": "object",
         "title": "RaceUpdate"
+      },
+      "Readiness": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "go",
+                  "easy",
+                  "rest"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "verdict",
+          "reasons",
+          "suggestion"
+        ],
+        "title": "Readiness"
+      },
+      "Reason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "hrv",
+              "resting_hr",
+              "sleep",
+              "load",
+              "garmin",
+              "illness",
+              "pain",
+              "injury",
+              "fatigue"
+            ],
+            "title": "Kind"
+          },
+          "signal": {
+            "type": "string",
+            "enum": [
+              "good",
+              "caution",
+              "stop"
+            ],
+            "title": "Signal"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "body_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Area"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "signal"
+        ],
+        "title": "Reason"
       },
       "RecentFood": {
         "properties": {
@@ -19941,6 +20901,263 @@
           "longest_m"
         ],
         "title": "RunningWeek"
+      },
+      "SavedMealIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedMealItemIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "items"
+        ],
+        "title": "SavedMealIn"
+      },
+      "SavedMealItemIn": {
+        "properties": {
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          },
+          "servings": {
+            "type": "number",
+            "maximum": 100.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Servings",
+            "default": 1
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "calories": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "description": "kcal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calories"
+          },
+          "protein_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protein G"
+          },
+          "carbs_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbs G"
+          },
+          "fat_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fat G"
+          },
+          "fiber_g": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiber G"
+          }
+        },
+        "type": "object",
+        "title": "SavedMealItemIn"
+      },
+      "SavedMealItemOut": {
+        "properties": {
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "servings": {
+            "type": "number",
+            "title": "Servings"
+          },
+          "calories": {
+            "type": "number",
+            "title": "Calories"
+          },
+          "protein_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protein G"
+          },
+          "carbs_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbs G"
+          },
+          "fat_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fat G"
+          },
+          "fiber_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiber G"
+          }
+        },
+        "type": "object",
+        "required": [
+          "food_id",
+          "name",
+          "servings",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "fiber_g"
+        ],
+        "title": "SavedMealItemOut"
+      },
+      "SavedMealOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedMealItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "calories": {
+            "type": "number",
+            "title": "Calories"
+          },
+          "protein_g": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Protein G"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "items",
+          "calories",
+          "protein_g"
+        ],
+        "title": "SavedMealOut"
       },
       "SecondFactorIn": {
         "properties": {
@@ -20471,6 +21688,17 @@
             },
             "type": "array",
             "title": "Levels"
+          },
+          "hardest_rir": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardest Rir"
           }
         },
         "type": "object",
@@ -20488,7 +21716,8 @@
           "total_reps",
           "max_duration_s",
           "max_distance_m",
-          "levels"
+          "levels",
+          "hardest_rir"
         ],
         "title": "SessionSummary",
         "description": "What one workout did with the exercise. Loads are per implement, in kilograms."
@@ -20623,6 +21852,20 @@
               }
             ],
             "title": "Notes"
+          },
+          "rir": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "description": "Reps left in the tank: 0 is failure, 4 is four or more"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rir"
           }
         },
         "type": "object",
@@ -20762,6 +22005,20 @@
             ],
             "title": "Notes"
           },
+          "rir": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "description": "Reps left in the tank: 0 is failure, 4 is four or more"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rir"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -20789,6 +22046,7 @@
           "level",
           "per_side",
           "notes",
+          "rir",
           "id",
           "position",
           "exercise_name"
@@ -21520,6 +22778,63 @@
           "by_muscle"
         ],
         "title": "StrengthWeek"
+      },
+      "Suggestion": {
+        "properties": {
+          "planned_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Planned Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "swap",
+              "move"
+            ],
+            "title": "Kind"
+          },
+          "to_date": {
+            "type": "string",
+            "format": "date",
+            "title": "To Date"
+          },
+          "other_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Id"
+          },
+          "other_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "planned_id",
+          "title",
+          "kind",
+          "to_date"
+        ],
+        "title": "Suggestion"
       },
       "SupplementBarcode": {
         "properties": {
@@ -22642,6 +23957,36 @@
         ],
         "title": "Targets"
       },
+      "TechniqueCount": {
+        "properties": {
+          "technique_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Technique Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "technique_id",
+          "name",
+          "sessions",
+          "last"
+        ],
+        "title": "TechniqueCount"
+      },
       "TechniqueDetail": {
         "properties": {
           "name": {
@@ -23573,6 +24918,17 @@
             ],
             "title": "Last Done On"
           },
+          "last_effort": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Effort"
+          },
           "up_next": {
             "type": "boolean",
             "title": "Up Next"
@@ -23588,6 +24944,7 @@
           "archived",
           "items",
           "last_done_on",
+          "last_effort",
           "up_next"
         ],
         "title": "TemplateOut"
