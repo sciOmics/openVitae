@@ -1,3 +1,5 @@
+import type { Route } from "@playwright/test";
+import type { GarminStatus } from "../src/api/client";
 import { expect, test } from "./support/fixtures";
 import { openMore, openSettings } from "./support/ui";
 
@@ -39,5 +41,59 @@ test.describe(() => {
 
     await openMore(page, "Load and recovery");
     await expect(page.getByText("Garmin's training status:")).toContainText("Productive: fitness is rising");
+  });
+
+  test("what Garmin brings in can be chosen, and what's in already removed", async ({ page }) => {
+    let status: GarminStatus = {
+      state: "connected",
+      account_name: "Test Runner",
+      sync_activities: true,
+      sync_wellness: true,
+      left_out: [],
+      fetched: { stress: 12, steps: 30, training_status: 1 },
+      syncing: false,
+      last_sync_at: new Date().toISOString(),
+      last_attempt_at: null,
+      last_error: null,
+      paused_until: null,
+      activities_until: null,
+      wellness_until: null,
+      history_from: null,
+      activities_history_to: null,
+      wellness_history_to: null,
+      activities_fetched: 4,
+    };
+    const removed: string[] = [];
+    const answer = (route: Route) => route.fulfill({ json: status });
+    await page.route("**/api/v1/connections/garmin", async (route) => {
+      if (route.request().method() === "PATCH") {
+        status = { ...status, ...(route.request().postDataJSON() as Partial<GarminStatus>) };
+      }
+      await answer(route);
+    });
+    await page.route("**/api/v1/connections/garmin/fetched/*", async (route) => {
+      const item = route.request().url().split("/").at(-1)!;
+      removed.push(item);
+      const fetched = { ...status.fetched };
+      delete fetched[item];
+      status = { ...status, fetched };
+      await answer(route);
+    });
+
+    await page.goto("/");
+    await openSettings(page, "Garmin Connect");
+    const choices = page.getByRole("group", { name: "What to bring in" });
+    await expect(choices.getByRole("checkbox", { name: "Stress" })).toBeChecked();
+    await choices.getByRole("checkbox", { name: "Stress" }).click();
+    await choices.getByRole("checkbox", { name: "Training status" }).click();
+    await expect(choices.getByRole("checkbox", { name: "Stress" })).not.toBeChecked();
+    await expect.poll(() => status.left_out).toEqual(["stress", "training_status"]);
+
+    // What came in before stays until it's removed.
+    await expect(choices).toContainText("Left out, but already brought in: Stress (12 days), Training status.");
+    await choices.getByRole("button", { name: "Remove what's already in" }).click();
+    await choices.getByRole("button", { name: "Remove them" }).click();
+    await expect(choices.getByText(/already brought in/)).toHaveCount(0);
+    expect(removed).toEqual(["stress", "training_status"]);
   });
 });

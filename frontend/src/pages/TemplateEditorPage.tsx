@@ -23,6 +23,7 @@ import {
   IconArrowUp,
   IconCopy,
   IconDots,
+  IconNote,
   IconPlus,
   IconTrash,
 } from "@tabler/icons-react";
@@ -50,6 +51,10 @@ type Line = {
   exercise: Exercise;
   implements: number;
   values: SetValues;
+  // Shown while doing it: a cue, how to set up, a link to a video.
+  note: string;
+  // Its note field is open (it is whenever there's a note).
+  noting?: boolean;
 };
 
 function linesFrom(template: WorkoutTemplate | undefined, profileUnit: MassUnit): Line[] {
@@ -59,6 +64,7 @@ function linesFrom(template: WorkoutTemplate | undefined, profileUnit: MassUnit)
     exercise: item.exercise,
     implements: item.implements ?? item.exercise.implements,
     values: valuesFromApi(item, setUnit(item.load_unit, item.exercise, profileUnit)),
+    note: item.notes ?? "",
   }));
 }
 
@@ -116,6 +122,7 @@ function TemplateEditor({
         exercise,
         implements: exercise.implements,
         values: valuesFromApi({}, setUnit(null, exercise, profileUnit)),
+        note: "",
       },
     ]);
   }
@@ -136,6 +143,10 @@ function TemplateEditor({
     });
   }
 
+  function change(index: number, changes: Partial<Line>) {
+    setLines((current) => current.map((l, i) => (i === index ? { ...l, ...changes } : l)));
+  }
+
   function submit() {
     if (!name.trim()) {
       setNameError("Give the template a name");
@@ -152,6 +163,7 @@ function TemplateEditor({
         exercise_id: line.exercise.id,
         implements: line.exercise.load === "weight" ? line.implements : null,
         ...valuesToApi(line.values, line.exercise),
+        notes: line.note.trim() || null,
       })),
     };
     save.mutate(
@@ -209,7 +221,8 @@ function TemplateEditor({
         {lines.length === 0 && (
           <Text size="sm" c="dimmed">
             Add exercises in the order you do them. Each line is one set; add an exercise again
-            for another set, e.g. a lighter then a heavier squat.
+            for another set, e.g. a lighter then a heavier squat. A line can have a note, such as
+            how to set up or a link to a video, shown while you do it.
           </Text>
         )}
         {lines.map((line, index) => (
@@ -239,6 +252,13 @@ function TemplateEditor({
                   >
                     Move down
                   </Menu.Item>
+                  <Menu.Item
+                    leftSection={<IconNote size={16} />}
+                    disabled={line.noting || Boolean(line.note)}
+                    onClick={() => change(index, { noting: true })}
+                  >
+                    Add a note
+                  </Menu.Item>
                   <Menu.Item leftSection={<IconCopy size={16} />} onClick={() => duplicate(index)}>
                     Duplicate
                   </Menu.Item>
@@ -256,12 +276,22 @@ function TemplateEditor({
               shape={line.exercise}
               implements={line.implements}
               values={line.values}
-              onChange={(values) =>
-                setLines((current) =>
-                  current.map((l, i) => (i === index ? { ...l, values } : l)),
-                )
-              }
+              onChange={(values) => change(index, { values })}
             />
+            {(line.noting || line.note) && (
+              <Textarea
+                mt="xs"
+                label="Note"
+                description="Shown while you do it"
+                placeholder="How to set up, a cue, or a link to a video"
+                autosize
+                minRows={1}
+                maxLength={500}
+                autoFocus={line.noting && !line.note}
+                value={line.note}
+                onChange={(event) => change(index, { note: event.currentTarget.value })}
+              />
+            )}
           </Card>
         ))}
         <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setPicking(true)}>

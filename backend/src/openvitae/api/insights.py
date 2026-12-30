@@ -982,17 +982,19 @@ def garmin_insights(user: CurrentUser, db: DbSession) -> GarminInsights:
         return GarminInsights(
             training_status=None, training_status_on=None, predictions=[], predictions_on=None
         )
-    stored = connection.race_predictions or {}
+    left_out = set(connection.left_out or ())
+    stored = {} if "race_predictions" in left_out else connection.race_predictions or {}
     predictions = [
         GarminPrediction(distance_m=metres, name=name, seconds=stored[key])
         for metres, name in PREDICTIONS.items()
         if (key := f"{metres:g}") in stored
     ]
+    status_shown = "training_status" not in left_out
     return GarminInsights(
-        training_status=connection.training_status,
-        training_status_on=connection.training_status_on,
+        training_status=connection.training_status if status_shown else None,
+        training_status_on=connection.training_status_on if status_shown else None,
         predictions=predictions,
-        predictions_on=connection.predictions_on,
+        predictions_on=connection.predictions_on if predictions else None,
     )
 
 

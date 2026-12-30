@@ -79,7 +79,8 @@ class TemplateItem(UUIDPrimaryKey, Base):
     load_unit: Mapped[str | None] = mapped_column(String(2))  # as the user enters it
     implements: Mapped[int | None]  # overrides the exercise's default
     level: Mapped[str | None] = mapped_column(String(20))
-    notes: Mapped[str | None] = mapped_column(String(200))
+    # Shown while doing it: a cue, how to set up, a link to a video.
+    notes: Mapped[str | None] = mapped_column(String(500))
 
     exercise: Mapped[Exercise] = relationship()
 

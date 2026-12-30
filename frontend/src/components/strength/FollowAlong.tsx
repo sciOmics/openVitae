@@ -30,7 +30,8 @@ import {
 } from "../../lib/followAlong";
 import { describeSet, hasCount, valuesToApi } from "../../lib/sets";
 import { formatDuration } from "../../lib/units";
-import type { DraftSet } from "../../lib/workoutDraft";
+import { runNote, setRuns, type DraftSet } from "../../lib/workoutDraft";
+import { NotesText } from "../techniques/TechniqueBits";
 import { SetFields } from "./SetFields";
 
 const SIDE_LABEL = { left: "Left side", right: "Right side" };
@@ -50,6 +51,7 @@ export function FollowAlong({
   onCompleteSet: (index: number, seconds: number | null) => void;
 }) {
   const steps = useMemo(() => routineSteps(sets), [sets]);
+  const runs = useMemo(() => setRuns(sets), [sets]);
   const [state, setState] = useState<FollowState>(() => initialState(steps, sets));
   const [now, setNow] = useState(() => Date.now());
   const [sound, setSound] = useState(soundOn);
@@ -131,6 +133,9 @@ export function FollowAlong({
   } else {
     display = describeSet({ ...valuesToApi(set.values, set.exercise), implements: set.implements }, set.exercise);
   }
+  // The template's note for this exercise, from whichever of its sets has it.
+  const run = runs.find((r) => step.setIndex >= r.start && step.setIndex < r.start + r.sets.length);
+  const note = run ? runNote(run.sets) : null;
   const switching = state.phase === "getReady" && state.step > 0 && steps[state.step - 1].setIndex === step.setIndex;
   const countReady = hasCount(set.values, set.exercise);
 
@@ -166,6 +171,7 @@ export function FollowAlong({
             {set.exercise.name}
           </Text>
           {step.side && <Badge variant="light">{SIDE_LABEL[step.side]}</Badge>}
+          {note && <NotesText text={note} size="sm" c="dimmed" />}
           {/* Last time's numbers, or the target, unless that's just what the display shows. */}
           {set.hint && step.kind === "manual" && !set.hint.endsWith(`: ${display}`) && (
             <Text size="xs" c="dimmed">

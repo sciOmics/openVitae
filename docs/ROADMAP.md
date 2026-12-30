@@ -59,7 +59,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
   - ordered lines done top to bottom, one set each; repeated exercises are extra lines, and supersets or circuits are expressed by order;
   - per-side sets;
   - load kinds: weight with unit and one or two implements, levels (bands, stack positions), bodyweight, timed holds and carries;
-  - rotation groups with an "up next" suggestion.
+  - rotation groups with an "up next" suggestion;
+  - a note on a line (how to set up, a cue, a link to a video), shown with the exercise while doing it.
 - [x] Workout logging: start from a template or blank, with sets pre-filled from last time (else the template's targets, else the exercise's history). Tap to complete a set, edit the actual numbers, rest timer. The workout lives on the device until it's finished, can start offline from the cached templates, and saves in one retry-safe request. Sets can be corrected afterwards. A card per exercise with a line per set (last time, weight, reps, tick), a step-up button such as +2.5 kg, sets slid left to delete with an undo, and the tab bar hidden for a Finish bar.
 - [x] Without a connection: the app opens from a copy of what it needs kept on the device (shown only when the server can't be reached), and weigh-ins, readings, supplement ticks and food entries wait in an outbox on the device, sent in order once the server can be reached.
 - [x] Routines (stretching, yoga, rehab): templates of timed holds and reps, followed one step at a time. Holds count down each side in turn, with a short pause to switch sides and a get-ready countdown before the next hold; reps are tapped off; a hold with no target runs as a stopwatch. Pause, skip, back, sound cues and vibration, and the screen stays on. The time actually held is what's saved. Mobility, yoga and rehab templates open this way; any workout can switch between it and the list of sets.
@@ -97,7 +98,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Connections: a link per person with status, cursors, last sync and errors; a record of what was fetched, so nothing comes twice and deleted activities stay deleted; Settings → Garmin Connect with Sync now.
 - [x] Garmin Connect: sign-in with two-step verification in the web UI (password never stored; tokens in the secrets folder), hourly and on-demand sync, one request a second, pausing when Garmin asks, history back to a chosen day in batches.
 - [x] Activities from Garmin Connect as their original FIT files (matched with what was logged by hand), or from the summary for ones typed in on the website.
-- [x] Daily wellness from Garmin Connect: resting HR, HRV, sleep duration and score, Body Battery, stress, steps, VO2 max, training readiness; a reading entered by hand wins.
+- [x] Daily wellness from Garmin Connect: resting HR, HRV, sleep duration and score, Body Battery, stress, steps, VO2 max, training readiness; a reading entered by hand wins. Each of them, and the training status and race predictions, can be left out, and what already came in removed.
 - [x] Gear from Garmin Connect: the shoes picked there are used when gear here has that name or alias.
 - [x] From Garmin Connect: strength sets from the watch (only when none were logged in the app; unknown exercises are added to the library), training status and race predictions once a day, shown on Load and recovery and Running.
 - [x] Weather from Open-Meteo, if switched on in the profile: conditions, temperature, feels-like, humidity, wind and rain at the start, sending only the area rounded to about 10 km.

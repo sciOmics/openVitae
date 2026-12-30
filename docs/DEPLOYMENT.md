@@ -119,7 +119,7 @@ Files in `import` itself go to the owner. Anyone else on the server gets a folde
 
 ## 9. Garmin Connect (optional)
 
-In Settings → Garmin Connect, sign in with your Garmin Connect email and password, and the code Garmin sends if you use two-step verification. The password goes to Garmin and isn't stored; openVitae keeps only the sign-in Garmin gives back, in `data/secrets/garmin`. From then on, new activities (as their original FIT files) and daily numbers (resting heart rate, HRV, sleep, steps and more) arrive about once an hour, or when you press Sync now. A new link fetches the last 30 days; to fetch more, pick a "fetch history since" day and it's fetched a batch at each sync.
+In Settings → Garmin Connect, sign in with your Garmin Connect email and password, and the code Garmin sends if you use two-step verification. The password goes to Garmin and isn't stored; openVitae keeps only the sign-in Garmin gives back, in `data/secrets/garmin`. From then on, new activities (as their original FIT files) and daily numbers (resting heart rate, HRV, sleep, steps and more, each of which can be left out) arrive about once an hour, or when you press Sync now. A new link fetches the last 30 days; to fetch more, pick a "fetch history since" day and it's fetched a batch at each sync.
 
 Garmin offers no official access for individuals, so this uses an unofficial library that signs in like Garmin's app. If Garmin changes something and syncing stops, the card says so; files exported from Garmin Connect can still be imported (section 8).
 
