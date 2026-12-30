@@ -94,10 +94,11 @@ export function AppLayout({ user }: { user: User }) {
 
   return (
     <AppShell
-      // Taller by the iPhone's notch and home bar, if any (global.css pads them out).
+      // The header is taller by the iPhone's notch, if any (global.css pads it out). The footer
+      // isn't given the home bar's room here: Mantine adds that to its height and padding itself.
       header={{ height: "calc(56px + env(safe-area-inset-top, 0px))" }}
       navbar={{ width: 220, breakpoint: "sm", collapsed: { mobile: true } }}
-      footer={{ height: "calc(64px + env(safe-area-inset-bottom, 0px))", collapsed: !tabBar }}
+      footer={{ height: 64, collapsed: !tabBar }}
       padding="md"
     >
       <AppShell.Header>
@@ -191,6 +192,7 @@ export function AppLayout({ user }: { user: User }) {
                     component={Link}
                     to={item.to}
                     h="100%"
+                    className="ov-tab"
                     aria-current={active ? "page" : undefined}
                   >
                     <Stack gap={2} align="center" c={active ? "primary" : "dimmed"}>
