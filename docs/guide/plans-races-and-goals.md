@@ -44,6 +44,20 @@ Planned workouts and the weekly schedule are both checked. For a rotation slot, 
 
 **More → Races** lists your races, upcoming ones first, with a countdown. A race has a date, a distance (presets for the usual ones), a kind (road, trail, ultra, track), a status (Interested, Registered, Finished, Did not start, Did not finish), a goal time, a website and notes. Once it's run, add your finish time and link the activity you logged. The next race also shows on Home and at the top of the plan.
 
+### Race block
+
+<img src="images/race-block.png" width="300" alt="A race's build-up: the long run, time on feet, climb and back-to-backs for each week, with the taper countdown">
+
+For a race you're building up to, switch on **Race block** in the race's form and say how many weeks the build-up is, race week included (12 at first). **Build-up** under the race then shows it week by week:
+
+- the **long run**: the longest run's distance and time, and for weeks still to come, the longest run planned;
+- **time on feet**: runs of every kind, hikes and walks;
+- **climb**: their elevation gain;
+- **back-to-backs (B2B)**: two days in a row with an hour or more on your feet each, counted in the week of the second day;
+- which week you're in, and the **taper**: when it starts, or how many days are left. It's three weeks before a marathon or longer, two before a half marathon (or a race without a distance), and one before anything shorter. The weeks it reaches are marked.
+
+Only races you switch it on for show a build-up; switch it off again in the same form.
+
 ### Fueling plans
 
 **Fueling plan** on a race works out what to take and when, from products in your [fuel library](activities.md#fuel). Choose:

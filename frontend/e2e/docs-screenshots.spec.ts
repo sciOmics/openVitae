@@ -238,6 +238,10 @@ test("the user guide's screenshots", async ({ page }) => {
   await shot("goals");
   await page.goto("/races");
   await shot("races");
+  await page.request.patch(`/api/v1/races/${race.id}`, { headers: HEADERS, data: { block_weeks: 12 } });
+  await page.goto(`/races/${race.id}/block`);
+  await expect(page.getByText(/^Week \d+ of 12$/)).toBeVisible();
+  await shot("race-block");
 
   // The coach, with a stand-in model, and the photo buttons it brings to Food.
   const model = await standInModel();

@@ -1829,6 +1829,26 @@ export interface paths {
         patch: operations["update_slot_api_v1_schedule__slot_id__patch"];
         trace?: never;
     };
+    "/api/v1/races/{race_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Race Block
+         * @description Week by week from the start of the build-up to race week.
+         */
+        get: operations["race_block_api_v1_races__race_id__block_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/goals": {
         parameters: {
             query?: never;
@@ -2943,6 +2963,30 @@ export interface components {
         BarcodeResult: {
             food: components["schemas"]["FoodOut"] | null;
             found: components["schemas"]["FoodIn"] | null;
+        };
+        /** BlockWeek */
+        BlockWeek: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Long Run M */
+            long_run_m: number | null;
+            /** Long Run S */
+            long_run_s: number | null;
+            /** Time On Feet S */
+            time_on_feet_s: number;
+            /** Climb M */
+            climb_m: number;
+            /** Back To Backs */
+            back_to_backs: number;
+            /** Planned Long Run M */
+            planned_long_run_m: number | null;
+            /** Planned Long Run S */
+            planned_long_run_s: number | null;
+            /** Taper */
+            taper: boolean;
         };
         /** Body_add_meal_photo_api_v1_meal_photos_post */
         Body_add_meal_photo_api_v1_meal_photos_post: {
@@ -5677,6 +5721,30 @@ export interface components {
             /** Sets */
             sets: components["schemas"]["ProposedSet"][];
         };
+        /** RaceBlock */
+        RaceBlock: {
+            /**
+             * Race Id
+             * Format: uuid
+             */
+            race_id: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Taper Start
+             * Format: date
+             */
+            taper_start: string;
+            /** Taper Days */
+            taper_days: number;
+            /** Days Until */
+            days_until: number;
+            /** Weeks */
+            weeks: components["schemas"]["BlockWeek"][];
+        };
         /** RaceIn */
         RaceIn: {
             /** Name */
@@ -5713,6 +5781,8 @@ export interface components {
             /** Notes */
             notes?: string | null;
             fuel_plan?: components["schemas"]["FuelPlan"] | null;
+            /** Block Weeks */
+            block_weeks?: number | null;
         };
         /** RaceOut */
         RaceOut: {
@@ -5750,6 +5820,8 @@ export interface components {
             /** Notes */
             notes: string | null;
             fuel_plan: components["schemas"]["FuelPlan"] | null;
+            /** Block Weeks */
+            block_weeks: number | null;
             /**
              * Id
              * Format: uuid
@@ -5783,6 +5855,8 @@ export interface components {
             /** Notes */
             notes?: string | null;
             fuel_plan?: components["schemas"]["FuelPlan"] | null;
+            /** Block Weeks */
+            block_weeks?: number | null;
         };
         /** Readiness */
         Readiness: {
@@ -11865,6 +11939,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SlotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    race_block_api_v1_races__race_id__block_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                race_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaceBlock"];
                 };
             };
             /** @description Validation Error */

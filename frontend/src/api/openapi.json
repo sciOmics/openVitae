@@ -6337,6 +6337,50 @@
         }
       }
     },
+    "/api/v1/races/{race_id}/block": {
+      "get": {
+        "tags": [
+          "planning"
+        ],
+        "summary": "Race Block",
+        "description": "Week by week from the start of the build-up to race week.",
+        "operationId": "race_block_api_v1_races__race_id__block_get",
+        "parameters": [
+          {
+            "name": "race_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Race Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RaceBlock"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/goals": {
       "get": {
         "tags": [
@@ -9821,6 +9865,88 @@
           "found"
         ],
         "title": "BarcodeResult"
+      },
+      "BlockWeek": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "long_run_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Long Run M"
+          },
+          "long_run_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Long Run S"
+          },
+          "time_on_feet_s": {
+            "type": "number",
+            "title": "Time On Feet S"
+          },
+          "climb_m": {
+            "type": "number",
+            "title": "Climb M"
+          },
+          "back_to_backs": {
+            "type": "integer",
+            "title": "Back To Backs"
+          },
+          "planned_long_run_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Long Run M"
+          },
+          "planned_long_run_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Long Run S"
+          },
+          "taper": {
+            "type": "boolean",
+            "title": "Taper"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "long_run_m",
+          "long_run_s",
+          "time_on_feet_s",
+          "climb_m",
+          "back_to_backs",
+          "planned_long_run_m",
+          "planned_long_run_s",
+          "taper"
+        ],
+        "title": "BlockWeek"
       },
       "Body_add_meal_photo_api_v1_meal_photos_post": {
         "properties": {
@@ -19364,6 +19490,50 @@
         ],
         "title": "ProposedWorkout"
       },
+      "RaceBlock": {
+        "properties": {
+          "race_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Race Id"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "taper_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Taper Start"
+          },
+          "taper_days": {
+            "type": "integer",
+            "title": "Taper Days"
+          },
+          "days_until": {
+            "type": "integer",
+            "title": "Days Until"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "race_id",
+          "start",
+          "taper_start",
+          "taper_days",
+          "days_until",
+          "weeks"
+        ],
+        "title": "RaceBlock"
+      },
       "RaceIn": {
         "properties": {
           "name": {
@@ -19497,6 +19667,20 @@
                 "type": "null"
               }
             ]
+          },
+          "block_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 40.0,
+                "minimum": 2.0,
+                "description": "The build-up's weeks, race week included"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Weeks"
           }
         },
         "type": "object",
@@ -19640,6 +19824,20 @@
               }
             ]
           },
+          "block_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 40.0,
+                "minimum": 2.0,
+                "description": "The build-up's weeks, race week included"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Weeks"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -19664,6 +19862,7 @@
           "activity_id",
           "notes",
           "fuel_plan",
+          "block_weeks",
           "id",
           "days_until"
         ],
@@ -19828,6 +20027,20 @@
                 "type": "null"
               }
             ]
+          },
+          "block_weeks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 40.0,
+                "minimum": 2.0,
+                "description": "The build-up's weeks, race week included"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Weeks"
           }
         },
         "type": "object",

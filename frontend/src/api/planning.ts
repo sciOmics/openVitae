@@ -33,6 +33,16 @@ export function useRaces() {
   });
 }
 
+// Under the races key, so changing the race refreshes it; activities and plan changes show
+// when the page is opened again.
+export function useRaceBlock(id: string) {
+  return useQuery({
+    queryKey: [...racesKey, id, "block"],
+    queryFn: () =>
+      unwrap(api.GET("/api/v1/races/{race_id}/block", { params: { path: { race_id: id } } })),
+  });
+}
+
 // Plans show their goal race, so race changes refresh plans too.
 export function useCreateRace() {
   const onSuccess = useRefresh(racesKey, plansKey);
