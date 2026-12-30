@@ -1,4 +1,5 @@
 import type { Activity } from "../api/client";
+import { matTiles } from "./matSession";
 import {
   celsiusToUnit,
   formatDistance,
@@ -65,6 +66,7 @@ export function activityStats(
   add("Aerobic effect", aerobic != null && aerobic.toFixed(1));
   add("Anaerobic effect", anaerobic != null && anaerobic.toFixed(1));
   add("Training load", load != null && String(Math.round(load)));
+  for (const tile of matTiles(extra)) add(tile.label, tile.value);
   add("Effort", activity.rpe != null && `RPE ${activity.rpe}`);
   add(
     "Temperature",

@@ -85,4 +85,4 @@ Each goal counts from a start date, can have a deadline (**By**), and shows how 
 
 ## Milestones
 
-Milestones mark moments worth remembering: a rank or grade (a new belt), a membership, an achievement, or anything else, on a date or over a period. Pick a type of training for a milestone, and it shows the training you've done since, such as hours on the mat since your last promotion.
+Milestones mark moments worth remembering: a rank or grade (a new belt, with its stripes or degrees), a membership, an achievement, or anything else, on a date or over a period. Pick a type of training for a milestone, and it shows the training you've done since, such as hours on the mat since your last promotion.

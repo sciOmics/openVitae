@@ -1,4 +1,5 @@
 import type { ActivityInput, CoveredInput, SessionPlan } from "../api/client";
+import { blockTimes } from "./matSession";
 import { keep } from "./storage";
 
 /** A class plan under way on this device: kept in the browser, so a reload or a locked phone
@@ -75,7 +76,8 @@ export function planSessionPayload(
       duration_s: details.minutes ? details.minutes * 60 : null,
       rpe: details.rpe,
       notes: details.notes.trim() || null,
-      extra: {},
+      // Sparring and drilling time, from the blocks done.
+      extra: blockTimes(plan.items.filter((item) => session.done[item.id])),
     },
     covered: plan.items
       .filter((item) => session.done[item.id])

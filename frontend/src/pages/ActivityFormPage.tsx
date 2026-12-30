@@ -36,6 +36,7 @@ import { RpePicker } from "../components/activities/RpePicker";
 import { WorkoutSetsCard } from "../components/strength/WorkoutSetsCard";
 import { useUnits } from "../hooks/useUnits";
 import { groupedTypeOptions } from "../lib/activityTypes";
+import { matExtras, withMatExtras, type MatExtras } from "../lib/matSession";
 import { todayIso } from "../lib/dates";
 import {
   celsiusToUnit,
@@ -74,6 +75,11 @@ type FormValues = {
   location: string;
   gear_id: string | null;
   notes: string;
+  // Martial arts: rounds and their length, and minutes sparring and drilling.
+  rounds: NumberField;
+  round_length: string;
+  sparring: NumberField;
+  drilling: NumberField;
 };
 
 const TERRAINS: { value: Terrain; label: string }[] = [
@@ -121,6 +127,10 @@ function emptyValues(type: string, gear: Gear[]): FormValues {
     location: "",
     gear_id: defaultGearFor(type, gear),
     notes: "",
+    rounds: "",
+    round_length: "",
+    sparring: "",
+    drilling: "",
   };
 }
 
@@ -169,6 +179,35 @@ function valuesFrom(activity: Activity, units: Units): FormValues {
     location: activity.location ?? "",
     gear_id: activity.gear_id,
     notes: activity.notes ?? "",
+    ...matValues(activity),
+  };
+}
+
+function matValues(activity: Activity): Pick<FormValues, "rounds" | "round_length" | "sparring" | "drilling"> {
+  const mat = matExtras(activity.extra);
+  return {
+    rounds: mat.rounds ?? "",
+    round_length: mat.round_s != null ? formatDuration(mat.round_s) : "",
+    sparring: mat.sparring_s != null ? Math.round(mat.sparring_s / 60) : "",
+    drilling: mat.drilling_s != null ? Math.round(mat.drilling_s / 60) : "",
+  };
+}
+
+/** A round's length: m:ss, or a plain number of minutes ("5" is five minutes). */
+function roundSeconds(value: string): number | null {
+  const text = value.trim();
+  if (/^\d+$/.test(text)) return Number(text) * 60;
+  return parseDuration(text);
+}
+
+/** The martial-arts details as extras (blanks left out). */
+function matDetails(values: FormValues): MatExtras {
+  const minutes = (value: NumberField) => (value === "" ? undefined : Number(value) * 60);
+  return {
+    rounds: values.rounds === "" ? undefined : Number(values.rounds),
+    round_s: roundSeconds(values.round_length) ?? undefined,
+    sparring_s: minutes(values.sparring),
+    drilling_s: minutes(values.drilling),
   };
 }
 
@@ -280,11 +319,17 @@ function ActivityForm({
       date: (value) => (value ? null : "Pick a date"),
       duration: (value) =>
         !value.trim() || parseDuration(value) !== null ? null : "Use mm:ss or h:mm:ss",
+      round_length: (value) => {
+        if (!value.trim()) return null;
+        const seconds = roundSeconds(value);
+        return seconds !== null && seconds >= 10 && seconds <= 3600 ? null : "Use m:ss, up to an hour";
+      },
     },
   });
   const values = form.values;
   const type = types.find((t) => t.key === values.type);
   const hasDistance = type?.has_distance ?? false;
+  const onTheMat = type?.category === "martial_arts";
 
   const seconds = parseDuration(values.duration);
   const metres = values.distance === "" ? null : unitToMetres(Number(values.distance), units.distance);
@@ -317,11 +362,14 @@ function ActivityForm({
       // An edit goes back to the activity; a new one to the list (or where it was logged from).
       navigate(returnPath(params, activity ? `/activities/${activity.id}` : "/activities"));
     };
+    // Martial-arts details live in the extras; other kinds keep theirs as they are.
+    const mat = onTheMat ? matDetails(formValues) : {};
     if (activity) {
-      update.mutate({ id: activity.id, body: payload }, { onSuccess: done });
+      const extra = onTheMat ? { extra: withMatExtras(activity.extra, mat) } : {};
+      update.mutate({ id: activity.id, body: { ...payload, ...extra } }, { onSuccess: done });
     } else {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      create.mutate({ ...payload, timezone, extra: {} }, { onSuccess: done });
+      create.mutate({ ...payload, timezone, extra: withMatExtras({}, mat) }, { onSuccess: done });
     }
   }
 
@@ -378,6 +426,36 @@ function ActivityForm({
           )}
 
           <RpePicker value={values.rpe} onChange={(rpe) => form.setFieldValue("rpe", rpe)} />
+
+          {onTheMat && (
+            <>
+              <SimpleGrid cols={2}>
+                <NumberInput label="Rounds" min={1} max={100} allowDecimal={false} {...form.getInputProps("rounds")} />
+                <TextInput
+                  label="Round length"
+                  placeholder="m:ss"
+                  inputMode="decimal"
+                  {...form.getInputProps("round_length")}
+                />
+              </SimpleGrid>
+              <SimpleGrid cols={2}>
+                <NumberInput
+                  label="Sparring (min)"
+                  description="Positional and rolling"
+                  min={0}
+                  allowDecimal={false}
+                  {...form.getInputProps("sparring")}
+                />
+                <NumberInput
+                  label="Drilling (min)"
+                  description="Drills and techniques"
+                  min={0}
+                  allowDecimal={false}
+                  {...form.getInputProps("drilling")}
+                />
+              </SimpleGrid>
+            </>
+          )}
 
           {hasDistance && (
             <>

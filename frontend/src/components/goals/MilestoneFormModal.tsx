@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, Select, SimpleGrid, Stack, TextInput, Textarea } from "@mantine/core";
+import { Alert, Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, TextInput, Textarea } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useState } from "react";
 import type { ActivityType, Milestone, MilestoneInput } from "../../api/client";
@@ -13,6 +13,7 @@ type Values = {
   kind: MilestoneInput["kind"];
   title: string;
   activity_type: string | null;
+  stripes: number | string;
   notes: string;
 };
 
@@ -74,6 +75,7 @@ function MilestoneForm({
       kind: milestone?.kind ?? preset?.kind ?? "rank",
       title: milestone?.title ?? "",
       activity_type: milestone?.activity_type ?? preset?.activity_type ?? null,
+      stripes: milestone?.stripes ?? "",
       notes: milestone?.notes ?? "",
     },
     validate: {
@@ -91,6 +93,7 @@ function MilestoneForm({
       kind: v.kind,
       title: v.title.trim(),
       activity_type: v.activity_type,
+      stripes: v.kind === "rank" && v.stripes !== "" ? Number(v.stripes) : null,
       notes: v.notes.trim() || null,
     };
     if (milestone) update.mutate({ id: milestone.id, body }, { onSuccess: onDone });
@@ -115,7 +118,18 @@ function MilestoneForm({
         </SimpleGrid>
         <SimpleGrid cols={2}>
           <TextInput label="Date" type="date" {...form.getInputProps("date")} />
-          <TextInput label="Until" type="date" description="For a period" {...form.getInputProps("end_date")} />
+          {form.values.kind === "rank" ? (
+            <NumberInput
+              label="Stripes"
+              description="Or degrees"
+              min={0}
+              max={10}
+              allowDecimal={false}
+              {...form.getInputProps("stripes")}
+            />
+          ) : (
+            <TextInput label="Until" type="date" description="For a period" {...form.getInputProps("end_date")} />
+          )}
         </SimpleGrid>
         <Textarea label="Notes" autosize minRows={1} {...form.getInputProps("notes")} />
         <Button type="submit" loading={create.isPending || update.isPending}>

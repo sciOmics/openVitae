@@ -11151,6 +11151,17 @@
             ],
             "title": "Rank"
           },
+          "stripes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stripes"
+          },
           "rank_milestone_id": {
             "anyOf": [
               {
@@ -11207,6 +11218,25 @@
               }
             ],
             "title": "Mat S Since Promotion"
+          },
+          "sparring_s": {
+            "type": "number",
+            "title": "Sparring S"
+          },
+          "drilling_s": {
+            "type": "number",
+            "title": "Drilling S"
+          },
+          "rounds": {
+            "type": "integer",
+            "title": "Rounds"
+          },
+          "techniques": {
+            "items": {
+              "$ref": "#/components/schemas/TechniqueCount"
+            },
+            "type": "array",
+            "title": "Techniques"
           }
         },
         "type": "object",
@@ -11219,11 +11249,16 @@
           "total_mat_s",
           "last_session",
           "rank",
+          "stripes",
           "rank_milestone_id",
           "promoted_on",
           "days_since_promotion",
           "sessions_since_promotion",
-          "mat_s_since_promotion"
+          "mat_s_since_promotion",
+          "sparring_s",
+          "drilling_s",
+          "rounds",
+          "techniques"
         ],
         "title": "DisciplineSummary"
       },
@@ -16184,6 +16219,14 @@
             },
             "type": "object",
             "title": "By Discipline"
+          },
+          "sparring_s": {
+            "type": "number",
+            "title": "Sparring S"
+          },
+          "drilling_s": {
+            "type": "number",
+            "title": "Drilling S"
           }
         },
         "type": "object",
@@ -16191,7 +16234,9 @@
           "week_start",
           "sessions",
           "mat_s",
-          "by_discipline"
+          "by_discipline",
+          "sparring_s",
+          "drilling_s"
         ],
         "title": "MatWeek"
       },
@@ -16975,6 +17020,20 @@
             "title": "Activity Type",
             "description": "Count the training of this type since (or during) it"
           },
+          "stripes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "description": "A rank's stripes or degrees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stripes"
+          },
           "notes": {
             "anyOf": [
               {
@@ -17043,6 +17102,20 @@
             "title": "Activity Type",
             "description": "Count the training of this type since (or during) it"
           },
+          "stripes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "description": "A rank's stripes or degrees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stripes"
+          },
           "notes": {
             "anyOf": [
               {
@@ -17102,6 +17175,7 @@
           "kind",
           "title",
           "activity_type",
+          "stripes",
           "notes",
           "id",
           "until",
@@ -17176,6 +17250,20 @@
               }
             ],
             "title": "Activity Type"
+          },
+          "stripes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "description": "A rank's stripes or degrees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stripes"
           },
           "notes": {
             "anyOf": [
@@ -23768,6 +23856,36 @@
           "fat_g"
         ],
         "title": "Targets"
+      },
+      "TechniqueCount": {
+        "properties": {
+          "technique_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Technique Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "technique_id",
+          "name",
+          "sessions",
+          "last"
+        ],
+        "title": "TechniqueCount"
       },
       "TechniqueDetail": {
         "properties": {

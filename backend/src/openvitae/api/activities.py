@@ -54,6 +54,32 @@ def _check_type(key: str) -> str:
 
 ActivityTypeKey = Annotated[str, AfterValidator(_check_type)]
 
+# A martial-arts session's details, kept in its extras: rounds of a set length, and the minutes
+# spent sparring (positional sparring and rolling) and drilling (drills and techniques).
+MAT_EXTRAS = {
+    "rounds": (1, 100),
+    "round_s": (10, 3600),
+    "sparring_s": (0, 24 * 3600),
+    "drilling_s": (0, 24 * 3600),
+}
+
+
+def _check_extra(extra: dict[str, Any]) -> dict[str, Any]:
+    for key, (low, high) in MAT_EXTRAS.items():
+        value = extra.get(key)
+        if value is None:
+            continue
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not low <= value <= high
+        ):
+            raise ValueError(f"extra.{key} must be a number from {low} to {high}")
+    return extra
+
+
+Extra = Annotated[dict[str, Any], AfterValidator(_check_extra)]
+
 
 class ActivityIn(BaseModel):
     """An activity as entered. Times are local to ``timezone`` (default: the profile's)."""
@@ -84,7 +110,7 @@ class ActivityIn(BaseModel):
     terrain: Terrain | None = None
     gear_id: uuid.UUID | None = None
     notes: Notes | None = None
-    extra: dict[str, Any] = Field(default_factory=dict)
+    extra: Extra = Field(default_factory=dict)
 
 
 class ActivityUpdate(BaseModel):
@@ -113,7 +139,7 @@ class ActivityUpdate(BaseModel):
     terrain: Terrain | None = None
     gear_id: uuid.UUID | None = None
     notes: Notes | None = None
-    extra: dict[str, Any] | None = None
+    extra: Extra | None = None
 
 
 class ActivityOut(BaseModel):

@@ -46,3 +46,37 @@ test("martial arts: mat time per week, a new rank and the training since", async
   const muayThai = page.getByRole("region", { name: "Muay Thai" });
   await expect(muayThai).toContainText("No rank recorded yet.");
 });
+
+test("a class in detail: rounds, sparring and drilling, then a stripe", async ({ page }) => {
+  await createMilestone(page.request, {
+    kind: "rank",
+    title: "Blue belt",
+    date: localDate(-90),
+    activity_type: "bjj",
+    stripes: 1,
+  });
+
+  // Logged by hand, with its rounds and how the time was spent.
+  await page.goto("/activities/new?type=bjj");
+  await page.getByLabel("Duration").fill("1:30:00");
+  await page.getByLabel("Rounds").fill("6");
+  await page.getByLabel("Round length").fill("5");
+  await page.getByLabel("Sparring (min)").fill("30");
+  await page.getByLabel("Drilling (min)").fill("40");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Activity saved")).toBeVisible();
+  await page.getByText("Brazilian jiu-jitsu").first().click();
+  await expect(page.getByText("6 × 5:00")).toBeVisible();
+  await expect(page.getByText("30 min", { exact: true })).toBeVisible();
+  await expect(page.getByText("40 min", { exact: true })).toBeVisible();
+
+  await page.goto("/martial-arts");
+  const bjj = page.getByRole("region", { name: "Brazilian jiu-jitsu" });
+  await expect(bjj.getByRole("button", { name: "Blue belt · 1 stripe" })).toBeVisible();
+  await expect(bjj.getByText("Sparring")).toBeVisible();
+  await expect(bjj.getByText("40m")).toBeVisible(); // drilling
+  await bjj.getByRole("button", { name: "Add a stripe" }).click();
+  await expect(bjj.getByRole("button", { name: "Blue belt · 2 stripes" })).toBeVisible();
+  // The one before, with its stripe.
+  await expect(bjj.getByRole("button", { name: "Blue belt · 1 stripe" })).toBeVisible();
+});

@@ -29,6 +29,15 @@ The **Class plans** tab holds plans for a class or a session with friends. A pla
 
 **Start** opens the plan on the mat with a timer. Each block shows its notes, and the library's notes and videos for its technique. Tick blocks off as you go and add a note to any. The session is kept on your phone, so locking it or reloading loses nothing. **Finish** logs it: the day, the minutes (the time since you started), effort and notes. The blocks ticked off are saved as what it covered. **Log it afterwards** does the same for a session you didn't run from the app, with every block counted.
 
+## A session's details
+
+Logging or editing a martial-arts activity (BJJ, Muay Thai or your own kind) adds:
+
+- **Rounds** and their **Round length** (m:ss, or a number of minutes: "5" is five minutes);
+- minutes **Sparring** (positional sparring and rolling) and **Drilling** (drills and techniques).
+
+They show on the activity's page ("6 × 5:00") and add up on the [Martial arts](insights.md#martial-arts) screen. A session logged from a class plan fills in sparring and drilling from the minutes of its blocks done: positional sparring and rolling count as sparring, drills and techniques as drilling.
+
 ## What a session covered
 
 A martial-arts activity's page has a **Techniques** card listing what the session covered. Add or change it there for any class, planned or not. Each technique's page counts its sessions and shows the last one, and the library shows "3× · Dec 20" beside each entry you've practised.
