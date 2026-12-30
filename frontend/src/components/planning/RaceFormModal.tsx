@@ -7,6 +7,7 @@ import {
   Select,
   SimpleGrid,
   Stack,
+  Switch,
   TextInput,
   Textarea,
 } from "@mantine/core";
@@ -38,6 +39,8 @@ type Values = {
   result: string;
   activity_id: string | null;
   notes: string;
+  block: boolean;
+  blockWeeks: number | string;
 };
 
 const durationRule = (value: string) =>
@@ -80,6 +83,8 @@ function RaceForm({ race, onDone }: { race: Race | null; onDone: () => void }) {
       result: race?.result_time_s != null ? formatDuration(race.result_time_s) : "",
       activity_id: race?.activity_id ?? null,
       notes: race?.notes ?? "",
+      block: race?.block_weeks != null,
+      blockWeeks: race?.block_weeks ?? 12,
     },
     validate: {
       name: (value) => (value.trim() ? null : "Give it a name"),
@@ -87,6 +92,8 @@ function RaceForm({ race, onDone }: { race: Race | null; onDone: () => void }) {
       goal: durationRule,
       result: durationRule,
       url: (value) => (!value.trim() || /^https?:\/\//.test(value.trim()) ? null : "Start with https://"),
+      blockWeeks: (value, v) =>
+        !v.block || (Number(value) >= 2 && Number(value) <= 40) ? null : "From 2 to 40 weeks",
     },
   });
   const values = form.values;
@@ -119,6 +126,7 @@ function RaceForm({ race, onDone }: { race: Race | null; onDone: () => void }) {
       result_time_s: finished ? parseDuration(v.result) : null,
       activity_id: finished ? v.activity_id : null,
       notes: v.notes.trim() || null,
+      block_weeks: v.block ? Number(v.blockWeeks) : null,
     };
     if (race) update.mutate({ id: race.id, body }, { onSuccess: onDone });
     else create.mutate(body, { onSuccess: onDone });
@@ -177,6 +185,14 @@ function RaceForm({ race, onDone }: { race: Race | null; onDone: () => void }) {
             disabled={activityOptions.length === 0}
             {...form.getInputProps("activity_id")}
           />
+        )}
+        <Switch
+          label="Race block"
+          description="Follow the build-up week by week: long run, time on feet, climb, back-to-backs and the taper"
+          {...form.getInputProps("block", { type: "checkbox" })}
+        />
+        {values.block && (
+          <NumberInput label="Weeks of build-up" description="Race week included" min={2} max={40} {...form.getInputProps("blockWeeks")} />
         )}
         <Textarea label="Notes" autosize minRows={1} {...form.getInputProps("notes")} />
         <Button type="submit" loading={create.isPending || update.isPending}>

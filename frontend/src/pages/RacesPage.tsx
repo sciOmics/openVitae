@@ -13,7 +13,8 @@ import {
   Title,
   UnstyledButton,
 } from "@mantine/core";
-import { IconBottle, IconFlag, IconPlus } from "@tabler/icons-react";
+import { IconBottle, IconFlag, IconPlus, IconStairsUp } from "@tabler/icons-react";
+import { Link } from "react-router";
 import { useState } from "react";
 import type { Race } from "../api/client";
 import { useRaces } from "../api/planning";
@@ -88,15 +89,27 @@ function RaceList({
           {index > 0 && <Divider />}
           <RaceRow race={race} unit={unit} onOpen={() => onOpen(race)} />
           {onFuel && (
-            <Button
-              variant="subtle"
-              size="compact-sm"
-              leftSection={<IconBottle size={14} />}
-              mb={6}
-              onClick={() => onFuel(race)}
-            >
-              {race.fuel_plan ? `Fueling plan: ${race.fuel_plan.carbs_per_hour} g carbs an hour` : "Fueling plan"}
-            </Button>
+            <Group gap={0} mb={6}>
+              {race.block_weeks != null && (
+                <Button
+                  component={Link}
+                  to={`/races/${race.id}/block`}
+                  variant="subtle"
+                  size="compact-sm"
+                  leftSection={<IconStairsUp size={14} />}
+                >
+                  Build-up
+                </Button>
+              )}
+              <Button
+                variant="subtle"
+                size="compact-sm"
+                leftSection={<IconBottle size={14} />}
+                onClick={() => onFuel(race)}
+              >
+                {race.fuel_plan ? `Fueling plan: ${race.fuel_plan.carbs_per_hour} g carbs an hour` : "Fueling plan"}
+              </Button>
+            </Group>
           )}
         </div>
       ))}
