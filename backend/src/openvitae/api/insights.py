@@ -35,6 +35,7 @@ from openvitae.models import (
     ActivityStream,
     ActivityTechnique,
     BestEffort,
+    Connection,
     Exercise,
     Gear,
     Measurement,
@@ -951,6 +952,47 @@ def running_insights(
             )
             for (run, value), smoothed in zip(measured, trend, strict=True)
         ],
+    )
+
+
+class GarminPrediction(BaseModel):
+    distance_m: float
+    name: str
+    seconds: float
+
+
+class GarminInsights(BaseModel):
+    """What Garmin Connect last said about your training, when it's linked."""
+
+    # productive | maintaining | recovery | unproductive | detraining | peaking |
+    # overreaching | strained
+    training_status: str | None
+    training_status_on: dt.date | None
+    predictions: list[GarminPrediction]
+    predictions_on: dt.date | None
+
+
+@router.get("/garmin")
+def garmin_insights(user: CurrentUser, db: DbSession) -> GarminInsights:
+    """Garmin's training status and race predictions, as of the last sync that found them."""
+    connection = db.scalar(
+        select(Connection).where(Connection.user_id == user.id, Connection.provider == "garmin")
+    )
+    if connection is None:
+        return GarminInsights(
+            training_status=None, training_status_on=None, predictions=[], predictions_on=None
+        )
+    stored = connection.race_predictions or {}
+    predictions = [
+        GarminPrediction(distance_m=metres, name=name, seconds=stored[key])
+        for metres, name in PREDICTIONS.items()
+        if (key := f"{metres:g}") in stored
+    ]
+    return GarminInsights(
+        training_status=connection.training_status,
+        training_status_on=connection.training_status_on,
+        predictions=predictions,
+        predictions_on=connection.predictions_on,
     )
 
 

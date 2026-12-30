@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from openvitae.models.base import Base, Timestamps, UUIDPrimaryKey, utcnow
@@ -41,6 +41,16 @@ class Connection(UUIDPrimaryKey, Timestamps, Base):
     # How far back history has been fetched so far.
     activities_history_to: Mapped[date | None]
     wellness_history_to: Mapped[date | None]
+
+    # What the service last said about your training, fetched once a day: its training
+    # status (productive, maintaining, recovery, …) and its race predictions, seconds by
+    # distance in metres ({"5000": 1260, …}).
+    training_status: Mapped[str | None] = mapped_column(String(20))
+    training_status_on: Mapped[date | None]
+    race_predictions: Mapped[dict[str, float] | None] = mapped_column(JSON)
+    predictions_on: Mapped[date | None]
+    # The day they were last asked for, found or not.
+    status_checked_on: Mapped[date | None]
 
 
 class ConnectorItem(UUIDPrimaryKey, Base):

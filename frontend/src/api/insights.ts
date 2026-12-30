@@ -89,3 +89,11 @@ export function useReadiness() {
     queryFn: () => unwrap(api.GET("/api/v1/insights/readiness")),
   });
 }
+
+// Under activities, so a Garmin sync (which brings activities) refreshes it too.
+export function useGarminInsights() {
+  return useQuery({
+    queryKey: ["activities", "insights", "garmin"],
+    queryFn: () => unwrap(api.GET("/api/v1/insights/garmin")),
+  });
+}

@@ -2053,6 +2053,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/garmin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Garmin Insights
+         * @description Garmin's training status and race predictions, as of the last sync that found them.
+         */
+        get: operations["garmin_insights_api_v1_insights_garmin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insights/activities/{activity_id}": {
         parameters: {
             query?: never;
@@ -4142,12 +4162,35 @@ export interface components {
             /** Code */
             code: string;
         };
+        /**
+         * GarminInsights
+         * @description What Garmin Connect last said about your training, when it's linked.
+         */
+        GarminInsights: {
+            /** Training Status */
+            training_status: string | null;
+            /** Training Status On */
+            training_status_on: string | null;
+            /** Predictions */
+            predictions: components["schemas"]["GarminPrediction"][];
+            /** Predictions On */
+            predictions_on: string | null;
+        };
         /** GarminLoginIn */
         GarminLoginIn: {
             /** Email */
             email: string;
             /** Password */
             password: string;
+        };
+        /** GarminPrediction */
+        GarminPrediction: {
+            /** Distance M */
+            distance_m: number;
+            /** Name */
+            name: string;
+            /** Seconds */
+            seconds: number;
         };
         /**
          * GarminSettings
@@ -12440,6 +12483,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    garmin_insights_api_v1_insights_garmin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GarminInsights"];
                 };
             };
         };
