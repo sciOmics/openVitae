@@ -46,6 +46,7 @@ export type StrengthTrends = components["schemas"]["StrengthTrends"];
 export type StrengthRecord = components["schemas"]["StrengthRecord"];
 export type StrengthWeek = components["schemas"]["StrengthWeek"];
 export type RunningInsights = components["schemas"]["RunningInsights"];
+export type GarminInsights = components["schemas"]["GarminInsights"];
 export type RunningWeek = components["schemas"]["RunningWeek"];
 export type EfficiencyPoint = components["schemas"]["EfficiencyPoint"];
 export type ActivityAnalysis = components["schemas"]["ActivityAnalysis"];

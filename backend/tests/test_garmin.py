@@ -45,6 +45,9 @@ class FakeGarmin:
         self.downloads: list[int] = []
         self.gear: dict[int, list[dict[str, Any]]] = {}
         self.fail: Exception | None = None
+        self.status: dict[str, Any] | None = None
+        self.status_asked = 0
+        self.predictions: Any = None
 
     def add_run(self, activity_id: int, start: dt.datetime, name: str = "Lakeside Running"):
         self.items.append(
@@ -137,6 +140,13 @@ class FakeGarmin:
 
     def max_metrics(self, day: dt.date) -> Any:
         return self.days.get(day, {}).get("max")
+
+    def training_status(self, day: dt.date) -> dict[str, Any] | None:
+        self.status_asked += 1
+        return self.status
+
+    def race_predictions(self) -> Any:
+        return self.predictions
 
 
 class FakeLogins:
@@ -448,3 +458,52 @@ def test_your_own_reading_replaces_the_watchs_after_it_too(client, fake):
     sync(client)  # and the watch's doesn't come back
     assert sources() == [(49, "manual")]
     assert readings(client, "resting_hr")[TODAY.isoformat()] == 49
+
+
+def test_training_status_and_race_predictions_once_a_day(client: TestClient, fake):
+    assert client.get("/api/v1/insights/garmin").json()["predictions"] == []
+    fake.status = {
+        "mostRecentTrainingStatus": {
+            "latestTrainingStatusData": {
+                "111": {"trainingStatus": 3, "primaryTrainingDevice": False},
+                "222": {
+                    "trainingStatus": 4,
+                    "trainingStatusFeedbackPhrase": "PRODUCTIVE_6",
+                    "primaryTrainingDevice": True,
+                },
+            }
+        }
+    }
+    fake.predictions = {
+        "calendarDate": TODAY.isoformat(),
+        "time5K": 1265,
+        "time10K": 2650,
+        "timeHalfMarathon": 5900,
+        "timeMarathon": 12500,
+    }
+    link(client)
+    garmin = client.get("/api/v1/insights/garmin").json()
+    assert garmin["training_status"] == "productive"
+    assert garmin["training_status_on"] == TODAY.isoformat()
+    assert [(p["name"], p["seconds"]) for p in garmin["predictions"]] == [
+        ("5 km", 1265),
+        ("10 km", 2650),
+        ("Half marathon", 5900),
+        ("Marathon", 12500),
+    ]
+    # Asked once a day, found or not.
+    sync(client)
+    assert fake.status_asked == 1
+
+
+@pytest.mark.parametrize(
+    ("entry", "status"),
+    [
+        ({"trainingStatus": 2}, "recovery"),
+        ({"trainingStatusFeedbackPhrase": "STRAINED_1"}, "strained"),
+        ({"trainingStatusFeedbackPhrase": "NO_STATUS", "trainingStatus": 0}, None),
+    ],
+)
+def test_reading_the_training_status(entry, status):
+    data = {"mostRecentTrainingStatus": {"latestTrainingStatusData": {"1": entry}}}
+    assert garmin_sync.training_status(data) == status

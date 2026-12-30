@@ -65,6 +65,8 @@ class GarminSession(Protocol):
     def hrv(self, day: dt.date) -> dict[str, Any] | None: ...
     def training_readiness(self, day: dt.date) -> list[dict[str, Any]]: ...
     def max_metrics(self, day: dt.date) -> Any: ...
+    def training_status(self, day: dt.date) -> dict[str, Any] | None: ...
+    def race_predictions(self) -> Any: ...
 
 
 def token_dir(secrets_dir: Path, user_id: uuid.UUID) -> Path:
@@ -155,6 +157,17 @@ class _LibrarySession:
 
     def max_metrics(self, day: dt.date) -> Any:
         return self._optional(self._garmin.get_max_metrics, day)
+
+    def training_status(self, day: dt.date) -> dict[str, Any] | None:
+        return self._optional(self._garmin.get_training_status, day)
+
+    def race_predictions(self) -> Any:
+        try:
+            return self._call(self._garmin.get_race_predictions)
+        except Unavailable as error:
+            if "No data received" in str(error.__cause__ or ""):
+                return None
+            raise
 
 
 def open_session(directory: Path, delay_s: float) -> GarminSession:

@@ -7056,6 +7056,28 @@
         }
       }
     },
+    "/api/v1/insights/garmin": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Garmin Insights",
+        "description": "Garmin's training status and race predictions, as of the last sync that found them.",
+        "operationId": "garmin_insights_api_v1_insights_garmin_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GarminInsights"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/insights/activities/{activity_id}": {
       "get": {
         "tags": [
@@ -13890,6 +13912,61 @@
         ],
         "title": "GarminCodeIn"
       },
+      "GarminInsights": {
+        "properties": {
+          "training_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Status"
+          },
+          "training_status_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Status On"
+          },
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/GarminPrediction"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "predictions_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predictions On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "training_status",
+          "training_status_on",
+          "predictions",
+          "predictions_on"
+        ],
+        "title": "GarminInsights",
+        "description": "What Garmin Connect last said about your training, when it's linked."
+      },
       "GarminLoginIn": {
         "properties": {
           "email": {
@@ -13911,6 +13988,29 @@
           "password"
         ],
         "title": "GarminLoginIn"
+      },
+      "GarminPrediction": {
+        "properties": {
+          "distance_m": {
+            "type": "number",
+            "title": "Distance M"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "distance_m",
+          "name",
+          "seconds"
+        ],
+        "title": "GarminPrediction"
       },
       "GarminSettings": {
         "properties": {

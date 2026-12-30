@@ -22,6 +22,7 @@ It opens on this week, except on the first day of a week, when there's little to
 
 - **Training load** is effort (1 to 10) times minutes, so a 50-minute run at effort 6 is 300. Runs, lifting and classes count in the same unit. An activity without an effort is estimated from its heart rate, if it has one and your maximum heart rate is known (set, or worked out from your birth date): each minute counts at the effort its heart-rate zone stands for, from 2 in zone 1 to 9 in zone 5, so an hour easy in zone 2 is 180. Activities with neither don't count. The page tells you how many were estimated and how many didn't count; your own effort always wins over an estimate.
 - **Load ratio** compares the last week with the four before it. Around 1 is steady; the shaded band is your usual range; above 1.5 is a sharp rise, when injuries are most likely.
+- With Garmin Connect linked, Garmin's own **training status** is shown under the load, as of the last day it was fetched.
 - **Heart rate variability** and **resting heart rate** are shown against your normal range: your average, plus or minus a standard deviation, over the 60 days before. A reading outside it, especially several in a row, can mean you're tired, ill or stressed.
 
 These are rules of thumb, not medical advice.
@@ -54,7 +55,7 @@ These are rules of thumb, not medical advice: how you feel counts too.
 
 <img src="images/running.png" width="300" alt="Running: race predictions and distance per week">
 
-- **Race predictions** for 5 km, 10 km, the half and the full marathon, from your fastest efforts of the last 12 weeks, assuming you train for the distance.
+- **Race predictions** for 5 km, 10 km, the half and the full marathon, from your fastest efforts of the last 12 weeks, assuming you train for the distance. With Garmin Connect linked, Garmin's predictions are listed below them, to compare.
 - **Distance per week.**
 - **Time in heart-rate zones** per week: how much of your running was easy and how much was hard.
 - **Aerobic efficiency:** how fast you run for each heartbeat, from runs of 20 minutes or more with heart rate. If it rises over the months, you're running faster for the same effort.

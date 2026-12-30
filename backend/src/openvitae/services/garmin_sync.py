@@ -338,6 +338,68 @@ def day_values(session: GarminSession, day: dt.date) -> dict[str, float]:
     }
 
 
+# Garmin's training status: the word its feedback phrase starts with ("PRODUCTIVE_6"), else
+# its number for it.
+TRAINING_STATUSES = (
+    "productive", "maintaining", "recovery", "unproductive", "detraining", "peaking",
+    "overreaching", "strained",
+)  # fmt: skip
+STATUS_CODES = {
+    1: "detraining", 2: "recovery", 3: "maintaining", 4: "productive", 5: "peaking",
+    6: "overreaching", 7: "unproductive", 8: "strained",
+}  # fmt: skip
+PREDICTION_KEYS = {
+    "time5K": "5000", "time10K": "10000", "timeHalfMarathon": "21097.5", "timeMarathon": "42195",
+}  # fmt: skip
+
+
+def training_status(data: Any) -> str | None:
+    """The status on the primary training device, from Garmin's training status answer."""
+    latest = ((data or {}).get("mostRecentTrainingStatus") or {}).get("latestTrainingStatusData")
+    if not isinstance(latest, dict):
+        return None
+    entries = [e for e in latest.values() if isinstance(e, dict)]
+    entries.sort(key=lambda e: not e.get("primaryTrainingDevice"))
+    for entry in entries:
+        phrase = entry.get("trainingStatusFeedbackPhrase")
+        if isinstance(phrase, str) and (word := phrase.split("_")[0].lower()) in TRAINING_STATUSES:
+            return word
+        if (status := STATUS_CODES.get(entry.get("trainingStatus"))) is not None:
+            return status
+    return None
+
+
+def race_predictions(data: Any) -> dict[str, float]:
+    """Seconds by distance in metres, from Garmin's latest race predictions."""
+    if isinstance(data, list):
+        data = data[-1] if data else None
+    if not isinstance(data, dict):
+        return {}
+    return {
+        metres: seconds
+        for key, metres in PREDICTION_KEYS.items()
+        if (seconds := _number(data.get(key))) is not None and 60 <= seconds <= 24 * 3600
+    }
+
+
+def _sync_status(
+    db: Session, connection: Connection, session: GarminSession, today: dt.date
+) -> None:
+    """Training status and race predictions, once a day."""
+    if connection.status_checked_on == today:
+        return
+    status = training_status(session.training_status(today))
+    if status is not None:
+        connection.training_status = status
+        connection.training_status_on = today
+    predictions = race_predictions(session.race_predictions())
+    if predictions:
+        connection.race_predictions = predictions
+        connection.predictions_on = today
+    connection.status_checked_on = today
+    db.commit()
+
+
 def drop_watch_readings(db: Session, user_id: uuid.UUID, metric: str, day: dt.date) -> None:
     """Remove the watch's reading of a metric for a day, which one of your own replaces
     (rather than being averaged with it)."""
@@ -442,6 +504,7 @@ def sync_connection(
         _sync_activity_history(db, user, connection, session, files_dir, report)
     if connection.sync_wellness:
         _sync_wellness(db, user, connection, session, today, report)
+        _sync_status(db, connection, session, today)
         _sync_wellness_history(db, user, connection, session, report)
     return report
 

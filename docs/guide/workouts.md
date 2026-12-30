@@ -73,6 +73,10 @@ The workout is saved on your phone after every change, so a gym without receptio
 
 Open the workout from **Activities** and choose **Edit sets** to correct weights, repetitions or the sets themselves.
 
+### Sets from a watch
+
+A strength workout recorded on a watch, imported or synced from Garmin Connect, brings its sets with it, so a session you didn't log in the app still shows what you did. If you did log it in the app, your sets stay and the recording adds its heart rate and time. See [Activities](activities.md#recordings-from-a-watch-or-another-app).
+
 ## Your progress
 
 <img src="images/strength-trends.png" width="300" alt="Strength trends: weeks in a row, workouts a week, and sets per week">

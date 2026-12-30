@@ -20,6 +20,8 @@ If none of the activity types fits (say, climbing or paddle boarding), add your 
 
 **Activities → Import** takes FIT, GPX and TCX files, or `.zip` and `.gz` files of them, including whole-account exports. Each recording becomes an activity with its laps and second-by-second samples, and openVitae keeps the original file. The activity's type comes from the sport in the file, or from a watch profile named like one of your activity types. A recording made abroad keeps the time zone where it started (from its position, or the watch's clock indoors), so a run abroad shows its local time and day. Your default shoes are added for the type.
 
+A strength workout recorded on a watch brings its sets: each exercise, its repetitions, weight and time, in order. Exercises are matched to your library by name; one the library doesn't have is added for you, and a set the watch couldn't name becomes "Exercise from your watch", to rename later with **Edit sets**. If you logged the sets yourself, yours stay and the watch only adds its heart rate and time.
+
 For a large batch, such as years of recordings, ask whoever runs the server to put them in its import folder; see [Deploying](../DEPLOYMENT.md#8-recordings-from-a-watch-or-app-optional).
 
 ### When a recording matches something you logged
@@ -53,7 +55,8 @@ From then on, about once an hour (or when you tap **Sync now**), openVitae fetch
 
 - new activities, as their original FIT files, matched with anything you logged by hand as described above;
 - daily numbers: resting heart rate, heart rate variability, sleep and its score, Body Battery, stress, steps, VO2 max, training readiness and energy burned. A reading you enter yourself always wins over the watch's, and replaces it if the watch's came first;
-- which shoes you picked for an activity in Garmin Connect, when your gear here has that name or alias.
+- which shoes you picked for an activity in Garmin Connect, when your gear here has that name or alias;
+- once a day, Garmin's **training status** (Productive, Maintaining, Overreaching…) and its **race predictions**, shown beside openVitae's own on **Load and recovery** and **Running**.
 
 A new link fetches the last 30 days. To go further back, pick a day under **Fetch history since**, and a batch arrives at each sync.
 
