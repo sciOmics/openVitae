@@ -1,6 +1,6 @@
 # Settings and security
 
-**Settings** is under More, and in the account menu (your initials, top right). It's a short list of sections; each opens a page of its own, with **‹ Settings** at the top to go back. Sections for parts of the app you've turned off (Garmin Connect, the coach) aren't listed.
+**Settings** is under More, and in the account menu (your initials, top right). It's a short list of sections; each opens a page of its own, with **‹ Settings** at the top to go back. Sections for parts of the app you've turned off (Garmin Connect, the coach) aren't listed, and **People** is only for the owner.
 
 <img src="images/settings.png" width="300" alt="Settings: a list of sections, from Profile and units to About">
 
@@ -78,6 +78,20 @@ The token is shown once: copy it then. Revoke it here when you no longer need it
 ### Signing out
 
 The account menu (your initials, top right) has **Sign out**. You're also signed out after 30 days without using openVitae, and after 90 days in any case.
+
+## People
+
+Only the server's owner (the account made at setup) has this section. Everyone on the server has their own data, settings, sign-in and two-factor sign-in; you see who they are and when they were last here, not what they log.
+
+<img src="images/people.png" width="300" alt="People: the owner and one other person, and an invite waiting to be used">
+
+- **Invite someone** makes a link for one person, good for a few days. Send it however you like. They open it, choose a username and password, and they're in, with a fresh start of their own (the welcome steps, the starter exercises). Links not yet used are listed, and **Withdraw** cancels one.
+- **Password reset link**, in a person's **⋯** menu, is for someone who forgot their password. It lets them choose a new one; their old one works until then, and afterwards they're signed out everywhere and their access tokens stop working. If they've also lost their authenticator, tick **Turn off two-step sign-in too**.
+- **Turn account off** signs them out everywhere and stops their tokens, notifications, Garmin syncing and coach reviews, without deleting anything. **Turn account on** undoes it.
+- **Delete account…** removes the account and everything in it, files included. It asks for your password, and can't be undone (backups made before still hold a copy until they're replaced). To keep their data, ask them to export it first under **Your data**.
+- **Allow home network addresses.** The coach and notifications send requests to addresses people type in. Anyone but you is limited to public addresses, so the server can't be used to reach other machines on your network. Allow it for people you trust who want, say, the model running on your NAS. Apprise notifications need it too.
+
+Forgotten your own password? Whoever runs the server can reset it with a command; see [Deploying](../DEPLOYMENT.md#maintenance-commands).
 
 ## Your data
 

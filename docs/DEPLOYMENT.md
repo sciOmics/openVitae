@@ -115,6 +115,8 @@ FIT, GPX and TCX files can be uploaded under Activities → Import. For many fil
 
 openVitae keeps its own copy of every recording in `data/files`, so the files in `import/imported/` can be deleted once you've checked the activities.
 
+Files in `import` itself go to the owner. Anyone else on the server gets a folder named after their username: `import/alex/`, with its own `imported/` and `failed/`. Create it, and openVitae picks up what's put there for that person. (So no one can be called `imported` or `failed`.)
+
 ## 9. Garmin Connect (optional)
 
 In Settings → Garmin Connect, sign in with your Garmin Connect email and password, and the code Garmin sends if you use two-step verification. The password goes to Garmin and isn't stored; openVitae keeps only the sign-in Garmin gives back, in `data/secrets/garmin`. From then on, new activities (as their original FIT files) and daily numbers (resting heart rate, HRV, sleep, steps and more) arrive about once an hour, or when you press Sync now. A new link fetches the last 30 days; to fetch more, pick a "fetch history since" day and it's fetched a batch at each sync.

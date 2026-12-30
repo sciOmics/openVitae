@@ -25,6 +25,7 @@ import {
   useStopNotifications,
   useTestNotification,
 } from "../../api/notifications";
+import { useAuthStatus } from "../../api/auth";
 import { usePushDevices, useRemovePushDevice, useThisDevice, useTurnOnHere } from "../../api/push";
 import { formatDayLabel } from "../../lib/dates";
 import { onAppleMobile, pushSupported } from "../../lib/push";
@@ -102,6 +103,7 @@ function AppDevices({ switching }: { switching: boolean }) {
 }
 
 function NotificationsForm({ current }: { current: NotificationSettings }) {
+  const localNetwork = useAuthStatus().data?.user?.local_network ?? true;
   const save = useSaveNotifications();
   const stop = useStopNotifications();
   const test = useTestNotification();
@@ -166,11 +168,16 @@ function NotificationsForm({ current }: { current: NotificationSettings }) {
             data={[
               { value: "app", label: "This app" },
               { value: "ntfy", label: "ntfy" },
-              { value: "apprise", label: "Another service" },
+              { value: "apprise", label: "Another service", disabled: !localNetwork },
             ]}
             {...form.getInputProps("channel")}
           />
         </Input.Wrapper>
+        {!localNetwork && (
+          <Text size="xs" c="dimmed">
+            Other services (through Apprise) are for accounts the owner lets use home network addresses.
+          </Text>
+        )}
         {form.values.channel === "app" ? (
           <AppDevices switching={current.enabled && current.channel !== "app"} />
         ) : form.values.channel === "ntfy" ? (

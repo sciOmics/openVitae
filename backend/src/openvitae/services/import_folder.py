@@ -34,9 +34,11 @@ Imported files are moved to imported/ (delete them whenever you like: openVitae 
 copy of each recording). Files that couldn't be imported go to failed/, each with a .txt note
 explaining why.
 
-If more than one person uses this openVitae, put files in a folder named after your username
-instead, e.g. import/alex/.
+Files here are imported for the owner. Anyone else on this openVitae puts theirs in a folder
+named after their username, e.g. import/alex/, with its own imported/ and failed/.
 """
+# Folders of the import folder that aren't anyone's: no one can have these usernames.
+RESERVED_NAMES = frozenset({DONE, FAILED, README_NAME.lower()})
 
 
 def _pending(folder: Path, now: float) -> list[Path]:
@@ -54,11 +56,14 @@ def _pending(folder: Path, now: float) -> list[Path]:
 
 
 def _folders(db: Session, import_dir: Path) -> list[tuple[User, Path]]:
-    users = list(db.scalars(select(User).order_by(User.created_at)))
+    users = [
+        user
+        for user in db.scalars(select(User).order_by(User.created_at))
+        if user.disabled_at is None and user.username not in RESERVED_NAMES
+    ]
     folders = [(user, import_dir / user.username) for user in users]
     found = [(user, folder) for user, folder in folders if folder.is_dir()]
-    if len(users) == 1:
-        found.append((users[0], import_dir))
+    found += [(user, import_dir) for user in users if user.is_owner]
     return found
 
 
@@ -104,4 +109,5 @@ def scan_import_folder(settings: Settings, session_factory: sessionmaker) -> lis
                 except Exception:
                     db.rollback()
                     log.exception("Import folder: %s couldn't be imported", path.name)
+            bind_user_catalog({}, {})  # the next one on this thread starts clean
     return outcomes

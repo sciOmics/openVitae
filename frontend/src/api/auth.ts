@@ -6,8 +6,11 @@ import {
   type LoginResult,
   type PasswordChangeBody,
   type SetupBody,
+  type JoinBody,
+  type ResetBody,
 } from "./client";
 import { forgetKeptCopy, STARTED_AT } from "../lib/offlineCache";
+import { claimDrafts } from "../lib/workoutDraft";
 import { stopHere } from "./push";
 
 /** Every auth-related query key starts with this, so one invalidation refreshes them all. */
@@ -40,8 +43,9 @@ export function useSetup() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: SetupBody) => unwrap(api.POST("/api/v1/auth/setup", { body })),
-    onSuccess: () => {
+    onSuccess: (user) => {
       forgetKeptCopy();
+      claimDrafts(user.id);
       return queryClient.invalidateQueries({ queryKey: statusKey });
     },
   });
@@ -55,6 +59,7 @@ export function useLogin() {
     onSuccess: (result: LoginResult) => {
       if (!result.user) return;
       forgetKeptCopy();
+      claimDrafts(result.user.id);
       return queryClient.invalidateQueries({ queryKey: statusKey });
     },
   });
@@ -66,8 +71,9 @@ export function useLoginSecondFactor() {
   return useMutation({
     mutationFn: (code: string) =>
       unwrap(api.POST("/api/v1/auth/login/2fa", { body: { code } })),
-    onSuccess: () => {
+    onSuccess: (result) => {
       forgetKeptCopy();
+      if (result.user) claimDrafts(result.user.id);
       return queryClient.invalidateQueries({ queryKey: statusKey });
     },
   });
@@ -98,5 +104,38 @@ export function useChangePassword() {
       unwrap(api.POST("/api/v1/auth/password", { body })),
     // The access tokens may have gone with the old password.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tokens"] }),
+  });
+}
+
+/** What a link from the owner is for: an invite, or a way to set a new password. */
+export function useCheckLink(token: string) {
+  return useQuery({
+    queryKey: [...authKey, "link", token],
+    queryFn: () => unwrap(api.POST("/api/v1/auth/links/check", { body: { token } })),
+    enabled: token.length > 0,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+/** Make an account with an invite, and sign in. ``onJoined`` runs first: it leaves the invite's
+ * page before the app switches to the signed-in screens. */
+export function useJoin(onJoined: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: JoinBody) => unwrap(api.POST("/api/v1/auth/join", { body })),
+    onSuccess: (user) => {
+      onJoined();
+      forgetKeptCopy();
+      claimDrafts(user.id);
+      return queryClient.invalidateQueries({ queryKey: statusKey });
+    },
+  });
+}
+
+/** Set a new password with a link from the owner. */
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (body: ResetBody) => unwrap(api.POST("/api/v1/auth/reset", { body })),
   });
 }

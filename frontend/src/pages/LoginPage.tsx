@@ -54,6 +54,9 @@ function PasswordStep({ onNeedsCode }: { onNeedsCode: () => void }) {
           <Button type="submit" loading={login.isPending} fullWidth mt="xs">
             Sign in
           </Button>
+          <Text size="xs" c="dimmed" ta="center">
+            Forgot your password? Ask whoever runs this server for a reset link.
+          </Text>
         </Stack>
       </form>
     </AuthCard>

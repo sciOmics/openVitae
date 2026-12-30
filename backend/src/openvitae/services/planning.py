@@ -48,7 +48,11 @@ def link_activity(db: Session, activity: Activity) -> None:
     Called after an activity is created or edited; an existing link is dropped if the activity
     no longer fits it (its date or type changed), unless it was made by hand.
     """
-    current = db.scalar(select(PlannedWorkout).where(PlannedWorkout.activity_id == activity.id))
+    current = db.scalar(
+        select(PlannedWorkout).where(
+            PlannedWorkout.activity_id == activity.id, PlannedWorkout.user_id == activity.user_id
+        )
+    )
     if current is not None:
         if current.linked_by_hand or fulfils(activity, current):
             return

@@ -550,8 +550,14 @@ def run_sync(
     """Sync every connection (or one person's), skipping any already being synced.
     ``claimed``: the caller already marked this person's sync as running (see ``claim``)."""
     with session_factory() as db:
-        query = select(Connection).where(
-            Connection.provider == PROVIDER, Connection.status == "connected"
+        query = (
+            select(Connection)
+            .join(User, User.id == Connection.user_id)
+            .where(
+                Connection.provider == PROVIDER,
+                Connection.status == "connected",
+                User.disabled_at.is_(None),  # not for an account the owner turned off
+            )
         )
         if user_id is not None:
             query = query.where(Connection.user_id == user_id)

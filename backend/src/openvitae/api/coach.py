@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, s
 from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import delete, select
 
-from openvitae.api.common import same_host
+from openvitae.api.common import check_reachable, same_host
 from openvitae.api.deps import AppSettings, BrowserOnly, CurrentUser, DbSession
 from openvitae.api.food import Calories, FoodIn, Grams, Name
 from openvitae.api.planning import _today
@@ -209,6 +209,7 @@ def save_coach_settings(
     body: CoachSettingsIn, user: CurrentUser, db: DbSession, settings: AppSettings
 ) -> CoachSettingsOut:
     """Which model the coach talks to and what it may look at. The key is stored encrypted."""
+    check_reachable(user, body.base_url)
     entry = db.get(CoachSettings, user.id)
     if entry is None:
         entry = CoachSettings(user_id=user.id, provider=body.provider, model=body.model, shared=[])
@@ -437,8 +438,13 @@ async def choose(
     """Whether the coach may look at what it asked for: this once, always (kept in the
     settings), or not, when it answers with what it has. It then goes on, and may stop again
     for another kind."""
-    held = _waiting(request).pop(pending_id, None)
-    if held is None or held.user_id != user.id or held.until < time.monotonic():
+    waiting = _waiting(request)
+    held = waiting.get(pending_id)
+    if held is not None and held.user_id == user.id:  # someone else's stays where it is
+        waiting.pop(pending_id, None)
+    else:
+        held = None
+    if held is None or held.until < time.monotonic():
         raise HTTPException(
             status.HTTP_410_GONE, detail="That question waited too long: ask it again"
         )
