@@ -39,9 +39,10 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Docker image (multi-stage, PUID/PGID, health check) and example Compose file
 - [x] CI workflow: lint, type check, tests, API-type freshness, Docker build; multi-arch publish to GHCR
 - [x] Deployment guide for Synology (Container Manager, reverse proxy, permissions)
-- [ ] First green CI run on GitHub, with the image published to GHCR
+- [x] First green CI run on GitHub, with the image published to GHCR
 - [x] TOTP two-factor authentication, with recovery codes and a password change screen
-- [ ] Deployed to the NAS behind HTTPS and installed on iOS and GrapheneOS
+- [x] Deployed to the NAS behind HTTPS (December 2026)
+- [ ] Installed as an app on iOS and GrapheneOS
 
 ## Phase 1: MVP
 
@@ -137,7 +138,7 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
   - OpenAI-compatible endpoints (local or hosted) and Anthropic's API;
   - encrypted API keys, and a connection test that sends nothing from the log;
   - per-category sharing (profile, training, body and recovery, symptoms, plans and goals; symptoms off by default), and with each answer, what the coach looked up and exactly what that sent the model.
-- [ ] Optional: approve each lookup before it's sent to the model.
+- [x] Approve lookups before they're sent to the model: done as the coach asking first (below).
 - [x] Coach chat with tool calling (More → Coach): the MCP tools, limited to what's shared, up to six rounds of lookups per answer; the conversation is kept until cleared, and the last twelve messages go along with each question.
 - [x] A weekly review generated on a schedule (opt-in on the coach card): from 7:00 on the first day of the week, the coach reviews the week before; it joins the conversation and, if they're set up, the notifications, and is tried again hourly through the week if the model can't be reached.
 - [x] Plan drafting as proposals the user approves (Plan → Draft): the coach gets the last six weeks a week at a time, what's planned in the window and races ahead, and proposes workouts in one form; they're checked (dates in the window, known kinds, strength templates by name, the usual limits), and only those ticked are added, with client ids. Needs training and plans shared with the coach.
@@ -175,7 +176,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Demo data: `openvitae demo` makes a new server's first account and fills it with a few months of made-up runs, rides, workouts with sets, martial arts, body numbers, supplements, meals and goals (`--zip` writes the same as an import file); it goes in through the usual checked import.
 - [ ] A public demo mode (read-only, reset each night).
 - [x] Licence: the GNU AGPL, version 3 or later, with permission to combine openVitae with Garmin's FIT SDK and terms keeping the name for this project (LICENSE, NOTICE); Settings → About links to the source, as the AGPL suggests for web apps.
-- [ ] CONTRIBUTING guide, issue templates, versioning and migration policy.
+- [x] CONTRIBUTING guide, issue and pull request templates, a security policy, a changelog, and the year.month versioning and the migration policy (docs/VERSIONING.md), with `scripts/set-version.sh`, a CI check that a release tag matches the version, and a test that migrations form one line.
+- [ ] The first release (2027.1.0, if it's out in January).
 - [ ] Security review: a first pass is done (automated scans, request and .zip size limits; see Architecture §9); a review by a person is still to come.
 
 ## Later and ideas

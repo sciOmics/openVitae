@@ -192,6 +192,8 @@ sudo docker compose up -d
 
 On older Container Manager versions, the command is `docker-compose` instead of `docker compose`. Database migrations run automatically at startup. A backup is written to `data/backups` before any schema change.
 
+Which image tag to follow (`latest`, a release such as `2027.1`, or `main`), what each kind of release may change, and how to go back to an earlier version are in [Versions and upgrades](VERSIONING.md). What changed is in the [changelog](../CHANGELOG.md).
+
 ## Backups
 
 - Every night at 03:00 (container time zone), a consistent snapshot of the database is written to `data/backups`; the last 14 are kept. To keep them small, they leave out the second-by-second samples of recordings, most of the database's size: after a restore, the server rebuilds them from the original files in `data/files` by itself. The snapshot taken before an upgrade changes the database, and `backup` below, are complete.
