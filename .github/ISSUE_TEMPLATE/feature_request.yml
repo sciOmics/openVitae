@@ -1,0 +1,27 @@
+name: Feature idea
+description: Something openVitae could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you're trying to do
+      description: The training or health question, or the chore, behind the idea. This matters more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: What you picture on screen, if you have something in mind.
+  - type: textarea
+    id: today
+    attributes:
+      label: How you do it today
+      description: In openVitae, another app, a spreadsheet, or not at all.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: The idea doesn't need data to leave the server, or I've said above which outside service it would use and what it would send.

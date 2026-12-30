@@ -1,0 +1,33 @@
+# Changelog
+
+What changed in each release of openVitae, newest first. Versions follow [semantic versioning](https://semver.org); what that promises is in [Versions and upgrades](docs/VERSIONING.md). Anything you have to do when upgrading is at the top of its release, under **Before you upgrade**.
+
+## Unreleased
+
+The first release, 0.1.0, is being prepared. What it holds so far:
+
+### Logging
+
+- Activities by hand or from recordings (FIT, GPX, TCX, and .zip exports), matched with what was logged by hand, with laps, routes drawn without a map service, splits, heart-rate zones, weather and gear.
+- Strength workouts from templates, with an effort for each set and a suggestion for next time; routines followed step by step; sets from a watch's recording.
+- Body measurements, supplements with barcodes, symptoms and a journal, fuel for long sessions.
+- Food: foods, recipes, saved meals, barcodes (Open Food Facts) and USDA search, the same as yesterday, several foods at once, meal photos, and an energy balance against the weight trend.
+- Martial arts: techniques, class plans, rounds, sparring and drilling time, belts with stripes.
+
+### Planning and insights
+
+- A plan with a weekly schedule and template rotation, races with fuel plans and a week-by-week build-up, goals and milestones.
+- Ready to train? on Home: go, easy or rest, from recovery and load, with a suggestion to move a hard session. Heavy legs before a key run are flagged in the plan.
+- Training load and its ratio, recovery against your normal range, running (race predictions, distance, zones, efficiency), strength trends, records, a weekly report and charts of anything against anything.
+
+### Connections
+
+- Garmin Connect: activities, daily numbers (sleep, HRV, resting heart rate, Body Battery and more), shoes, strength sets, training status and race predictions.
+- A coach with the language model you choose (local or hosted), which only sees what you allow and asks first if you say so: questions, notes and photos into records, plan drafts and a weekly review.
+- Notifications through the app itself, ntfy or Apprise; access tokens for scripts and assistants over MCP.
+
+### Running it
+
+- One Docker container for Synology and other hosts, nightly backups, an installable app that works offline at the gym, two-factor sign-in.
+- More than one person on a server: invites, password-reset links, turning accounts off; everyone's data is their own.
+- Export everything, and import an export, a training spreadsheet, or another app's CSV.

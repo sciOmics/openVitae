@@ -5,12 +5,13 @@ from pathlib import Path
 
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 
 from openvitae.backup import create_backup, prune_backups
 from openvitae.config import Settings
 from openvitae.db import create_db_engine
 from openvitae.ids import uuid7
-from openvitae.migrate import upgrade_database
+from openvitae.migrate import alembic_config, upgrade_database
 from openvitae.models import Base
 
 
@@ -20,6 +21,17 @@ def test_migrations_match_the_models(settings: Settings):
         diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
     engine.dispose()
     assert diff == [], "models changed without a migration: run `openvitae makemigrations`"
+
+
+def test_migrations_form_one_line(settings: Settings):
+    """One head and no merge points: every database upgrades through the same steps, in the
+    same order (see CONTRIBUTING, Database changes)."""
+    engine = create_db_engine(settings.db_path)
+    script = ScriptDirectory.from_config(alembic_config(engine))
+    engine.dispose()
+    assert len(script.get_heads()) == 1, "two migrations follow the same one: rebase yours"
+    for revision in script.walk_revisions():
+        assert not revision.is_merge_point, f"{revision.revision} merges branches"
 
 
 def test_upgrade_is_a_no_op_when_current(settings: Settings):
