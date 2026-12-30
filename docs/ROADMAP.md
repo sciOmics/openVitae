@@ -42,7 +42,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] First green CI run on GitHub, with the image published to GHCR
 - [x] TOTP two-factor authentication, with recovery codes and a password change screen
 - [x] Deployed to the NAS behind HTTPS (December 2026)
-- [ ] Installed as an app on iOS and GrapheneOS
+- [x] Installed as an app on iOS (December 2026)
+- [ ] Installed as an app on GrapheneOS
 
 ## Phase 1: MVP
 
