@@ -55,4 +55,6 @@ class Milestone(UUIDPrimaryKey, Timestamps, Base):
     kind: Mapped[str] = mapped_column(String(20))  # rank | membership | achievement | other
     title: Mapped[str] = mapped_column(String(200))
     activity_type: Mapped[str | None] = mapped_column(String(32))
+    # A rank's stripes (or degrees) on its belt: "Blue belt" with 2 stripes.
+    stripes: Mapped[int | None]
     notes: Mapped[str | None] = mapped_column(Text)

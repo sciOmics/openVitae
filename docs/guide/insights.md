@@ -69,6 +69,14 @@ These are rules of thumb, not medical advice: how you feel counts too.
 
 **More → Martial arts** shows your mat time and sessions per week across your martial arts, your ranks (from [milestones](plans-races-and-goals.md#milestones)), and the training since each promotion. Its **Techniques** and **Class plans** buttons open your [technique library](martial-arts.md).
 
+Each discipline's card shows:
+
+- your **rank** with its stripes ("Blue belt · 2 stripes"), since when, and the sessions and mat time since. **Add a stripe** records a new stripe today on the same belt; **New rank** records a new belt. Each is a dated rank milestone, so the ranks before are listed with how long you held them. A rank's **Stripes** (or degrees) can be set in its form;
+- the period's sessions, mat time and time a week, and, from the sessions that say so, the time **sparring** and **drilling** and the **rounds**;
+- the techniques from your library you **covered most**, with how many sessions and the last.
+
+See [what a session covered](martial-arts.md#a-sessions-details) for how sessions record rounds, sparring and drilling.
+
 ## Charts
 
 **More → Charts** draws any measurement or training total over time, side by side: for example your weight with your weekly running distance, or resting heart rate with training load.

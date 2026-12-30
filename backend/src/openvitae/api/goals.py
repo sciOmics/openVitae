@@ -43,6 +43,7 @@ router = APIRouter(tags=["goals"], dependencies=[UserCatalog])
 GoalKind = Literal["metric", "run", "lift", "completion"]
 Direction = Literal["at_most", "at_least"]
 MilestoneKind = Literal["rank", "membership", "achievement", "other"]
+Stripes = Annotated[int, Field(ge=0, le=10, description="A rank's stripes or degrees")]
 Title = Annotated[str, Field(min_length=1, max_length=200)]
 
 # The fields each kind of goal uses; the others are cleared when a goal is saved.
@@ -297,6 +298,7 @@ class MilestoneIn(BaseModel):
     activity_type: ActivityTypeKey | None = Field(
         default=None, description="Count the training of this type since (or during) it"
     )
+    stripes: Stripes | None = None
     notes: Notes | None = None
 
     @model_validator(mode="after")
@@ -312,6 +314,7 @@ class MilestoneUpdate(BaseModel):
     kind: MilestoneKind | None = None
     title: Title | None = None
     activity_type: ActivityTypeKey | None = None
+    stripes: Stripes | None = None
     notes: Notes | None = None
 
 

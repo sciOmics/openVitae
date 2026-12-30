@@ -19,12 +19,13 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useActivityTypes } from "../api/activities";
 import type { DisciplineSummary, MatWeek, Milestone } from "../api/client";
-import { useMilestones } from "../api/goals";
+import { useCreateMilestone, useMilestones } from "../api/goals";
 import { useMartialArts } from "../api/insights";
 import { EChart, type ChartOption } from "../components/charts/EChart";
 import { MilestoneFormModal } from "../components/goals/MilestoneFormModal";
 import { useChartTheme } from "../hooks/useChartTheme";
 import { addDays, formatDayLabel, formatSpan, todayIso } from "../lib/dates";
+import { rankLabel } from "../lib/matSession";
 import { formatHoursMinutes } from "../lib/units";
 
 const RANGES = [
@@ -130,6 +131,7 @@ function DisciplineCard({
   onEditRank: (rank: Milestone) => void;
 }) {
   const current = ranks.find((r) => r.id === summary.rank_milestone_id);
+  const addStripe = useCreateMilestone();
   const earlier = ranks.filter((r) => r.id !== summary.rank_milestone_id && r.date < (summary.promoted_on ?? ""));
   return (
     <Card withBorder padding="sm" aria-label={summary.name} component="section">
@@ -149,11 +151,31 @@ function DisciplineCard({
             c="var(--mantine-color-text)"
             onClick={() => current && onEditRank(current)}
           >
-            {summary.rank}
+            {rankLabel(summary.rank, summary.stripes)}
           </Anchor>
-          <Text size="sm" c="dimmed">
-            Since {formatDayLabel(summary.promoted_on)} · {formatSpan(summary.promoted_on)}
-          </Text>
+          <Group gap="xs" wrap="nowrap">
+            <Text size="sm" c="dimmed">
+              Since {formatDayLabel(summary.promoted_on)} · {formatSpan(summary.promoted_on)}
+            </Text>
+            {current && (
+              <Button
+                variant="subtle"
+                size="compact-xs"
+                loading={addStripe.isPending}
+                onClick={() =>
+                  addStripe.mutate({
+                    date: todayIso(),
+                    kind: "rank",
+                    title: current.title,
+                    activity_type: current.activity_type,
+                    stripes: (current.stripes ?? 0) + 1,
+                  })
+                }
+              >
+                Add a stripe
+              </Button>
+            )}
+          </Group>
           <Text size="sm">
             {sessionCount(summary.sessions_since_promotion ?? 0)} ·{" "}
             {formatHoursMinutes(summary.mat_s_since_promotion ?? 0)} on the mat since
@@ -168,7 +190,27 @@ function DisciplineCard({
         <Tile label="Sessions" value={String(summary.sessions)} />
         <Tile label="Mat time" value={formatHoursMinutes(summary.mat_s)} />
         <Tile label="A week" value={formatHoursMinutes(summary.mat_s / Math.max(weekCount, 1))} />
+        {summary.sparring_s > 0 && <Tile label="Sparring" value={formatHoursMinutes(summary.sparring_s)} />}
+        {summary.drilling_s > 0 && <Tile label="Drilling" value={formatHoursMinutes(summary.drilling_s)} />}
+        {summary.rounds > 0 && <Tile label="Rounds" value={String(summary.rounds)} />}
       </SimpleGrid>
+      {summary.techniques.length > 0 && (
+        <Stack gap={2} mt="sm">
+          <Text size="xs" c="dimmed">
+            Covered most
+          </Text>
+          {summary.techniques.map((technique) => (
+            <Group key={technique.technique_id} justify="space-between" wrap="nowrap" gap="xs">
+              <Anchor component={Link} to={`/martial-arts/techniques/${technique.technique_id}`} size="sm" truncate>
+                {technique.name}
+              </Anchor>
+              <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
+                {technique.sessions}× · {formatDayLabel(technique.last)}
+              </Text>
+            </Group>
+          ))}
+        </Stack>
+      )}
       {summary.untimed_sessions > 0 && (
         <Text size="xs" c="dimmed" mt={4}>
           {sessionCount(summary.untimed_sessions)} without a time {summary.untimed_sessions === 1 ? "isn't" : "aren't"}{" "}
@@ -183,7 +225,7 @@ function DisciplineCard({
           {earlier.map((rank) => (
             <Group key={rank.id} justify="space-between" wrap="nowrap" gap="xs">
               <Anchor component="button" type="button" size="sm" onClick={() => onEditRank(rank)}>
-                {rank.title}
+                {rankLabel(rank.title, rank.stripes)}
               </Anchor>
               <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
                 {formatDayLabel(rank.date)}

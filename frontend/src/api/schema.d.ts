@@ -3452,6 +3452,8 @@ export interface components {
             last_session: string | null;
             /** Rank */
             rank: string | null;
+            /** Stripes */
+            stripes: number | null;
             /** Rank Milestone Id */
             rank_milestone_id: string | null;
             /** Promoted On */
@@ -3462,6 +3464,14 @@ export interface components {
             sessions_since_promotion: number | null;
             /** Mat S Since Promotion */
             mat_s_since_promotion: number | null;
+            /** Sparring S */
+            sparring_s: number;
+            /** Drilling S */
+            drilling_s: number;
+            /** Rounds */
+            rounds: number;
+            /** Techniques */
+            techniques: components["schemas"]["TechniqueCount"][];
         };
         /** DistanceRecords */
         DistanceRecords: {
@@ -4771,6 +4781,10 @@ export interface components {
             by_discipline: {
                 [key: string]: number;
             };
+            /** Sparring S */
+            sparring_s: number;
+            /** Drilling S */
+            drilling_s: number;
         };
         /** MaxHeartRate */
         MaxHeartRate: {
@@ -5040,6 +5054,8 @@ export interface components {
              * @description Count the training of this type since (or during) it
              */
             activity_type?: string | null;
+            /** Stripes */
+            stripes?: number | null;
             /** Notes */
             notes?: string | null;
         };
@@ -5065,6 +5081,8 @@ export interface components {
              * @description Count the training of this type since (or during) it
              */
             activity_type: string | null;
+            /** Stripes */
+            stripes: number | null;
             /** Notes */
             notes: string | null;
             /**
@@ -5091,6 +5109,8 @@ export interface components {
             title?: string | null;
             /** Activity Type */
             activity_type?: string | null;
+            /** Stripes */
+            stripes?: number | null;
             /** Notes */
             notes?: string | null;
         };
@@ -6934,6 +6954,23 @@ export interface components {
             carbs_g: number | null;
             /** Fat G */
             fat_g: number | null;
+        };
+        /** TechniqueCount */
+        TechniqueCount: {
+            /**
+             * Technique Id
+             * Format: uuid
+             */
+            technique_id: string;
+            /** Name */
+            name: string;
+            /** Sessions */
+            sessions: number;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
         };
         /** TechniqueDetail */
         TechniqueDetail: {
