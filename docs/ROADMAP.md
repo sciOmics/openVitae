@@ -176,8 +176,8 @@ Phases 3–5 are independent and can be reordered. The MCP server (Phase 4) is s
 - [x] Demo data: `openvitae demo` makes a new server's first account and fills it with a few months of made-up runs, rides, workouts with sets, martial arts, body numbers, supplements, meals and goals (`--zip` writes the same as an import file); it goes in through the usual checked import.
 - [ ] A public demo mode (read-only, reset each night).
 - [x] Licence: the GNU AGPL, version 3 or later, with permission to combine openVitae with Garmin's FIT SDK and terms keeping the name for this project (LICENSE, NOTICE); Settings → About links to the source, as the AGPL suggests for web apps.
-- [x] CONTRIBUTING guide, issue and pull request templates, a security policy, a changelog, and the versioning and migration policy (docs/VERSIONING.md), with `scripts/set-version.sh`, a CI check that a release tag matches the version, and a test that migrations form one line.
-- [ ] The first release, 0.1.0.
+- [x] CONTRIBUTING guide, issue and pull request templates, a security policy, a changelog, and the year.month versioning and the migration policy (docs/VERSIONING.md), with `scripts/set-version.sh`, a CI check that a release tag matches the version, and a test that migrations form one line.
+- [ ] The first release (2027.1.0, if it's out in January).
 - [ ] Security review: a first pass is done (automated scans, request and .zip size limits; see Architecture §9); a review by a person is still to come.
 
 ## Later and ideas

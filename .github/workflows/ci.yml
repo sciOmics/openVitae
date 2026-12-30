@@ -147,7 +147,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/sciomics/openvitae
-          # main: the newest merge. A release tag v0.5.0: 0.5.0, 0.5 and latest (docs/VERSIONING.md).
+          # main: the newest merge. A release tag v2027.3.0: 2027.3.0, 2027.3 and latest (docs/VERSIONING.md).
           flavor: latest=false
           tags: |
             type=ref,event=branch
