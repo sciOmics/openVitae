@@ -20,9 +20,10 @@ export function BottomSheet({
       onClose={onClose}
       title={title}
       position="bottom"
-      size="auto"
       styles={{
         content: {
+          // As tall as what's in it, up to most of the screen.
+          height: "auto",
           maxHeight: "92dvh",
           borderTopLeftRadius: "var(--mantine-radius-lg)",
           borderTopRightRadius: "var(--mantine-radius-lg)",
