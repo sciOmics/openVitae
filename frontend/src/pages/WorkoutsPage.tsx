@@ -20,7 +20,8 @@ import type { WorkoutTemplate } from "../api/client";
 import { useTemplates } from "../api/strength";
 import { useStartWorkout } from "../hooks/useStartWorkout";
 import { formatDayLabel } from "../lib/dates";
-import { emptyDraft, loadDraft, saveDraft } from "../lib/workoutDraft";
+import { CancelWorkoutSheet } from "../components/strength/CancelWorkoutSheet";
+import { clearDraft, emptyDraft, loadDraft, saveDraft } from "../lib/workoutDraft";
 
 function TemplateCard({
   template,
@@ -78,7 +79,8 @@ function TemplateCard({
 export function WorkoutsPage() {
   const templates = useTemplates();
   const navigate = useNavigate();
-  const [inProgress] = useState(() => loadDraft("new"));
+  const [inProgress, setInProgress] = useState(() => loadDraft("new"));
+  const [cancelling, setCancelling] = useState(false);
   const { start, starting } = useStartWorkout();
 
   function startEmpty() {
@@ -115,11 +117,28 @@ export function WorkoutsPage() {
                   minute: "2-digit",
                 })}
               </Text>
-              <Button size="xs" component={Link} to="/workouts/session">
-                Resume
-              </Button>
+              <Group gap="xs">
+                <Button size="xs" variant="default" onClick={() => setCancelling(true)}>
+                  Cancel
+                </Button>
+                <Button size="xs" component={Link} to="/workouts/session">
+                  Resume
+                </Button>
+              </Group>
             </Group>
           </Alert>
+        )}
+        {inProgress && (
+          <CancelWorkoutSheet
+            draft={inProgress}
+            opened={cancelling}
+            onClose={() => setCancelling(false)}
+            onConfirm={() => {
+              clearDraft("new");
+              setCancelling(false);
+              setInProgress(null);
+            }}
+          />
         )}
 
         {templates.isPending && (
@@ -164,7 +183,7 @@ export function WorkoutsPage() {
         </Group>
         {inProgress && (
           <Text size="xs" c="dimmed">
-            Finish or discard the workout in progress to start another.
+            Finish or cancel the workout in progress to start another.
           </Text>
         )}
       </Stack>

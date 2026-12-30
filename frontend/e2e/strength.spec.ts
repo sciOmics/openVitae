@@ -190,10 +190,16 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   // Last time's weight done again: a step up is a tap away.
   await page.getByRole("button", { name: "Add 5 lb to the set left" }).click();
   await expect(setLine(page, "Dumbbell shoulder press", 1).getByLabel("lb each")).toHaveValue("35");
-  await page.getByRole("button", { name: "Discard" }).click();
-  const confirm = page.getByRole("alert").filter({ hasText: "Discard this workout?" });
-  await confirm.getByRole("button", { name: "Discard" }).click();
+  // Cancelled from the top of the screen: asked first, and nothing is saved.
+  await page.getByRole("main").getByRole("button", { name: "Cancel workout" }).click();
+  const confirm = page.getByRole("dialog", { name: "Cancel Upper A?" });
+  await expect(confirm).toContainText("Nothing is saved.");
+  await confirm.getByRole("button", { name: "Keep going" }).click();
+  await expectNoModal(page);
+  await page.getByRole("main").getByRole("button", { name: "Cancel workout" }).click();
+  await confirm.getByRole("button", { name: "Cancel workout" }).click();
   await expect(page.getByRole("heading", { name: "Workouts" })).toBeVisible();
+  await expect(page.getByText("Workout in progress")).toHaveCount(0);
 
   await openTab(page, "Activities");
   await expect(page.getByRole("link", { name: /^Upper A/ })).toContainText("3 sets");
