@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/sciOmics/openVitae/security/advisories/new
+    about: Privately, so it can be fixed before anyone else learns of it.
+  - name: User guide
+    url: https://github.com/sciOmics/openVitae/blob/main/docs/guide/README.md
+    about: How to use openVitae, with screenshots.
+  - name: Installing and updating
+    url: https://github.com/sciOmics/openVitae/blob/main/docs/DEPLOYMENT.md
+    about: Synology and other Docker hosts, updating, backups and troubleshooting.

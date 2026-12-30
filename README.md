@@ -6,8 +6,10 @@ A self-hosted health and fitness tracker for people who train across disciplines
 
 - [User guide](docs/guide/README.md): using openVitae day to day, with screenshots
 - [Deploying](docs/DEPLOYMENT.md): on a Synology NAS or any Docker host
+- [Versions and upgrades](docs/VERSIONING.md) and the [changelog](CHANGELOG.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md) and [reporting a security problem](SECURITY.md)
 
 ## Bringing in your data
 
@@ -59,7 +61,7 @@ pnpm dev
 | Remake the user guide's screenshots | `cd frontend && DOCS_SCREENSHOTS=1 pnpm e2e --project=chromium e2e/docs-screenshots.spec.ts` |
 | Build the Docker image | `docker build -t openvitae:dev .` |
 
-Never commit personal data such as spreadsheets, exports or notes. The `.gitignore` blocks common cases.
+Never commit personal data such as spreadsheets, exports or notes. The `.gitignore` blocks common cases. How to make a change, the rules for database changes, and how releases are made are in [CONTRIBUTING](CONTRIBUTING.md).
 
 ### End-to-end tests
 
