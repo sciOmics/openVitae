@@ -9,8 +9,8 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* Mantine itself makes the footer taller by the home bar and pads it out. */
 .mantine-AppShell-footer {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
@@ -21,6 +21,10 @@
 
 .mantine-AppShell-main {
   padding-right: calc(var(--app-shell-padding) + env(safe-area-inset-right, 0px));
+  /* The footer's offset leaves out the home bar Mantine adds below it: room for that too. */
+  padding-bottom: calc(
+    var(--app-shell-footer-offset, 0rem) + var(--app-shell-padding) + env(safe-area-inset-bottom, 0px)
+  );
 }
 
 /*
@@ -335,6 +339,12 @@ body {
 /* The phone tab bar's pill slides to the tab that's open (AppLayout.tsx). */
 .ov-tabs {
   position: relative;
+}
+/* Each tab's icon and name sit in the middle of the bar. */
+.ov-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .ov-tab-pill {
   position: absolute;
