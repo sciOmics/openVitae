@@ -6041,6 +6041,8 @@ export interface components {
             discipline_colors: boolean;
             /** Hidden Features */
             hidden_features: ("plan" | "running" | "races" | "martial_arts" | "gear" | "fuel" | "food" | "supplements" | "journal" | "goals" | "coach" | "garmin")[];
+            /** Hidden Metrics */
+            hidden_metrics: string[];
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -6082,6 +6084,8 @@ export interface components {
             discipline_colors?: boolean | null;
             /** Hidden Features */
             hidden_features?: ("plan" | "running" | "races" | "martial_arts" | "gear" | "fuel" | "food" | "supplements" | "journal" | "goals" | "coach" | "garmin")[] | null;
+            /** Hidden Metrics */
+            hidden_metrics?: string[] | null;
         };
         /** ProposedActivity */
         ProposedActivity: {

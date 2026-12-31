@@ -1,5 +1,9 @@
+from typing import get_args
+
 import pytest
 from fastapi.testclient import TestClient
+
+from openvitae.api.profile import Feature
 
 from .conftest import OWNER
 from .test_activities import create
@@ -106,6 +110,13 @@ def test_profile_defaults_and_updates(owner_client: TestClient):
     ).json()
     assert hidden["hidden_features"] == ["food", "garmin"]
 
+    # Measurements turned off, likewise, own ones included.
+    assert profile["hidden_metrics"] == []
+    hidden = owner_client.patch(
+        "/api/v1/profile", json={"hidden_metrics": ["waist", "body_fat", "waist", "my_grip"]}
+    ).json()
+    assert hidden["hidden_metrics"] == ["body_fat", "my_grip", "waist"]
+
 
 @pytest.mark.parametrize(
     "fields",
@@ -119,6 +130,8 @@ def test_profile_defaults_and_updates(owner_client: TestClient):
         {"theme": "neon"},
         {"theme": None},
         {"hidden_features": ["home"]},
+        {"hidden_metrics": ["Waist size"]},
+        {"hidden_metrics": None},
     ],
 )
 def test_profile_rejects_bad_values(owner_client: TestClient, fields):
@@ -132,6 +145,32 @@ def test_setup_creates_the_profile_in_the_browsers_time_zone(client: TestClient)
     )
     assert response.status_code == 201
     assert client.get("/api/v1/profile").json()["timezone"] == "America/Halifax"
+
+
+def test_a_new_account_starts_with_a_few_things_shown(client: TestClient):
+    assert client.post("/api/v1/auth/setup", json=OWNER).status_code == 201
+    profile = client.get("/api/v1/profile").json()
+    shown = set(get_args(Feature)) - set(profile["hidden_features"])
+    assert shown == {"running", "food", "goals"}
+    assert profile["hidden_metrics"] == ["body_fat", "waist"]
+
+
+def test_an_account_without_a_profile_yet_keeps_everything(settings):
+    """Accounts from before profiles (and the demo) get one with nothing hidden."""
+    from sqlalchemy.orm import Session
+
+    from openvitae.api.profile import get_profile
+    from openvitae.db import create_db_engine
+    from openvitae.models import User
+
+    engine = create_db_engine(settings.db_path)
+    with Session(engine) as db:
+        user = User(username="old", display_name="Old", password_hash="x")
+        db.add(user)
+        db.commit()
+        profile = get_profile(db, user)
+        assert (profile.hidden_features, profile.hidden_metrics) == ([], [])
+    engine.dispose()
 
 
 def test_get_profile_survives_a_concurrent_create(settings):

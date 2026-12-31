@@ -8,7 +8,8 @@ The **Body** tab keeps your weigh-ins and every other measurement: body fat, wai
 
 - **Weigh-in** at the top logs today's weight, and body fat if your scale shows it, in one go.
 - **Add reading** logs anything else, with its date and a note.
-- The chips switch between measurements, and the ranges below them (1M to All) between time spans.
+- The chips switch between measurements, and the ranges below them (1M to All) between time spans. Measurements a watch usually records (resting heart rate, heart rate variability, sleep, steps and the like) get a chip once there are readings.
+- The button at the end of the chips chooses the measurements you track. One you untick leaves Body, Home, Charts and Goals, and isn't offered for logging; its readings are kept, and ticking it again brings them back. Without body fat, the weigh-in asks for weight alone; without body weight, Home has no weigh-in button. The same list is in Settings → Screens.
 - Tap a reading in the list to correct or delete it. The list starts with the newest 20; **Show more** adds older ones.
 
 Weigh-ins and readings made without a connection are kept on the phone and sent once there's one; see [Without a connection](getting-started.md#without-a-connection).

@@ -39,7 +39,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     description: "Light or dark, theme, colours",
     icon: IconPalette,
   },
-  { key: "screens", label: "Screens", description: "Show or hide parts of the app", icon: IconEye },
+  { key: "screens", label: "Screens", description: "Show or hide parts of the app and measurements", icon: IconEye },
   {
     key: "catalog",
     label: "Your own types and measurements",
