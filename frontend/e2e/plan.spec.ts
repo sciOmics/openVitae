@@ -64,7 +64,8 @@ test("races, planning workouts, logging one from the plan, and the plan on Home"
   ]);
 
   // An easy run today, added with the day's own button, then logged from the plan.
-  await page.getByRole("button", { name: `Plan a workout on ${dayLabel(localDate(0))}` }).click();
+  // Exactly: "Jan 1" is also the start of "Jan 15".
+  await page.getByRole("button", { name: `Plan a workout on ${dayLabel(localDate(0))}`, exact: true }).click();
   await expect(planForm.getByLabel("Date")).toHaveValue(localDate(0));
   await planForm.getByLabel("Title").fill("Easy run");
   await planForm.getByLabel("Distance (km)").fill("5");
