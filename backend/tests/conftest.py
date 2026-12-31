@@ -73,4 +73,7 @@ def owner_client(client: TestClient) -> TestClient:
     """A client that has completed first-run setup and is signed in as the owner."""
     response = client.post("/api/v1/auth/setup", json=OWNER)
     assert response.status_code == 201, response.text
+    # A new account starts with only a few parts shown; the tests start from all of them.
+    response = client.patch("/api/v1/profile", json={"hidden_features": [], "hidden_metrics": []})
+    assert response.status_code == 200, response.text
     return client

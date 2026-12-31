@@ -11,6 +11,7 @@ import { ChangePasswordCard } from "../components/settings/ChangePasswordCard";
 import { CoachCard } from "../components/settings/CoachCard";
 import { DataCard } from "../components/settings/DataCard";
 import { FeaturesCard } from "../components/settings/FeaturesCard";
+import { MetricsCard } from "../components/settings/MetricsCard";
 import { GarminCard } from "../components/settings/GarminCard";
 import { NotificationsCard } from "../components/settings/NotificationsCard";
 import { OwnCatalogCard } from "../components/settings/OwnCatalogCard";
@@ -25,7 +26,12 @@ import { useFeatures } from "../lib/features";
 const CONTENT: Record<string, () => ReactNode> = {
   profile: () => <ProfileCard />,
   appearance: () => <AppearanceCard />,
-  screens: () => <FeaturesCard />,
+  screens: () => (
+    <>
+      <FeaturesCard />
+      <MetricsCard />
+    </>
+  ),
   catalog: () => <OwnCatalogCard />,
   notifications: () => <NotificationsCard />,
   garmin: () => <GarminCard />,

@@ -45,8 +45,9 @@ export async function createOwner(request: APIRequestContext): Promise<void> {
     timezone: TIME_ZONE,
   };
   await call(request, "POST", "/api/v1/auth/setup", body);
-  // Straight to the app, past the welcome steps (the sign-in test goes through them).
-  await call(request, "PATCH", "/api/v1/profile", { onboarded: true });
+  // Straight to the app, past the welcome steps (the sign-in test goes through them), with
+  // every part of it shown rather than a new account's few.
+  await call(request, "PATCH", "/api/v1/profile", { onboarded: true, hidden_features: [], hidden_metrics: [] });
 }
 
 /** Uploads a recording as the import dialog would. */

@@ -76,3 +76,11 @@ export function formatMetric(value: number, display: MetricDisplay): string {
 export function bmi(weightKg: number, heightM: number): number {
   return weightKg / (heightM * heightM);
 }
+
+/** Measurements by kind, for pickers and lists. */
+export const METRIC_GROUPS = [
+  { key: "body", label: "Body" },
+  { key: "heart", label: "Heart" },
+  { key: "sleep", label: "Sleep" },
+  { key: "other", label: "Other" },
+] as const;

@@ -22,6 +22,7 @@ import { todayIso } from "../../lib/dates";
 import { describeTarget, GOAL_KINDS } from "../../lib/goals";
 import { metricDisplay } from "../../lib/metrics";
 import { RACE_DISTANCES } from "../../lib/planning";
+import { useShownMetrics } from "../../lib/shownMetrics";
 import {
   formatDuration,
   kgToUnit,
@@ -93,6 +94,7 @@ function GoalForm({
   onDone: () => void;
 }) {
   const units = useUnits();
+  const { shown } = useShownMetrics();
   const create = useCreateGoal();
   const update = useUpdateGoal();
   const remove = useDeleteGoal();
@@ -112,7 +114,8 @@ function GoalForm({
     initialValues: {
       kind: goal?.kind ?? "metric",
       title: goal?.title ?? "",
-      metric: goal?.metric ?? "body_weight",
+      // Body weight comes first, unless it's turned off.
+      metric: goal?.metric ?? metrics.find((m) => shown(m.key) && !m.archived)?.key ?? "body_weight",
       direction: goal?.direction ?? "at_most",
       target: targetShown(),
       distance: goal?.distance_m != null ? roundTo(metresToUnit(goal.distance_m, units.distance), 2) : "",
@@ -147,7 +150,10 @@ function GoalForm({
   });
   const values = form.values;
   const error = create.error ?? update.error ?? remove.error;
-  const metricOptions = metrics.map((m) => ({ value: m.key, label: m.name }));
+  // Measurements turned off aren't offered, unless the goal already tracks one.
+  const metricOptions = metrics
+    .filter((m) => shown(m.key) || m.key === values.metric)
+    .map((m) => ({ value: m.key, label: m.name }));
   const display = values.metric ? metricDisplay(values.metric, units.mass) : null;
   const liftable = exercises
     .filter((e) => e.load === "weight" && (!e.archived || e.id === values.exercise_id))

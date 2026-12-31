@@ -20,12 +20,14 @@ export function localDate(days = 0, now: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** How the app names a day in labels, e.g. "Fri, Oct 9" (the tests' browser is en-US). */
+/** How the app names a day in labels, e.g. "Fri, Oct 9", with the year when it isn't this
+ * one, e.g. "Wed, Dec 30, 2026" (the tests' browser is en-US). */
 export function dayLabel(iso: string): string {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
+    year: iso.slice(0, 4) === localDate(0).slice(0, 4) ? undefined : "numeric",
     timeZone: "UTC",
   });
 }

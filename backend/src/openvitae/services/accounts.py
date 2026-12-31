@@ -154,7 +154,7 @@ def new_account(
     )
     db.add(user)
     db.flush()
-    db.add(new_profile(user, timezone))
+    db.add(new_profile(user, timezone, starter=True))
     add_starter_exercises(db, user)
     return user
 

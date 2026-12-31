@@ -109,6 +109,12 @@ def test_only_the_owner_sees_and_manages_people(owner_client: TestClient):
     assert response.status_code == 409
 
 
+def test_someone_invited_starts_with_a_few_things_shown(owner_client: TestClient):
+    profile = join(owner_client).get("/api/v1/profile").json()
+    assert "garmin" in profile["hidden_features"] and "food" not in profile["hidden_features"]
+    assert profile["hidden_metrics"] == ["body_fat", "waist"]
+
+
 def test_an_invite_can_be_withdrawn(owner_client: TestClient):
     token = invite(owner_client)
     link_id = owner_client.get("/api/v1/people/links").json()[0]["id"]

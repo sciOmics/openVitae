@@ -6,6 +6,7 @@ import { useMeasurementSummary, useMetrics } from "../../api/measurements";
 import { useUnits } from "../../hooks/useUnits";
 import { formatDayLabel, todayIso } from "../../lib/dates";
 import { formatDisplayValue, formatMetric, metricDisplay } from "../../lib/metrics";
+import { useShownMetrics } from "../../lib/shownMetrics";
 import type { MassUnit } from "../../lib/units";
 
 /** The trend's move over 30 days, with an arrow; coloured only where up or down is better. */
@@ -40,7 +41,9 @@ export function BodyTodayCard() {
   const units = useUnits();
   const summary = useMeasurementSummary();
   const metrics = useMetrics();
-  if (!summary.data?.length || !metrics.data) return null;
+  const { shown } = useShownMetrics();
+  const rows = summary.data?.filter((s) => shown(s.metric)) ?? [];
+  if (!rows.length || !metrics.data) return null;
   const today = todayIso();
 
   return (
@@ -52,7 +55,7 @@ export function BodyTodayCard() {
         </Anchor>
       </Group>
       <SimpleGrid cols={2} spacing="xs">
-        {summary.data.map((latest) => {
+        {rows.map((latest) => {
           const metric = metrics.data.find((m) => m.key === latest.metric);
           if (!metric) return null;
           const display = metricDisplay(metric.key, units.mass);

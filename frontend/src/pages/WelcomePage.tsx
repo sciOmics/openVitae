@@ -216,8 +216,9 @@ function Welcome({ profile }: { profile: Profile }) {
         {step === 1 && (
           <Stack gap="sm">
             <Text size="sm" c="dimmed">
-              Leave out what you don't track: it stays out of the menus and Home. Settings can
-              bring any of it back.
+              Workouts, activities and your weight are always here. Pick what else you track, and
+              start small if you like: Settings → Screens turns more on at any time, along with
+              measurements such as body fat and waist.
             </Text>
             <Chip.Group multiple value={shown} onChange={setShown}>
               <Group gap="xs">
