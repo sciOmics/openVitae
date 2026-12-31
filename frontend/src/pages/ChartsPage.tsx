@@ -59,13 +59,8 @@ import {
 } from "../lib/charts";
 import { formatDayLabel, todayIso } from "../lib/dates";
 import { dayTime } from "../lib/insights";
-
-const METRIC_GROUPS = [
-  { key: "body", label: "Body" },
-  { key: "heart", label: "Heart" },
-  { key: "sleep", label: "Sleep" },
-  { key: "other", label: "Other" },
-] as const;
+import { METRIC_GROUPS } from "../lib/metrics";
+import { useShownMetrics } from "../lib/shownMetrics";
 
 /** A series ready to draw: its data, how to show its values, and its colour slot. */
 type Drawn = { index: number; data: ChartSeries; display: Display };
@@ -335,6 +330,7 @@ export function ChartsPage() {
   const chartId = params.get("chart");
   const units = useUnits();
   const metrics = useMetrics();
+  const { shown } = useShownMetrics();
   const types = useActivityTypes();
   const saved = useSavedCharts();
   const create = useCreateChart();
@@ -370,7 +366,12 @@ export function ChartsPage() {
     ...METRIC_GROUPS.map((group) => ({
       group: group.label,
       items: (metrics.data ?? [])
-        .filter((m) => m.category === group.key && !m.archived)
+        // A measurement turned off stays offered on a chart that already draws it.
+        .filter(
+          (m) =>
+            m.category === group.key &&
+            ((!m.archived && shown(m.key)) || spec.series.includes(`measurement:${m.key}`)),
+        )
         .map((m) => ({ value: `measurement:${m.key}`, label: m.name })),
     })).filter((group) => group.items.length > 0),
     { group: "Training", items: MEASURES.map((m) => ({ value: `training:${m.value}`, label: m.label })) },

@@ -47,3 +47,6 @@ class Profile(Timestamps, Base):
     # left out and their background work stops; their data is kept. Hidden ones are listed, so
     # a new part of the app shows by default.
     hidden_features: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    # Measurements turned off (metric keys): they aren't offered for logging, charts or goals,
+    # and don't show on Body or Home; their readings are kept.
+    hidden_metrics: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")

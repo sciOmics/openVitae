@@ -27,6 +27,7 @@ import { addDays, formatDayLabel, nowTime, todayIso } from "../../lib/dates";
 import { useFeatures } from "../../lib/features";
 import { mealNow } from "../../lib/food";
 import { metricDisplay, formatDisplayValue } from "../../lib/metrics";
+import { useShownMetrics } from "../../lib/shownMetrics";
 import { parseDuration, unitToMetres } from "../../lib/units";
 import { loadDraft } from "../../lib/workoutDraft";
 import { RpePicker } from "../activities/RpePicker";
@@ -65,10 +66,11 @@ function QuickButton({ icon, label, onClick }: { icon: ReactNode; label: string;
  * journal note, an activity. */
 export function QuickLog() {
   const { on } = useFeatures();
+  const metrics = useShownMetrics();
   const [open, setOpen] = useState<Sheet | null>(null);
   const close = () => setOpen(null);
   const buttons: { sheet: Sheet; label: string; icon: ReactNode; shown: boolean }[] = [
-    { sheet: "weigh-in", label: "Weigh-in", icon: <IconScale size={22} />, shown: true },
+    { sheet: "weigh-in", label: "Weigh-in", icon: <IconScale size={22} />, shown: metrics.shown("body_weight") },
     { sheet: "food", label: "Food", icon: <IconToolsKitchen2 size={22} />, shown: on("food") },
     { sheet: "journal", label: "Journal", icon: <IconNotebook size={22} />, shown: on("journal") },
     { sheet: "activity", label: "Activity", icon: <IconRun size={22} />, shown: true },
@@ -106,6 +108,8 @@ function WeighIn({ onDone }: { onDone: () => void }) {
   const summary = useMeasurementSummary();
   const weight = metricDisplay("body_weight", units.mass);
   const last = summary.data?.find((m) => m.metric === "body_weight");
+  // Body fat only while it's tracked.
+  const withFat = useShownMetrics().shown("body_fat");
   const form = useForm({
     mode: "controlled",
     initialValues: { weight: "" as number | string, bodyFat: "" as number | string },
@@ -142,7 +146,7 @@ function WeighIn({ onDone }: { onDone: () => void }) {
     <form onSubmit={form.onSubmit(save)}>
       <Stack>
         {create.isError && <Alert color="red">{create.error.message}</Alert>}
-        <SimpleGrid cols={2}>
+        <SimpleGrid cols={withFat ? 2 : 1}>
           <NumberInput
             label={`Weight (${weight.unit})`}
             decimalScale={1}
@@ -151,7 +155,9 @@ function WeighIn({ onDone }: { onDone: () => void }) {
             data-autofocus
             {...form.getInputProps("weight")}
           />
-          <NumberInput label="Body fat (%)" decimalScale={1} inputMode="decimal" hideControls {...form.getInputProps("bodyFat")} />
+          {withFat && (
+            <NumberInput label="Body fat (%)" decimalScale={1} inputMode="decimal" hideControls {...form.getInputProps("bodyFat")} />
+          )}
         </SimpleGrid>
         {last && (
           <Text size="sm" c="dimmed">

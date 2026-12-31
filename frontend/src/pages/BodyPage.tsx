@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Alert,
   Button,
   Card,
@@ -19,7 +20,7 @@ import {
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { notifications } from "@mantine/notifications";
-import { IconPlus } from "@tabler/icons-react";
+import { IconAdjustmentsHorizontal, IconPlus } from "@tabler/icons-react";
 import { useState } from "react";
 import type { Metric, SeriesPoint } from "../api/client";
 import { useGoals } from "../api/goals";
@@ -32,10 +33,13 @@ import {
 import { useProfile } from "../api/profile";
 import { MetricChart } from "../components/body/MetricChart";
 import { MetricSummary } from "../components/body/MetricSummary";
+import { MetricChoices } from "../components/body/MetricChoices";
 import { AddReadingModal, EditReadingModal } from "../components/body/ReadingModals";
+import { BottomSheet } from "../components/BottomSheet";
 import { useUnits } from "../hooks/useUnits";
 import { addDays, formatDayLabel, nowTime, todayIso } from "../lib/dates";
 import { formatMetric, metricDisplay } from "../lib/metrics";
+import { offeredMetrics, useShownMetrics } from "../lib/shownMetrics";
 import type { MassUnit } from "../lib/units";
 
 const RANGES = [
@@ -46,8 +50,9 @@ const RANGES = [
   { value: "all", label: "All" },
 ];
 
-/** Weight and body fat from one step on the scale, saved together. */
-function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
+/** Weight and body fat from one step on the scale, saved together (either one alone, when
+ * the other is turned off). */
+function WeighInCard({ weightUnit, withWeight, withFat }: { weightUnit: MassUnit; withWeight: boolean; withFat: boolean }) {
   const create = useLogMeasurements();
   const weight = metricDisplay("body_weight", weightUnit);
   const form = useForm({
@@ -55,7 +60,12 @@ function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
     initialValues: { weight: "" as number | string, bodyFat: "" as number | string, date: todayIso() },
     validate: {
       weight: (value, values) =>
-        value === "" && values.bodyFat === "" ? "Enter weight, body fat or both" : null,
+        withWeight && value === "" && values.bodyFat === ""
+          ? withFat
+            ? "Enter weight, body fat or both"
+            : "Enter your weight"
+          : null,
+      bodyFat: (value) => (!withWeight && value === "" ? "Enter your body fat" : null),
     },
   });
 
@@ -99,25 +109,29 @@ function WeighInCard({ weightUnit }: { weightUnit: MassUnit }) {
           {create.isError && <Alert color="red">{create.error.message}</Alert>}
           {/* On a phone the date gets a row of its own: a third of the width is too narrow. */}
           <Grid gap="xs">
-            <Grid.Col span={{ base: 6, xs: 4 }}>
-              <NumberInput
-                label={`Weight (${weight.unit})`}
-                decimalScale={1}
-                inputMode="decimal"
-                hideControls
-                {...form.getInputProps("weight")}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 6, xs: 4 }}>
-              <NumberInput
-                label="Body fat (%)"
-                decimalScale={1}
-                inputMode="decimal"
-                hideControls
-                {...form.getInputProps("bodyFat")}
-              />
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, xs: 4 }}>
+            {withWeight && (
+              <Grid.Col span={{ base: withFat ? 6 : 12, xs: withFat ? 4 : 6 }}>
+                <NumberInput
+                  label={`Weight (${weight.unit})`}
+                  decimalScale={1}
+                  inputMode="decimal"
+                  hideControls
+                  {...form.getInputProps("weight")}
+                />
+              </Grid.Col>
+            )}
+            {withFat && (
+              <Grid.Col span={{ base: withWeight ? 6 : 12, xs: withWeight ? 4 : 6 }}>
+                <NumberInput
+                  label="Body fat (%)"
+                  decimalScale={1}
+                  inputMode="decimal"
+                  hideControls
+                  {...form.getInputProps("bodyFat")}
+                />
+              </Grid.Col>
+            )}
+            <Grid.Col span={{ base: 12, xs: withWeight && withFat ? 4 : 6 }}>
               <TextInput label="Date" type="date" {...form.getInputProps("date")} />
             </Grid.Col>
           </Grid>
@@ -208,13 +222,21 @@ export function BodyPage() {
   const units = useUnits();
   const profile = useProfile();
   const metrics = useMetrics();
-  const [metricKey, setMetricKey] = useState("body_weight");
+  const { shown } = useShownMetrics();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const [range, setRange] = useState("91");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<SeriesPoint | null>(null);
-  const series = useMeasurementSeries(metricKey);
   const goals = useGoals();
   const summary = useMeasurementSummary();
+  // Numbers a watch records (sleep, steps…) are offered once there are readings of them, and
+  // measurements turned off not at all.
+  const withReadings = new Set(summary.data?.map((s) => s.metric));
+  const offered = offeredMetrics(metrics.data ?? [], shown, withReadings);
+  // The one picked, while it's offered; else the first (body weight, unless it's turned off).
+  const metricKey = offered.find((m) => m.key === chosen)?.key ?? offered[0]?.key ?? "body_weight";
+  const series = useMeasurementSeries(metricKey);
 
   if (!metrics.data || !units.ready) {
     return (
@@ -224,11 +246,6 @@ export function BodyPage() {
     );
   }
   const metric = metrics.data.find((m) => m.key === metricKey)!;
-  // Numbers a watch records (sleep, steps…) are offered once there are readings of them.
-  const withReadings = new Set(summary.data?.map((s) => s.metric));
-  const offered = metrics.data.filter(
-    (m) => m.key === metricKey || (!m.archived && (!m.device || withReadings.has(m.key))),
-  );
   const display = metricDisplay(metricKey, units.mass);
   // The nearest open goal for this measurement, drawn on the chart.
   const goal = goals.data?.find(
@@ -248,26 +265,43 @@ export function BodyPage() {
           </Button>
         </Group>
 
-        <WeighInCard weightUnit={units.mass} />
+        {(shown("body_weight") || shown("body_fat")) && (
+          <WeighInCard
+            // A fresh form when a field comes or goes.
+            key={`${shown("body_weight")} ${shown("body_fat")}`}
+            weightUnit={units.mass}
+            withWeight={shown("body_weight")}
+            withFat={shown("body_fat")}
+          />
+        )}
 
         {/* One filter row; it scopes the chart and the table below it. */}
         <Stack gap="xs">
-          <ScrollArea type="never">
-            <Chip.Group value={metricKey} onChange={(value) => setMetricKey(value as string)}>
-              <Group gap="xs" wrap="nowrap">
-                {offered.map((m) => (
-                  <Chip key={m.key} value={m.key} size="sm">
-                    {m.name}
-                  </Chip>
-                ))}
-              </Group>
-            </Chip.Group>
-          </ScrollArea>
+          <Group gap="xs" wrap="nowrap">
+            <ScrollArea type="never" style={{ flex: 1 }}>
+              <Chip.Group value={metricKey} onChange={(value) => setChosen(value as string)}>
+                <Group gap="xs" wrap="nowrap">
+                  {offered.map((m) => (
+                    <Chip key={m.key} value={m.key} size="sm">
+                      {m.name}
+                    </Chip>
+                  ))}
+                </Group>
+              </Chip.Group>
+            </ScrollArea>
+            <ActionIcon variant="subtle" color="gray" aria-label="Choose measurements" onClick={() => setChoosing(true)}>
+              <IconAdjustmentsHorizontal size={18} />
+            </ActionIcon>
+          </Group>
           <SegmentedControl data={RANGES} value={range} onChange={setRange} size="xs" />
         </Stack>
 
         {series.isError && <Alert color="red">{series.error.message}</Alert>}
-        {series.isSuccess && allPoints.length === 0 ? (
+        {offered.length === 0 ? (
+          <Text c="dimmed" ta="center" py="xl">
+            Every measurement is turned off. Choose the ones you track with the button above.
+          </Text>
+        ) : series.isSuccess && allPoints.length === 0 ? (
           <Text c="dimmed" ta="center" py="xl">
             No {metric.name.toLowerCase()} readings yet.
           </Text>
@@ -320,10 +354,13 @@ export function BodyPage() {
         key={metricKey}
         opened={adding}
         onClose={() => setAdding(false)}
-        metrics={metrics.data.filter((m) => !m.archived)}
+        metrics={metrics.data.filter((m) => !m.archived && (shown(m.key) || m.key === metricKey))}
         initialMetric={metricKey}
         weightUnit={units.mass}
       />
+      <BottomSheet opened={choosing} onClose={() => setChoosing(false)} title="Measurements you track">
+        <MetricChoices />
+      </BottomSheet>
       <EditReadingModal
         point={editing}
         metric={metric}

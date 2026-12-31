@@ -38,6 +38,12 @@ Feature = Literal[
     "coach",
     "garmin",
 ]
+# A new account starts small: these parts of the app on, the rest off until turned on in
+# Settings (accounts from before, and the demo, keep everything on).
+STARTER_FEATURES = frozenset({"running", "food", "goals"})
+# Likewise body weight, with the readings a watch brings in; these start hidden.
+STARTER_HIDDEN_METRICS = ("body_fat", "waist")
+MetricKey = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,64}$")]
 Height = Annotated[float, Field(gt=0.5, lt=2.8, description="Metres")]
 MaxHeartRate = Annotated[int, Field(ge=100, le=250, description="Beats per minute")]
 DisplayName = Annotated[str, Field(min_length=1, max_length=128)]
@@ -71,6 +77,7 @@ class ProfileOut(BaseModel):
     theme: Theme
     discipline_colors: bool
     hidden_features: list[Feature]
+    hidden_metrics: list[str]
 
 
 class ProfileUpdate(BaseModel):
@@ -93,11 +100,17 @@ class ProfileUpdate(BaseModel):
     theme: Theme | None = None
     discipline_colors: bool | None = None
     hidden_features: list[Feature] | None = None
+    hidden_metrics: Annotated[list[MetricKey], Field(max_length=200)] | None = None
 
 
-def new_profile(user: User, timezone: str | None = None) -> Profile:
-    """Defaults for a new account: metric units, and the given or the server's time zone."""
-    return Profile(user_id=user.id, timezone=timezone or tzlocal.get_localzone_name() or "UTC")
+def new_profile(user: User, timezone: str | None = None, *, starter: bool = False) -> Profile:
+    """Defaults for a new account: metric units, and the given or the server's time zone.
+    A ``starter`` one (someone signing up) begins with only a few parts of the app shown."""
+    profile = Profile(user_id=user.id, timezone=timezone or tzlocal.get_localzone_name() or "UTC")
+    if starter:
+        profile.hidden_features = [f for f in get_args(Feature) if f not in STARTER_FEATURES]
+        profile.hidden_metrics = list(STARTER_HIDDEN_METRICS)
+    return profile
 
 
 def get_profile(db: Session, user: User) -> Profile:
@@ -143,6 +156,7 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         theme=profile.theme,
         discipline_colors=profile.discipline_colors,
         hidden_features=hidden_of(profile),
+        hidden_metrics=profile.hidden_metrics or [],
     )
 
 
@@ -159,6 +173,8 @@ def update_profile(body: ProfileUpdate, user: CurrentUser, db: DbSession) -> Pro
         user.display_name = updates.pop("display_name").strip()
     if "hidden_features" in updates:
         updates["hidden_features"] = sorted(set(updates["hidden_features"]))
+    if "hidden_metrics" in updates:
+        updates["hidden_metrics"] = sorted(set(updates["hidden_metrics"]))
     for name, value in updates.items():
         setattr(profile, name, value)
     db.commit()

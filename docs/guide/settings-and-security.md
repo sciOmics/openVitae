@@ -28,6 +28,10 @@ Turn off the parts of openVitae you don't use: the plan, running insights, races
 
 A link to a screen that's off still opens it, with **Show it again**. **More → Show or hide screens** comes straight here.
 
+Below the screens, **Measurements** has a box for each measurement, your own included. Untick what you don't track, such as waist or stress: it leaves Body, Home, Charts and Goals and isn't offered for logging, while its readings are kept. (This doesn't change what Garmin Connect brings in; that's chosen in [its own card](activities.md#garmin-connect).)
+
+A new account starts small: running insights, food and goals are on, with body weight and the readings a watch brings in. The other screens, body fat and waist start off, ready to turn on here. Accounts from before keep everything as it was.
+
 ## Your own activity types and measurements
 
 When the built-in ones don't cover something:

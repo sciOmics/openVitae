@@ -21,6 +21,11 @@ test("first-run setup, the welcome steps, signing out, and signing back in", asy
   await chooseSegment(page, "Body weight", "lb");
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByText("Step 2 of 5: What you track")).toBeVisible();
+  // A new account starts small.
+  for (const name of ["Running insights", "Food", "Goals"]) {
+    await expect(page.getByRole("checkbox", { name })).toBeChecked();
+  }
+  await expect(page.getByRole("checkbox", { name: "Plan" })).not.toBeChecked();
   await page.locator("label", { hasText: /^Food$/ }).click();
   await expect(page.getByRole("checkbox", { name: "Food" })).not.toBeChecked();
   await page.getByRole("button", { name: "Next" }).click();
@@ -41,7 +46,10 @@ test("first-run setup, the welcome steps, signing out, and signing back in", asy
     1.78,
     true,
   ]);
-  expect(profile.hidden_features).toEqual(["food"]);
+  expect(profile.hidden_features).toEqual(
+    ["coach", "food", "fuel", "garmin", "gear", "journal", "martial_arts", "plan", "races", "supplements"],
+  );
+  expect(profile.hidden_metrics).toEqual(["body_fat", "waist"]);
   const [weight] = await listMeasurements(page.request, "body_weight");
   expect(weight.value).toBeCloseTo(82.28, 2);
   const goals = await (await page.request.get("/api/v1/goals")).json();

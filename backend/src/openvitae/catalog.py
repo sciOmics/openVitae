@@ -73,10 +73,10 @@ METRICS: dict[str, Metric] = {
         Metric("body_weight", "Body weight", "kg", "body", "none", 1, 20, 400),
         Metric("body_fat", "Body fat", "%", "body", "down", 1, 2, 70),
         Metric("waist", "Waist", "cm", "body", "none", 1, 30, 250),
-        Metric("resting_hr", "Resting heart rate", "bpm", "heart", "down", 0, 20, 150),
-        Metric("hrv", "Heart rate variability", "ms", "heart", "up", 0, 1, 300),
         # Usually from a watch (see services/garmin_sync.py), though they can be typed in too.
         # Scores out of 100 have no unit.
+        Metric("resting_hr", "Resting heart rate", "bpm", "heart", "down", 0, 20, 150, device=True),
+        Metric("hrv", "Heart rate variability", "ms", "heart", "up", 0, 1, 300, device=True),
         Metric("sleep_duration", "Sleep", "h", "sleep", "up", 1, 0, 24, device=True),
         Metric("sleep_score", "Sleep score", "", "sleep", "up", 0, 0, 100, device=True),
         Metric("vo2max", "VO2 max", "ml/kg/min", "heart", "up", 1, 10, 100, device=True),
