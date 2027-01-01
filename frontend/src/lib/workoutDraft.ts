@@ -6,13 +6,17 @@
 import type { Exercise, LoggedSet, PrefillSet, SetInput, Workout, WorkoutTemplate } from "../api/client";
 import { formatDayLabel } from "./dates";
 import { compactSet, describeSet, setUnit, valuesFromApi, valuesToApi, type SetValues } from "./sets";
+import type { Feel } from "./effort";
 import { keep } from "./storage";
 import { kgToUnit, roundTo, type MassUnit } from "./units";
 
 export type DraftExercise = Pick<
   Exercise,
   "id" | "name" | "load" | "counts" | "per_side" | "implements" | "default_unit"
->;
+> &
+  // How its sets are rated and its rest after a set, when it has its own; missing from drafts
+  // kept before there were any.
+  Partial<Pick<Exercise, "effort" | "rest_s">>;
 
 export type DraftSet = {
   key: string;
@@ -25,8 +29,11 @@ export type DraftSet = {
   hint: string | null;
   /** The same, short enough for a column; missing from drafts kept before there was one. */
   previous?: Previous | null;
-  /** How hard it was, as reps left in the tank (0 is failure, 4 is four or more), if rated. */
+  /** How hard it was, if rated, one way: reps left in the tank (0 is to failure, 4 is four or
+   * more), RPE out of 10, or how it felt. */
   rir?: number | null;
+  rpe?: number | null;
+  feel?: Feel | null;
   /** The template line's note, shown while doing it: a cue, how to set up, a video. */
   note?: string | null;
 };
@@ -38,8 +45,10 @@ export type Previous = {
   text: string;
   /** When it was done, if last time. */
   on: string | null;
-  /** How hard it was last time, as reps left, if rated. */
+  /** How hard it was last time, if rated. */
   rir?: number | null;
+  rpe?: number | null;
+  feel?: Feel | null;
   /** Its weight last time, in the set's unit, for weighing up the next step. */
   weight?: number | null;
 };
@@ -61,6 +70,10 @@ export type WorkoutDraft = {
   sets: DraftSet[];
   /** How the sets are shown: all at once, or one at a time with a timer. */
   view?: "list" | "follow";
+  /** When it was paused, while it is, and the seconds spent paused before; paused time isn't
+   * part of its length. */
+  pausedAt?: string | null;
+  pausedS?: number;
 };
 
 // Routines (stretching, yoga, rehab) are followed one step at a time by default.
@@ -108,6 +121,8 @@ const exerciseOf = (e: Exercise): DraftExercise => ({
   per_side: e.per_side,
   implements: e.implements,
   default_unit: e.default_unit,
+  effort: e.effort,
+  rest_s: e.rest_s,
 });
 
 /** A new set row for an exercise, empty apart from its unit. */
@@ -130,6 +145,8 @@ function previousOf(prefill: PrefillSet, unit: MassUnit): Previous | null {
     text: compactSet(prefill, prefill.exercise, unit),
     on: prefill.last_done_on,
     rir: prefill.source === "template" ? null : prefill.rir,
+    rpe: prefill.source === "template" ? null : prefill.rpe,
+    feel: prefill.source === "template" ? null : (prefill.feel as Feel | null | undefined),
     weight: prefill.load_kg !== null ? roundTo(kgToUnit(prefill.load_kg, unit), 2) : null,
   };
 }
@@ -200,6 +217,8 @@ export function prefillFromTemplate(template: WorkoutTemplate): PrefillSet[] {
       source: hasTargets ? "template" : "empty",
       last_done_on: null,
       rir: null,
+      rpe: null,
+      feel: null,
     };
   });
 }
@@ -250,6 +269,8 @@ export function draftFromWorkout(
           done: true,
           hint: null,
           rir: s.rir,
+          rpe: s.rpe,
+          feel: s.feel,
         },
       ];
     }),
@@ -291,8 +312,23 @@ export function setsPayload(draft: WorkoutDraft): SetInput[] {
       implements: s.exercise.load === "weight" ? s.implements : null,
       per_side: s.exercise.per_side,
       rir: s.rir ?? null,
+      rpe: s.rpe ?? null,
+      feel: s.feel ?? null,
       ...valuesToApi(s.values, s.exercise),
     }));
+}
+
+/** How long a workout has gone on at ``end``, less the time it was paused. */
+export function activeSeconds(draft: WorkoutDraft, end: Date = new Date()): number {
+  const paused = (draft.pausedS ?? 0) + (draft.pausedAt ? Math.max(0, end.getTime() - Date.parse(draft.pausedAt)) / 1000 : 0);
+  return Math.max(0, (end.getTime() - Date.parse(draft.startedAt)) / 1000 - paused);
+}
+
+/** The workout paused now, or carried on: the pause is added to the time spent paused. */
+export function togglePause(draft: WorkoutDraft, now: Date = new Date()): WorkoutDraft {
+  if (!draft.pausedAt) return { ...draft, pausedAt: now.toISOString() };
+  const paused = Math.max(0, (now.getTime() - Date.parse(draft.pausedAt)) / 1000);
+  return { ...draft, pausedAt: null, pausedS: (draft.pausedS ?? 0) + paused };
 }
 
 function localDateAndTime(iso: string): { date: string; time: string } {
@@ -306,7 +342,7 @@ function localDateAndTime(iso: string): { date: string; time: string } {
 export function workoutPayload(draft: WorkoutDraft, now: Date = new Date()) {
   const { date, time } = localDateAndTime(draft.startedAt);
   const end = draft.finishedAt ? new Date(draft.finishedAt) : now;
-  const elapsed = Math.round((end.getTime() - new Date(draft.startedAt).getTime()) / 1000);
+  const elapsed = Math.round(activeSeconds(draft, end));
   return {
     id: draft.id,
     type: draft.type,

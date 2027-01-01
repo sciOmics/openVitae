@@ -18,12 +18,18 @@ import { useForm } from "@mantine/form";
 import { useState } from "react";
 import type { Exercise, ExerciseInput } from "../../api/client";
 import { useCreateExercise, useDeleteExercise, useUpdateExercise } from "../../api/strength";
+import { useProfile } from "../../api/profile";
+import { EFFORT_SCALES, effortScale, type EffortScale } from "../../lib/effort";
 import { CATEGORIES, EQUIPMENT, MUSCLE_GROUPS } from "../../lib/exercises";
+import { REST_CHOICES, restLabel } from "../../lib/rest";
 import type { MassUnit } from "../../lib/units";
 
-type Values = Omit<ExerciseInput, "default_unit"> & {
-  // "profile" means: follow the lifting unit in Settings.
+type Values = Omit<ExerciseInput, "default_unit" | "effort" | "rest_s"> & {
+  // "profile" means: follow the lifting unit in Settings, and likewise for the rest.
   default_unit: MassUnit | "profile";
+  effort: EffortScale | "profile";
+  // Seconds, as a string for the select.
+  rest_s: string;
 };
 
 function initial(exercise: Exercise | null, name: string): Values {
@@ -40,6 +46,8 @@ function initial(exercise: Exercise | null, name: string): Values {
     secondary_muscles: exercise?.secondary_muscles ?? [],
     notes: exercise?.notes ?? "",
     archived: exercise?.archived ?? false,
+    effort: exercise?.effort ?? "profile",
+    rest_s: exercise?.rest_s != null ? String(exercise.rest_s) : "profile",
   };
 }
 
@@ -96,6 +104,10 @@ function ExerciseForm({
     validate: { name: (value) => (value.trim() ? null : "Give it a name") },
   });
   const values = form.values;
+  // What "my setting" means for this exercise: holds and carries aren't rated by reps left.
+  const usual = useProfile().data;
+  const usualScale = effortScale({ effort: null, counts: values.counts }, usual?.effort_scale ?? "rir");
+  const usualEffort = EFFORT_SCALES.find((s) => s.value === usualScale)?.label.toLowerCase();
   const error = create.error ?? update.error ?? remove.error;
 
   function save(v: Values) {
@@ -104,6 +116,8 @@ function ExerciseForm({
       name: v.name.trim(),
       notes: v.notes?.trim() || null,
       default_unit: v.default_unit === "profile" ? null : v.default_unit,
+      effort: v.effort === "profile" ? null : v.effort,
+      rest_s: v.rest_s === "profile" ? null : Number(v.rest_s),
       implements: v.load === "weight" ? v.implements : 1,
     };
     if (exercise) update.mutate({ id: exercise.id, body }, { onSuccess: onDone });
@@ -199,6 +213,26 @@ function ExerciseForm({
           description="Reps or time are counted per side, e.g. 12/side"
           {...form.getInputProps("per_side", { type: "checkbox" })}
         />
+        <SimpleGrid cols={2}>
+          <Select
+            label="How hard each set was"
+            data={[
+              { value: "profile", label: `My setting (${usualEffort})` },
+              ...EFFORT_SCALES.map((s) => ({ value: s.value, label: s.label })),
+            ]}
+            allowDeselect={false}
+            {...form.getInputProps("effort")}
+          />
+          <Select
+            label="Rest after a set"
+            data={[
+              { value: "profile", label: `My setting (${restLabel(usual?.rest_s ?? 90).toLowerCase()})` },
+              ...REST_CHOICES.map((s) => ({ value: String(s), label: restLabel(s) })),
+            ]}
+            allowDeselect={false}
+            {...form.getInputProps("rest_s")}
+          />
+        </SimpleGrid>
         <Textarea label="Notes" autosize minRows={1} {...form.getInputProps("notes")} />
         {exercise && (
           <Switch

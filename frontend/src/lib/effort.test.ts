@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effortLabel, effortWords, nextStep } from "./effort";
+import { effortChoices, effortLabel, effortScale, effortText, effortWords, nextStep, repsLeft } from "./effort";
 
 const dumbbell = { load: "weight", counts: "reps" } as const;
 const pushUp = { load: "none", counts: "reps" } as const;
@@ -8,7 +8,7 @@ const plank = { load: "none", counts: "time" } as const;
 
 describe("set effort", () => {
   it("names each rating", () => {
-    expect([4, 3, 2, 1, 0].map(effortLabel)).toEqual(["Easy", "3 left", "2 left", "1 left", "Failure"]);
+    expect([4, 3, 2, 1, 0].map(effortLabel)).toEqual(["Easy", "3 left", "2 left", "1 left", "To failure"]);
     expect(effortWords(1)).toBe("1 rep left");
     expect(effortWords(4)).toBe("easy, 4 or more reps left");
   });
@@ -51,7 +51,28 @@ describe("set effort", () => {
     ];
     expect(nextStep(failed, dumbbell, "lb", 5)).toEqual({
       kind: "hold",
-      text: "Failure last time: stay at 45 lb until it feels better",
+      text: "To failure last time: stay at 45 lb until it feels better",
     });
+  });
+
+  it("rates on the exercise's scale, else the account's, with holds and carries by feel", () => {
+    expect(effortScale({ effort: "rpe", counts: "reps" }, "rir")).toBe("rpe");
+    expect(effortScale({ effort: null, counts: "reps" }, "rir")).toBe("rir");
+    expect(effortScale({ effort: null, counts: "distance" }, "rir")).toBe("feel");
+    expect(effortScale({ effort: null, counts: "time" }, "rpe")).toBe("rpe");
+    expect(effortScale({ effort: null, counts: "reps" }, "none")).toBe("none");
+    expect(effortChoices("feel").map((c) => c.label)).toEqual(["Easy", "Moderate", "Hard"]);
+    expect(effortChoices("rpe").at(-1)?.label).toBe("10");
+    expect(effortChoices("none")).toEqual([]);
+    expect([effortText({ rpe: 8.5 }), effortText({ feel: "hard" }), effortText({})]).toEqual(["RPE 8.5", "Hard", null]);
+  });
+
+  it("weighs RPE and feel as reps left for the suggestion", () => {
+    expect([repsLeft({ rpe: 10 }), repsLeft({ rpe: 6 }), repsLeft({ feel: "moderate" })]).toEqual([0, 4, 2]);
+    expect(nextStep([{ rpe: 7, weight: 20 }], dumbbell, "kg", 2.5)?.kind).toBe("up");
+    expect(nextStep([{ feel: "moderate", weight: 20 }], dumbbell, "kg", 2.5)?.kind).toBe("more");
+    expect(nextStep([{ rpe: 7, weight: 20 }, { feel: "hard", weight: 20 }], dumbbell, "kg", 2.5)?.text).toBe(
+      "Hard last time: stay at 20 kg until it feels better",
+    );
   });
 });

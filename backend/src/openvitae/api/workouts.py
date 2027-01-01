@@ -22,6 +22,7 @@ from openvitae.api.common import TimeZoneName, get_owned, local_to_utc
 from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
 from openvitae.api.profile import get_profile
 from openvitae.api.strength_fields import (
+    Feel,
     Implements,
     Level,
     LoadKg,
@@ -30,6 +31,7 @@ from openvitae.api.strength_fields import (
     RepsInReserve,
     SetMetres,
     SetNote,
+    SetRpe,
     SetSeconds,
 )
 from openvitae.models import (
@@ -57,12 +59,17 @@ class SetIn(BaseModel):
     level: Level | None = None
     per_side: bool = False
     notes: SetNote | None = None
+    # How hard it was, one way at most.
     rir: RepsInReserve | None = None
+    rpe: SetRpe | None = None
+    feel: Feel | None = None
 
     @model_validator(mode="after")
     def _counts_something(self) -> "SetIn":
         if self.reps is None and self.duration_s is None and self.distance_m is None:
             raise ValueError("A set needs reps, a time or a distance")
+        if sum(x is not None for x in (self.rir, self.rpe, self.feel)) > 1:
+            raise ValueError("Rate a set's effort one way: reps left, RPE or how it felt")
         return self
 
 

@@ -10,6 +10,8 @@ Strength training in openVitae starts from **templates**: the sets you plan to d
 - **What a set counts:** repetitions or time, done once or on each side.
 - **The muscles it works:** the main ones, and those that help. This drives the sets-per-muscle view under Trends.
 - **A unit of its own:** for example kilograms for kettlebells, even if you lift in pounds.
+- **How hard each set was:** reps left, RPE, easy/moderate/hard or none, if it should differ from Settings → Workouts. A farmer's carry, say, might be easy/moderate/hard, or not rated at all (see [How hard was it?](#how-hard-was-it)).
+- **Rest after a set:** its own rest timer length, or **Off**, if it should differ from Settings → Workouts.
 
 Add your own exercises here too. An exercise you no longer use can be archived, which keeps its history.
 
@@ -33,25 +35,28 @@ Start a template from Home, where **Start** opens the next one of your rotation 
 
 A workout has the screen to itself: the tab bar makes way for a bar with **Finish workout**. To leave it running, tap **openVitae** at the top; Home then offers to **Resume** it.
 
-Each exercise has a card, and each set a line: its number, what you did last time (or the template's target), the weight and the reps, and a check mark. The weight and reps start as last time's; change them to what you did, then tap the check mark to mark the set done. A rest timer starts above the Finish bar, its ring running down until the next set; **−** and **+** take off or add 15 seconds.
+Each exercise has a card, and each set a line: its number, what you did last time (or the template's target), the weight and the reps, and a check mark. The weight and reps start as last time's; change them to what you did, then tap the check mark to mark the set done. A rest timer starts above the Finish bar, its ring running down until the next set; **−** and **+** take off or add 15 seconds, and **Skip** ends it. How long it runs, or whether it runs at all, is set in Settings → Workouts, and can differ for an exercise (see [The exercise library](#the-exercise-library)).
+
+**Pause** at the top stops the workout's clock and any rest, for a phone call or a break; **Resume** carries on where they were. Paused time isn't counted in the workout's length.
 
 When the sets came from last time, a button such as **+2.5 kg** (or **+5 lb**) beside the exercise's name adds a step to the sets still to do, for when last time went well.
 
 ### How hard was it?
 
-When you mark a set done, a row of choices opens under it: how many more reps you could have done.
+When you mark a set done, a row of choices opens under it. What they are depends on how you rate that exercise (Settings → Workouts for all of them, or each exercise's own setting):
 
-- **Easy:** four or more left.
-- **3 left**, **2 left**, **1 left**.
-- **Failure:** you couldn't have done another.
+- **Reps left**, the usual way: **Easy** (four or more left), **3 left**, **2 left**, **1 left**, or **To failure** (you couldn't have done another).
+- **RPE:** from 6 to 10, in half steps from 7. 10 is to failure.
+- **Easy, moderate, hard:** how it felt. Holds and carries, which have no reps to leave, are rated this way unless you choose otherwise.
+- **None:** no choices at all.
 
 Pick one, or carry on and ignore it: rating is optional. **How hard?** under a done set rates it later, and tapping a rating changes it (tap the chosen one again to take it off).
 
 Next time, the exercise's card says what to aim for, from the hardest set you rated:
 
-- **Every set with 3 or more left:** go up a step, such as "Easy last time: try 22.5 kg". The **+2.5 kg** button is filled in, ready to tap. Without weights, it suggests more reps, a harder level or holding longer.
-- **1 or 2 left:** keep the weight and aim for a rep more.
-- **Failure:** stay at that weight until it feels better.
+- **Every set with 3 or more left** (RPE 7 or less, or easy): go up a step, such as "Easy last time: try 22.5 kg". The **+2.5 kg** button is filled in, ready to tap. Without weights, it suggests more reps, a harder level or holding longer.
+- **1 or 2 left** (RPE 8 to 9, or moderate): keep the weight and aim for a rep more.
+- **To failure** (RPE 9.5 or 10, or hard): stay at that weight until it feels better.
 
 It's only a suggestion: nothing changes until you change it. Ratings show beside each set on the workout's page, the hardest one of each workout in the exercise's history, and the coach can see them too.
 

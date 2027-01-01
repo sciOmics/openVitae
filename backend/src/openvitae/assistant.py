@@ -544,8 +544,9 @@ def build_assistant(session_factory: sessionmaker) -> MCPServer:
     @shared_tool
     async def strength_progress(ctx: Context, exercise: str) -> dict[str, Any]:
         """One exercise's history (by name, e.g. "bench press"): each session's sets, top set,
-        estimated one-rep max and hardest set (hardest_rir: reps left in the tank, 0 is
-        failure, 4 is four or more), and the records."""
+        estimated one-rep max and hardest set (one of hardest_rir: reps left in the tank, 0
+        is to failure, 4 is four or more; hardest_rpe: out of 10; hardest_feel: easy,
+        moderate or hard), and the records."""
 
         def work(db: Session, user: User) -> dict[str, Any]:
             found = db.scalars(

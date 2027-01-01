@@ -118,7 +118,7 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   await setLine(page, "Lat pulldown", 1).getByLabel("Reps").fill("12");
   await expect(setLine(page, "Lat pulldown", 1).getByText("Reps first")).toHaveCount(0);
   await page.getByRole("button", { name: "Mark set 1 of Lat pulldown done" }).click();
-  await setLine(page, "Lat pulldown", 1).getByRole("button", { name: "Failure" }).click();
+  await setLine(page, "Lat pulldown", 1).getByRole("button", { name: "To failure" }).click();
   // Rating is optional: the plank isn't, and can be rated later.
   await page.getByRole("button", { name: "Mark set 1 of Plank done" }).click();
   await page.getByRole("button", { name: "Skip" }).click();
@@ -156,7 +156,7 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
     .locator(".mantine-Card-root")
     .filter({ has: page.getByText("Sets", { exact: true }) });
   await expect(sets).toContainText("1. Dumbbell shoulder press · 10 × 30 lb each · Easy");
-  await expect(sets).toContainText("2. Lat pulldown · 12 × #8 · Failure");
+  await expect(sets).toContainText("2. Lat pulldown · 12 × #8 · To failure");
   await expect(sets).toContainText("3. Plank · 0:45");
   await expect(sets).not.toContainText("0:45 ·");
   await expect(sets).not.toContainText("Spider curl");
@@ -184,7 +184,7 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
     "Easy last time: try 35 lb",
   );
   await expect(page.getByRole("group", { name: "Lat pulldown", exact: true })).toContainText(
-    "Failure last time: stay at this level until it feels better",
+    "To failure last time: stay at this level until it feels better",
   );
   await expect(page.getByRole("group", { name: "Plank", exact: true })).not.toContainText("last time:");
   // Last time's weight done again: a step up is a tap away.
