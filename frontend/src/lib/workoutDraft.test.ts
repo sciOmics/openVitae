@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Exercise, PrefillSet, WorkoutTemplate } from "../api/client";
-import { draftFromPrefill, runNote, setRuns, workoutPayload } from "./workoutDraft";
+import { draftFromPrefill, runNote, setRuns, togglePause, workoutPayload } from "./workoutDraft";
 
 const bench: Exercise = {
   id: "ex-bench",
@@ -16,6 +16,8 @@ const bench: Exercise = {
   secondary_muscles: ["front_delts", "triceps"],
   notes: null,
   archived: false,
+  effort: null,
+  rest_s: null,
 };
 const hang: Exercise = { ...bench, id: "ex-hang", name: "Dead hang", load: "none", counts: "time", implements: 1 };
 
@@ -71,7 +73,15 @@ describe("workout drafts", () => {
       rir: 3,
       weight: 45,
     });
-    expect(draft.sets[1].previous).toEqual({ kind: "target", text: "0:30", on: null, rir: null, weight: null });
+    expect(draft.sets[1].previous).toEqual({
+      kind: "target",
+      text: "0:30",
+      on: null,
+      rir: null,
+      rpe: null,
+      feel: null,
+      weight: null,
+    });
     expect(draft.sets.every((s) => !s.done)).toBe(true);
   });
 
@@ -103,6 +113,25 @@ describe("workout drafts", () => {
     // Saved hours later, once the phone is back online.
     const payload = workoutPayload(draft, new Date(2026, 9, 9, 11, 5));
     expect(payload.duration_s).toBe(50 * 60);
+  });
+
+  it("leaves paused time out of its length, even when finished while paused", () => {
+    let draft = draftFromPrefill(template, prefill, "lb", new Date(2026, 9, 9, 7, 30));
+    draft = togglePause(draft, new Date(2026, 9, 9, 7, 40));
+    draft = togglePause(draft, new Date(2026, 9, 9, 7, 55));
+    expect(workoutPayload(draft, new Date(2026, 9, 9, 8, 30)).duration_s).toBe(45 * 60);
+    // Paused again at 8:20, and finished at 8:30 without carrying on.
+    draft = togglePause(draft, new Date(2026, 9, 9, 8, 20));
+    expect(workoutPayload(draft, new Date(2026, 9, 9, 8, 30)).duration_s).toBe(35 * 60);
+  });
+
+  it("rates a set by RPE or feel as well as by reps left", () => {
+    const draft = draftFromPrefill(template, prefill, "lb", new Date(2026, 9, 9, 7, 30));
+    draft.sets[0] = { ...draft.sets[0], done: true, rir: null, rpe: 8.5 };
+    draft.sets[1] = { ...draft.sets[1], done: true, values: { ...draft.sets[1].values, duration: "0:40" }, feel: "hard" };
+    const [bench, plank] = workoutPayload(draft).sets;
+    expect([bench.rir, bench.rpe, bench.feel]).toEqual([null, 8.5, null]);
+    expect([plank.rir, plank.rpe, plank.feel]).toEqual([null, null, "hard"]);
   });
 
   it("shows sets in runs of one exercise, keeping a superset's order", () => {

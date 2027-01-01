@@ -116,8 +116,11 @@ Each .csv file holds one kind of record, with a header row. Open them in any spr
 - id columns link the files together, e.g. strength_sets.activity_id -> activities.id.
 - List and detail columns (default_for, aliases, extra, tags, muscles, secondary_muscles,
   spec, fuel_plan, links) hold JSON.
-- strength_sets.csv rir is how hard the set was, as reps left in the tank: 0 is failure,
-  4 is four or more (easy), empty if not rated.
+- strength_sets.csv rates how hard a set was in one of three columns, or none: rir as reps
+  left in the tank (0 is to failure, 4 is four or more), rpe out of 10, or feel as easy,
+  moderate or hard. exercises.csv effort says which an exercise uses (rir, rpe, feel or
+  none; empty follows profile.csv effort_scale), and rest_s its rest after a set in seconds
+  (0 for none; empty follows profile.csv rest_s).
 - techniques.csv lists each entry after the one it sits under (parent_id).
 - schedule.csv weekdays are numbered 0 (Monday) to 6 (Sunday).
 - planned_workouts.csv linked_by_hand is true for a link to an activity made by hand, which
@@ -352,6 +355,9 @@ def _profile_rows(db: Session, user: User):
         "theme": p.theme,
         "discipline_colors": p.discipline_colors,
         "hidden_features": p.hidden_features or [],
+        "hidden_metrics": p.hidden_metrics or [],
+        "effort_scale": p.effort_scale,
+        "rest_s": p.rest_s,
     }
 
 
@@ -630,6 +636,8 @@ SET_VALUES = [
     "per_side",
     "notes",
     "rir",
+    "rpe",
+    "feel",
 ]
 
 
@@ -1576,6 +1584,7 @@ TABLE_FILES = {table.file: table for table in TABLES}
 PHOTOS_FILE = "meal_photos.csv"
 JSON_COLUMNS = {
     "hidden_features",
+    "hidden_metrics",
     "links",
     "default_for",
     "aliases",

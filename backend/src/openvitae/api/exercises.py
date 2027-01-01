@@ -15,13 +15,17 @@ from openvitae.api.common import changed_fields, get_owned
 from openvitae.api.deps import CurrentUser, DbSession
 from openvitae.api.strength_fields import (
     Counts,
+    EffortScale,
     Equipment,
     ExerciseCategory,
+    Feel,
     Implements,
     LoadKind,
     MassUnit,
     Muscle,
     Muscles,
+    RestSeconds,
+    reps_left,
 )
 from openvitae.models import Activity, Exercise, StrengthSet, TemplateItem
 from openvitae.services.exercises import ensure_library
@@ -47,6 +51,9 @@ class ExerciseIn(BaseModel):
     secondary_muscles: Muscles = []
     notes: Notes | None = None
     archived: bool = False
+    # None follows the profile's.
+    effort: EffortScale | None = None
+    rest_s: RestSeconds | None = None
 
 
 class ExerciseUpdate(BaseModel):
@@ -62,6 +69,8 @@ class ExerciseUpdate(BaseModel):
     secondary_muscles: Muscles | None = None
     notes: Notes | None = None
     archived: bool | None = None
+    effort: EffortScale | None = None
+    rest_s: RestSeconds | None = None
 
 
 class ExerciseOut(BaseModel):
@@ -80,9 +89,11 @@ class ExerciseOut(BaseModel):
     secondary_muscles: list[Muscle]
     notes: str | None
     archived: bool
+    effort: EffortScale | None
+    rest_s: int | None
 
 
-REQUIRED = frozenset(ExerciseUpdate.model_fields) - {"notes", "default_unit"}
+REQUIRED = frozenset(ExerciseUpdate.model_fields) - {"notes", "default_unit", "effort", "rest_s"}
 
 
 def _name_taken() -> HTTPException:
@@ -169,8 +180,10 @@ class SessionSummary(BaseModel):
     max_distance_m: float | None
     # Bands or stack positions used, in order.
     levels: list[str]
-    # The hardest rated set, as reps left in the tank (0 is failure), if any set was rated.
+    # The hardest rated set's effort, however it was rated (one of the three), if any was.
     hardest_rir: int | None
+    hardest_rpe: float | None
+    hardest_feel: Feel | None
 
 
 class PersonalRecord(BaseModel):
@@ -219,8 +232,18 @@ def _summary(exercise: Exercise, activity: Activity, sets: list[StrengthSet]) ->
         max_duration_s=max(durations, default=None),
         max_distance_m=max(distances, default=None),
         levels=list(dict.fromkeys(s.level for s in sets if s.level)),
-        hardest_rir=min((s.rir for s in sets if s.rir is not None), default=None),
+        **_hardest(sets),
     )
+
+
+def _hardest(sets: list[StrengthSet]) -> dict:
+    rated = [s for s in sets if reps_left(s.rir, s.rpe, s.feel) is not None]
+    hardest = min(rated, key=lambda s: reps_left(s.rir, s.rpe, s.feel), default=None)
+    return {
+        "hardest_rir": hardest.rir if hardest else None,
+        "hardest_rpe": hardest.rpe if hardest else None,
+        "hardest_feel": hardest.feel if hardest else None,
+    }
 
 
 def _record(sessions: list[SessionSummary], value, **extra) -> PersonalRecord | None:

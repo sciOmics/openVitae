@@ -1,7 +1,7 @@
 import { ActionIcon, Button, Group, Paper, Text, VisuallyHidden } from "@mantine/core";
 import { IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { adjustPreferredRest, nudgedEnd } from "../../lib/rest";
+import { nudgedEnd } from "../../lib/rest";
 import { formatDuration } from "../../lib/units";
 
 /**
@@ -46,8 +46,6 @@ export function RestTimer({
 
   function adjust(by: number) {
     if (until === null) return;
-    // A rest that's over doesn't change what you prefer.
-    if (!finished) adjustPreferredRest(by);
     onChange(nudgedEnd(until, by));
   }
 

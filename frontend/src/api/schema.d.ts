@@ -4007,6 +4007,10 @@ export interface components {
              * @default false
              */
             archived: boolean;
+            /** Effort */
+            effort?: ("rir" | "rpe" | "feel" | "none") | null;
+            /** Rest S */
+            rest_s?: number | null;
         };
         /** ExerciseOut */
         ExerciseOut: {
@@ -4051,6 +4055,10 @@ export interface components {
             notes: string | null;
             /** Archived */
             archived: boolean;
+            /** Effort */
+            effort: ("rir" | "rpe" | "feel" | "none") | null;
+            /** Rest S */
+            rest_s: number | null;
         };
         /** ExerciseProgress */
         ExerciseProgress: {
@@ -4088,6 +4096,10 @@ export interface components {
             notes?: string | null;
             /** Archived */
             archived?: boolean | null;
+            /** Effort */
+            effort?: ("rir" | "rpe" | "feel" | "none") | null;
+            /** Rest S */
+            rest_s?: number | null;
         };
         /** FileOutcome */
         FileOutcome: {
@@ -5982,6 +5994,10 @@ export interface components {
             last_done_on: string | null;
             /** Rir */
             rir: number | null;
+            /** Rpe */
+            rpe?: number | null;
+            /** Feel */
+            feel?: ("easy" | "moderate" | "hard") | null;
         };
         /** ProfileOut */
         ProfileOut: {
@@ -6043,6 +6059,13 @@ export interface components {
             hidden_features: ("plan" | "running" | "races" | "martial_arts" | "gear" | "fuel" | "food" | "supplements" | "journal" | "goals" | "coach" | "garmin")[];
             /** Hidden Metrics */
             hidden_metrics: string[];
+            /**
+             * Effort Scale
+             * @enum {string}
+             */
+            effort_scale: "rir" | "rpe" | "feel" | "none";
+            /** Rest S */
+            rest_s: number;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -6086,6 +6109,10 @@ export interface components {
             hidden_features?: ("plan" | "running" | "races" | "martial_arts" | "gear" | "fuel" | "food" | "supplements" | "journal" | "goals" | "coach" | "garmin")[] | null;
             /** Hidden Metrics */
             hidden_metrics?: string[] | null;
+            /** Effort Scale */
+            effort_scale?: ("rir" | "rpe" | "feel" | "none") | null;
+            /** Rest S */
+            rest_s?: number | null;
         };
         /** ProposedActivity */
         ProposedActivity: {
@@ -6749,6 +6776,10 @@ export interface components {
             levels: string[];
             /** Hardest Rir */
             hardest_rir: number | null;
+            /** Hardest Rpe */
+            hardest_rpe: number | null;
+            /** Hardest Feel */
+            hardest_feel: ("easy" | "moderate" | "hard") | null;
         };
         /** SetIn */
         SetIn: {
@@ -6782,6 +6813,10 @@ export interface components {
             notes?: string | null;
             /** Rir */
             rir?: number | null;
+            /** Rpe */
+            rpe?: number | null;
+            /** Feel */
+            feel?: ("easy" | "moderate" | "hard") | null;
         };
         /** SetOut */
         SetOut: {
@@ -6815,6 +6850,10 @@ export interface components {
             notes: string | null;
             /** Rir */
             rir: number | null;
+            /** Rpe */
+            rpe: number | null;
+            /** Feel */
+            feel: ("easy" | "moderate" | "hard") | null;
             /**
              * Id
              * Format: uuid

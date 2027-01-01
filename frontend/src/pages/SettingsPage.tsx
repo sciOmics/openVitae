@@ -19,6 +19,7 @@ import { PeopleCard } from "../components/settings/PeopleCard";
 import { ProfileCard } from "../components/settings/ProfileCard";
 import { SETTINGS_SECTIONS, settingsPath, type SettingsSection } from "../components/settings/sections";
 import { TwoFactorCard } from "../components/settings/TwoFactorCard";
+import { WorkoutsCard } from "../components/settings/WorkoutsCard";
 import { useAuthStatus } from "../api/auth";
 import { useFeatures } from "../lib/features";
 
@@ -32,6 +33,7 @@ const CONTENT: Record<string, () => ReactNode> = {
       <MetricsCard />
     </>
   ),
+  workouts: () => <WorkoutsCard />,
   catalog: () => <OwnCatalogCard />,
   notifications: () => <NotificationsCard />,
   garmin: () => <GarminCard />,

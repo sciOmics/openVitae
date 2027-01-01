@@ -50,3 +50,7 @@ class Profile(Timestamps, Base):
     # Measurements turned off (metric keys): they aren't offered for logging, charts or goals,
     # and don't show on Body or Home; their readings are kept.
     hidden_metrics: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    # Workouts: how sets' effort is rated unless an exercise says otherwise (rir | rpe | feel |
+    # none), and the rest after a set in seconds (0 for no rest timer).
+    effort_scale: Mapped[str] = mapped_column(String(4), default="rir", server_default="rir")
+    rest_s: Mapped[int] = mapped_column(default=90, server_default="90")

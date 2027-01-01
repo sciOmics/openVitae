@@ -17,6 +17,15 @@
 - **Theme:** four looks. **Vitae** (calm teal, the default), **Ember** (coral and charcoal), **Midnight** (indigo, with true black in the dark for an OLED phone at night) and **Chalk** (monochrome with one lime colour). The theme follows you to every device you sign in on.
 - **A colour per discipline:** running is blue, strength orange (amber under Ember), martial arts magenta, mobility violet and other cardio cyan. The colour shows in activity lists, on an activity's page and in plans. Turn it off to have everything in the theme's colour.
 
+## Workouts
+
+How workouts go, unless you change it for an exercise:
+
+- **How hard each set was:** reps left (the default), RPE, easy/moderate/hard, or none. With reps left, holds and carries are rated easy, moderate or hard.
+- **Rest after a set:** the rest timer's length, from 30 seconds to 5 minutes, or **Off**.
+
+Each exercise has the same two choices when you edit it (Workouts → Exercise library), with **My setting** following these.
+
 ## Screens
 
 Turn off the parts of openVitae you don't use: the plan, running insights, races, martial arts, gear, fuel, food, supplements, the journal, goals, the coach and Garmin Connect. A part that's off:
