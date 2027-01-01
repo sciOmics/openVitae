@@ -32,4 +32,5 @@ The first release is being prepared. What it holds so far:
 - Times typed in separate hour, minute and second boxes, for phones' number keypads, which have no colon.
 - A new account starts small, with running insights, food and goals among the optional screens; the rest are a switch away in Settings → Screens.
 - More than one person on a server: invites, password-reset links, turning accounts off; everyone's data is their own.
+- A disclaimer and terms of use (not medical advice, no warranty), agreed to once by each account: when it's made, or at the next visit for accounts made before.
 - Export everything, and import an export, a training spreadsheet, or another app's CSV.

@@ -24,10 +24,13 @@ def test_fresh_install_requires_setup(client: TestClient):
 
 
 def test_setup_creates_owner_and_signs_in(client: TestClient):
-    response = client.post("/api/v1/auth/setup", json={**OWNER, "username": "Owner"})
+    response = client.post(
+        "/api/v1/auth/setup", json={**OWNER, "username": "Owner", "accept_terms": True}
+    )
     assert response.status_code == 201
     assert response.json()["username"] == "owner"
     assert response.json()["is_owner"] is True
+    assert response.json()["terms_accepted"] is True
 
     status = client.get("/api/v1/auth/status").json()
     assert status["setup_required"] is False

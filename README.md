@@ -94,6 +94,10 @@ pnpm exec playwright show-report                # the last run's report, with tr
 
 On Linux the browsers need some system libraries: `sudo pnpm exec playwright install-deps chromium webkit`. Without them, run Chromium only with `pnpm e2e --project=chromium`; CI runs both.
 
+## Disclaimer
+
+openVitae is not a medical device and does not give medical advice. It comes with no warranty, and you use it at your own risk. Each account agrees to the [disclaimer and terms of use](docs/DISCLAIMER.md) once, when it's made, or at its next visit for accounts made earlier. They're in the app under Settings → About too.
+
 ## Licence
 
 openVitae is free software under the [GNU Affero General Public License](LICENSE), version 3 or (at your option) any later version: you may use, study, share and change it. If you share a changed version, or run one for other people over a network, you must offer them its source code under the same terms. The app links to its source under Settings → About; a changed version run for others should link to its own (the address is in `frontend/src/components/settings/AboutCard.tsx`).

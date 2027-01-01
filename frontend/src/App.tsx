@@ -12,6 +12,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { MorePage } from "./pages/MorePage";
 import { SetupPage } from "./pages/SetupPage";
 import { WorkoutsPage } from "./pages/WorkoutsPage";
+import { TermsPage } from "./pages/TermsPage";
 
 // Loaded on first visit, so the app has less to read when it starts (the offline cache keeps them
 // all). The tabs' own screens, sign-in and setup come with the start.
@@ -122,6 +123,9 @@ export function App() {
       </Routes>
     );
   }
+
+  // Asked once; a copy kept on the phone from before there were terms says nothing, so isn't asked.
+  if (user.terms_accepted === false) return <TermsPage />;
 
   return (
     <Routes>

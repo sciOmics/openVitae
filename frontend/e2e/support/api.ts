@@ -36,13 +36,14 @@ async function call<T>(
 }
 
 /** First-run setup through the API. The context that sends it is signed in afterwards. */
-export async function createOwner(request: APIRequestContext): Promise<void> {
+export async function createOwner(request: APIRequestContext, { acceptTerms = true } = {}): Promise<void> {
   const body: Schemas["SetupIn"] = {
     setup_code: SETUP_CODE,
     username: OWNER.username,
     display_name: OWNER.displayName,
     password: OWNER.password,
     timezone: TIME_ZONE,
+    accept_terms: acceptTerms,
   };
   await call(request, "POST", "/api/v1/auth/setup", body);
   // Straight to the app, past the welcome steps (the sign-in test goes through them), with
