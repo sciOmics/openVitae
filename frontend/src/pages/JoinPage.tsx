@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useCheckLink, useJoin, useLogout, useResetPassword } from "../api/auth";
 import { AuthCard } from "../components/AuthCard";
+import { AgreeToTerms } from "../components/TermsText";
 import { tokenFromHash } from "../lib/accountLinks";
 
 const MIN_PASSWORD_LENGTH = 12;
@@ -52,6 +53,8 @@ export function JoinPage() {
   const link = useCheckLink(token);
   const navigate = useNavigate();
   const join = useJoin(() => navigate("/", { replace: true }));
+  const [agreed, setAgreed] = useState(false);
+  const [mustAgree, setMustAgree] = useState(false);
   const form = useForm({
     mode: "uncontrolled",
     initialValues: { display_name: "", username: "", password: "", confirm: "" },
@@ -72,15 +75,17 @@ export function JoinPage() {
         <LinkStatus error={error ?? (link.data ? new Error("This link isn't an invite.") : null)} kind="invite" />
       ) : (
         <form
-          onSubmit={form.onSubmit(({ display_name, username, password }) =>
+          onSubmit={form.onSubmit(({ display_name, username, password }) => {
+            if (!agreed) return setMustAgree(true);
             join.mutate({
               token,
               display_name,
               username,
               password,
               timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            }),
-          )}
+              accept_terms: true,
+            });
+          })}
         >
           <Stack>
             {join.isError && <Alert color="red">{join.error.message}</Alert>}
@@ -104,6 +109,14 @@ export function JoinPage() {
               {...form.getInputProps("password")}
             />
             <PasswordInput label="Repeat password" autoComplete="new-password" key={form.key("confirm")} {...form.getInputProps("confirm")} />
+            <AgreeToTerms
+              checked={agreed}
+              onChange={(value) => {
+                setAgreed(value);
+                setMustAgree(false);
+              }}
+              error={mustAgree ? "Agree to the terms to go on" : undefined}
+            />
             <Button type="submit" loading={join.isPending} fullWidth mt="xs">
               Create account
             </Button>

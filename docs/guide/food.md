@@ -31,7 +31,7 @@ Without a connection, foods from **Recent** and **Search** (the ones kept on you
 
 ### Barcodes
 
-On the **New** tab, type a packet's barcode and tap **Look up**, or tap **Scan** to use the camera. A barcode you've saved before finds your own food. Otherwise only the barcode is sent to Open Food Facts, and what it knows fills in the new food: per serving when the packet says what a serving is, per 100 g otherwise. Always check it against the packet before saving.
+**Scan a barcode**, at the top of Add food (from Food or from Home), uses the camera. On the **New** tab you can also type a packet's barcode and tap **Look up**. A barcode you've saved before finds your own food, ready to add. One that isn't known anywhere opens the New tab with its barcode filled in. Otherwise only the barcode is sent to Open Food Facts, and what it knows fills in the new food: per serving when the packet says what a serving is, per 100 g otherwise. Always check it against the packet before saving.
 
 Scanning works in current browsers on iPhone and Android, including on phones without Google's services. The first scan loads the barcode reader, which takes a moment.
 

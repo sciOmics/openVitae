@@ -10,7 +10,7 @@ import {
 } from "./support/api";
 import { dayLabel, localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { expectNoModal, expectToast, openMore, openTab, selectOption } from "./support/ui";
+import { expectNoModal, expectToast, fillDuration, openMore, openTab, selectOption } from "./support/ui";
 
 /** A planned workout's row in the plan or on Home, by its name. */
 function workout(page: Page, name: string) {
@@ -75,7 +75,7 @@ test("races, planning workouts, logging one from the plan, and the plan on Home"
   await expect(page.getByRole("heading", { name: "Log activity" })).toBeVisible();
   await expect(page.getByLabel("Title")).toHaveValue("Easy run");
   await expect(page.getByLabel("Date")).toHaveValue(localDate(0));
-  await page.getByLabel("Duration").fill("31:05");
+  await fillDuration(page, "Duration", "31:05");
   await page.getByLabel("Distance (km)").fill("5.2");
   await page.getByRole("button", { name: "Save" }).click();
   await expectToast(page, "Activity saved");

@@ -254,3 +254,35 @@ def test_only_the_owner_and_those_it_allows_reach_the_servers_own_network(
 )
 def test_which_addresses_are_public(address: str, public: bool):
     assert is_public(address) is public
+
+
+def test_the_terms_are_agreed_once_when_joining_or_at_the_next_visit(owner_client: TestClient):
+    # The owner's setup didn't agree (the tests' setup leaves it out): asked at the next visit.
+    assert owner_client.get("/api/v1/auth/me").json()["terms_accepted"] is False
+    response = owner_client.post("/api/v1/auth/terms")
+    assert response.status_code == 200, response.text
+    assert response.json()["terms_accepted"] is True
+    with db_of(owner_client) as db:
+        owner = db.scalar(select(User).where(User.username == "owner"))
+        assert owner.terms_version == 1 and owner.terms_accepted_at is not None
+
+    # Agreed in the invite's form: not asked again.
+    client = new_client(owner_client)
+    response = client.post(
+        "/api/v1/auth/join",
+        json={
+            "token": invite(owner_client),
+            "username": "kim",
+            "display_name": "Kim",
+            "password": PASSWORD,
+            "accept_terms": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["terms_accepted"] is True
+
+    # New terms: everyone is asked again.
+    with db_of(owner_client) as db:
+        db.execute(update(User).values(terms_version=0))
+        db.commit()
+    assert client.get("/api/v1/auth/me").json()["terms_accepted"] is False

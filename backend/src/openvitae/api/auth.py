@@ -87,6 +87,8 @@ class UserOut(BaseModel):
     two_factor_enabled: bool
     # May set addresses on the server's own network (the coach's model, notifications).
     local_network: bool = Field(validation_alias="reaches_local_network")
+    # Has agreed to the current disclaimer and terms of use; the app asks first if not.
+    terms_accepted: bool
 
 
 class AuthStatus(BaseModel):
@@ -102,6 +104,8 @@ class SetupIn(BaseModel):
     password: NewPassword
     # The browser's time zone, a better default than the server's (often UTC in a container).
     timezone: TimeZoneName | None = None
+    # Agreed to the disclaimer and terms of use. Without it the app asks at the first visit.
+    accept_terms: bool = False
 
 
 class LoginIn(BaseModel):
@@ -233,6 +237,8 @@ def setup(
         timezone=body.timezone,
         is_owner=True,
     )
+    if body.accept_terms:
+        user.accept_terms()
     return _sign_in(db, user, request, response, settings).user
 
 
@@ -348,6 +354,14 @@ def me(user: CurrentUser) -> UserOut:
     return UserOut.model_validate(user)
 
 
+@router.post("/terms")
+def accept_terms(user: CurrentUser, db: DbSession) -> UserOut:
+    """Agree to the current disclaimer and terms of use."""
+    user.accept_terms()
+    db.commit()
+    return UserOut.model_validate(user)
+
+
 @router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(
     body: PasswordChangeIn, request: Request, db: DbSession, auth: CurrentSession
@@ -383,6 +397,7 @@ class JoinIn(LinkIn):
     display_name: Annotated[str, Field(min_length=1, max_length=128)]
     password: NewPassword
     timezone: TimeZoneName | None = None
+    accept_terms: bool = False
 
 
 class PasswordResetIn(LinkIn):
@@ -438,6 +453,8 @@ def join(
         password=body.password,
         timezone=body.timezone,
     )
+    if body.accept_terms:
+        user.accept_terms()
     return _sign_in(db, user, request, response, settings).user
 
 

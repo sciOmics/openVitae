@@ -9,7 +9,6 @@ import {
   SimpleGrid,
   Stack,
   Text,
-  TextInput,
   UnstyledButton,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
@@ -34,6 +33,7 @@ import { RpePicker } from "../activities/RpePicker";
 import { BottomSheet } from "../BottomSheet";
 import { AddFood } from "../food/AddFoodModal";
 import { EntryForm } from "../journal/JournalEntryModal";
+import { DurationInput } from "../DurationInput";
 
 type Sheet = "weigh-in" | "food" | "journal" | "activity";
 
@@ -263,8 +263,8 @@ function QuickActivity({ onDone }: { onDone: () => void }) {
             allowDeselect={false}
             {...form.getInputProps("type")}
           />
-          <SimpleGrid cols={hasDistance ? 2 : 1}>
-            <TextInput label="Duration" placeholder="mm:ss or h:mm:ss" inputMode="decimal" {...form.getInputProps("duration")} />
+          <SimpleGrid cols={1}>
+            <DurationInput label="Duration" {...form.getInputProps("duration")} />
             {hasDistance && (
               <NumberInput
                 label={`Distance (${units.distance})`}

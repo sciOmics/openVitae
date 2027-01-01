@@ -13,6 +13,14 @@ test("first-run setup, the welcome steps, signing out, and signing back in", asy
   await page.getByLabel("Username").fill(OWNER.username);
   await page.getByLabel("Password", { exact: true }).fill(OWNER.password);
   await page.getByLabel("Repeat password").fill(OWNER.password);
+  // The disclaimer and terms are agreed to first; they can be read from the link.
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Agree to the terms to go on")).toBeVisible();
+  await page.getByRole("button", { name: "disclaimer and terms of use" }).click();
+  const terms = page.getByRole("dialog", { name: "Disclaimer and terms of use" });
+  await expect(terms).toContainText("not a medical device");
+  await terms.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("checkbox", { name: /I agree to its disclaimer/ }).check();
   await page.getByRole("button", { name: "Create account" }).click();
 
   // Units, what's tracked, a few facts, a goal, then where data comes from.

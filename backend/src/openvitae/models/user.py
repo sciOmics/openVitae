@@ -21,6 +21,10 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     # be on the server's own network. Always so for the owner; for others, the owner decides
     # (see openvitae.outgoing).
     local_network: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # The disclaimer and terms of use (openvitae.terms): which version was agreed to, and when.
+    # An account made before there were terms, or by the command line, agrees at its next visit.
+    terms_version: Mapped[int | None]
+    terms_accepted_at: Mapped[datetime | None]
 
     # Two-factor sign-in. Secrets are encrypted with the server key (see openvitae.crypto).
     totp_secret: Mapped[str | None] = mapped_column(Text)
@@ -33,6 +37,18 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     @property
     def two_factor_enabled(self) -> bool:
         return self.totp_enabled_at is not None
+
+    @property
+    def terms_accepted(self) -> bool:
+        from openvitae.terms import TERMS_VERSION
+
+        return self.terms_version == TERMS_VERSION
+
+    def accept_terms(self) -> None:
+        from openvitae.terms import TERMS_VERSION
+
+        self.terms_version = TERMS_VERSION
+        self.terms_accepted_at = utcnow()
 
     @property
     def reaches_local_network(self) -> bool:

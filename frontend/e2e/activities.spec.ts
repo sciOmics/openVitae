@@ -1,15 +1,7 @@
 import { createActivity, getActivity } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import {
-  chooseSegment,
-  expectNoModal,
-  expectToast,
-  openMore,
-  openSettings,
-  openTab,
-  selectOption,
-} from "./support/ui";
+import { chooseSegment, expectNoModal, expectToast, fillDuration, openMore, openSettings, openTab, selectOption } from "./support/ui";
 
 test("logging a run in default shoes and a BJJ session, then editing and deleting", async ({
   page,
@@ -38,7 +30,7 @@ test("logging a run in default shoes and a BJJ session, then editing and deletin
   await page.getByRole("link", { name: "Log activity" }).click();
   await expect(page.getByRole("combobox", { name: "Type" })).toHaveValue("Run");
   await expect(page.getByRole("combobox", { name: "Gear" })).toHaveValue("Daily Trainer 3");
-  await page.getByLabel("Duration").fill("42:00");
+  await fillDuration(page, "Duration", "42:00");
   await page.getByLabel("Distance (km)").fill("7");
   await expect(page.getByText("Pace 6:00 /km")).toBeVisible();
   await page.getByRole("button", { name: "6", exact: true }).click();
@@ -53,7 +45,7 @@ test("logging a run in default shoes and a BJJ session, then editing and deletin
   await selectOption(page, page.getByRole("combobox", { name: "Type" }), "Brazilian jiu-jitsu");
   await expect(page.getByLabel("Distance (km)")).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Gear" })).toHaveCount(0);
-  await page.getByLabel("Duration").fill("1:30:00");
+  await fillDuration(page, "Duration", "1:30:00");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectToast(page, "Activity saved");
 

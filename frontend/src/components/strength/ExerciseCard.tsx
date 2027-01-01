@@ -287,10 +287,11 @@ function SetLine({
             <TextInput
               {...field}
               aria-label={countLabel}
-              placeholder="m:ss"
+              placeholder="sec"
               value={values.duration}
               onChange={(event) => change({ duration: event.currentTarget.value })}
-              // The iPhone number keypad with "." has no colon: "1.30" reads as 1:30.
+              // Too narrow for minute and second boxes: a plain number is seconds, and on the
+              // number keypad (no colon) "1.30" reads as 1:30.
               inputMode="decimal"
               error={missing}
             />

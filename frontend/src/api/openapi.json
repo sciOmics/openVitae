@@ -208,6 +208,28 @@
         }
       }
     },
+    "/api/v1/auth/terms": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Accept Terms",
+        "description": "Agree to the current disclaimer and terms of use.",
+        "operationId": "accept_terms_api_v1_auth_terms_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/password": {
       "post": {
         "tags": [
@@ -16480,6 +16502,11 @@
               }
             ],
             "title": "Timezone"
+          },
+          "accept_terms": {
+            "type": "boolean",
+            "title": "Accept Terms",
+            "default": false
           }
         },
         "type": "object",
@@ -23283,6 +23310,11 @@
               }
             ],
             "title": "Timezone"
+          },
+          "accept_terms": {
+            "type": "boolean",
+            "title": "Accept Terms",
+            "default": false
           }
         },
         "type": "object",
@@ -26514,6 +26546,10 @@
           "local_network": {
             "type": "boolean",
             "title": "Local Network"
+          },
+          "terms_accepted": {
+            "type": "boolean",
+            "title": "Terms Accepted"
           }
         },
         "type": "object",
@@ -26523,7 +26559,8 @@
           "display_name",
           "is_owner",
           "two_factor_enabled",
-          "local_network"
+          "local_network",
+          "terms_accepted"
         ],
         "title": "UserOut"
       },

@@ -11,7 +11,7 @@ The first release is being prepared. What it holds so far:
 - Activities by hand or from recordings (FIT, GPX, TCX, and .zip exports), matched with what was logged by hand, with laps, routes drawn without a map service, splits, heart-rate zones, weather and gear.
 - Strength workouts from templates (with notes on their exercises, such as a cue or a video link), an effort for each set (reps left, RPE, easy/moderate/hard or none, chosen for each exercise) and a suggestion for next time, a rest timer with its length (or none) for each exercise, a pause; routines followed step by step; sets from a watch's recording.
 - Body measurements (choose the ones you track; a new account starts with body weight and what a watch brings in), supplements with barcodes, symptoms and a journal, fuel for long sessions.
-- Food: foods, recipes, saved meals, barcodes (Open Food Facts) and USDA search, the same as yesterday, several foods at once, meal photos, and an energy balance against the weight trend.
+- Food: foods, recipes, saved meals, barcodes (Open Food Facts, scanned from the top of Add food, on Food or Home) and USDA search, the same as yesterday, several foods at once, meal photos, and an energy balance against the weight trend.
 - Martial arts: techniques, class plans, rounds, sparring and drilling time, belts with stripes.
 
 ### Planning and insights
@@ -29,6 +29,8 @@ The first release is being prepared. What it holds so far:
 ### Running it
 
 - One Docker container for Synology and other hosts, nightly backups, an installable app that works offline at the gym, two-factor sign-in.
+- Times typed in separate hour, minute and second boxes, for phones' number keypads, which have no colon.
 - A new account starts small, with running insights, food and goals among the optional screens; the rest are a switch away in Settings → Screens.
 - More than one person on a server: invites, password-reset links, turning accounts off; everyone's data is their own.
+- A disclaimer and terms of use (not medical advice, no warranty), agreed to once by each account: when it's made, or at the next visit for accounts made before.
 - Export everything, and import an export, a training spreadsheet, or another app's CSV.

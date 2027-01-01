@@ -2,7 +2,7 @@ import { createActivity, updateProfile } from "./support/api";
 import { dayLabel, localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 import { gpxRun, twoDaysAgo } from "./support/recordings";
-import { openTab } from "./support/ui";
+import { durationBoxes, openTab } from "./support/ui";
 
 async function importFiles(page: import("@playwright/test").Page, name: string, gpx: string) {
   await page.goto("/");
@@ -50,7 +50,7 @@ test("importing a recording adds a run with the device's measurements", async ({
   await expect(page.getByRole("combobox", { name: "Type" })).toHaveValue("Run");
   await expect(page.getByLabel("Title")).toHaveValue("Harbour loop");
   await expect(page.getByLabel("Distance (km)")).toHaveValue("3.6");
-  await expect(page.getByLabel("Duration")).toHaveValue("20:00");
+  expect(await durationBoxes(page, "Duration")).toEqual(["", "20", "0"]);
 
   await page.goto("/records");
   await expect(page.locator(".mantine-Card-root", { hasText: "1 km" })).toContainText("5:33");

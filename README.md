@@ -11,6 +11,23 @@ A self-hosted health and fitness tracker for people who train across disciplines
 - [Architecture](docs/ARCHITECTURE.md)
 - [Contributing](CONTRIBUTING.md) and [reporting a security problem](SECURITY.md)
 
+## Installing
+
+openVitae runs on your own server, and your phone uses it as an app. Three steps:
+
+1. **Run the container.** On any machine with Docker and the Compose plugin, put [`docker-compose.yml`](docker-compose.yml) in a folder, set `TZ`, `PUID` and `PGID` in it, and start it with `docker compose up -d`. Your data lives in `./data` next to it. [Deploying](docs/DEPLOYMENT.md) walks through a Synology NAS step by step, and other Docker hosts.
+2. **Give it an HTTPS address.** Put a reverse proxy with a certificate in front of it, such as Caddy, nginx or DSM's own, at an address like `https://fitness.example.com`. Phones only install web apps from HTTPS addresses. [On other Docker hosts](docs/DEPLOYMENT.md#on-other-docker-hosts) has a two-line Caddy setup.
+3. **Open the address and create your account.** The first visit sets up the first account; after that, the owner can invite others from Settings → People.
+
+### The app on your phone
+
+- **iPhone or iPad:** open the address in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android, including GrapheneOS:** open the address in the browser, open its menu (⋮), then **Install app** or **Add to Home screen**.
+
+It then opens full screen from its icon, like any other app, and keeps working without a connection: a workout, a weigh-in or a food you've had before is kept on the phone and sent once the server can be reached. On a computer, Chrome and Edge offer **Install** in the address bar too. More in the [user guide](docs/guide/getting-started.md#the-app-on-your-phone).
+
+To update, pull the new image and restart the container (`docker compose pull && docker compose up -d`); the installed app picks up the new version the next time it's opened. See [Updating](docs/DEPLOYMENT.md#updating).
+
 ## Bringing in your data
 
 **Settings → Your data → Import…** takes an openVitae export (.zip or one of its CSV files) or a training spreadsheet (.xlsx). A spreadsheet is read by sheet: Runs, Exercise, Body, Heart, Plan, Nutrition and Notes, with columns found by their headers. You see a preview of what would be added, with notes on what was guessed (such as activity types from names), before anything is saved. Weights typed in pounds (`=160.5/2.2`) are converted exactly, "NA" and "Not measured" become empty, and importing the same file again changes nothing.
@@ -76,6 +93,10 @@ pnpm exec playwright show-report                # the last run's report, with tr
 ```
 
 On Linux the browsers need some system libraries: `sudo pnpm exec playwright install-deps chromium webkit`. Without them, run Chromium only with `pnpm e2e --project=chromium`; CI runs both.
+
+## Disclaimer
+
+openVitae is not a medical device and does not give medical advice. It comes with no warranty, and you use it at your own risk. Each account agrees to the [disclaimer and terms of use](docs/DISCLAIMER.md) once, when it's made, or at its next visit for accounts made earlier. They're in the app under Settings → About too.
 
 ## Licence
 

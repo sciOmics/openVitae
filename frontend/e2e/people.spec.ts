@@ -45,6 +45,7 @@ test("inviting someone, who makes an account of their own, and helping them back
   await alex.getByLabel("Username").fill(ALEX.username);
   await alex.getByLabel("Password", { exact: true }).fill(ALEX.password);
   await alex.getByLabel("Repeat password").fill(ALEX.password);
+  await alex.getByRole("checkbox", { name: /I agree to its disclaimer/ }).check();
   await alex.getByRole("button", { name: "Create account" }).click();
   await expect(alex.getByText("Step 1 of 5: How you measure")).toBeVisible();
 

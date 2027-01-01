@@ -32,6 +32,7 @@ import {
   unitToKg,
   unitToMetres,
 } from "../../lib/units";
+import { DurationInput } from "../DurationInput";
 
 type Values = {
   kind: Goal["kind"];
@@ -247,7 +248,7 @@ function GoalForm({
 
         {values.kind === "run" && (
           <>
-            <SimpleGrid cols={2}>
+            <SimpleGrid cols={1}>
               <NumberInput
                 label={`Distance (${units.distance})`}
                 min={0}
@@ -255,7 +256,7 @@ function GoalForm({
                 inputMode="decimal"
                 {...form.getInputProps("distance")}
               />
-              <TextInput label="In (time)" placeholder="h:mm:ss" inputMode="decimal" {...form.getInputProps("time")} />
+              <DurationInput label="In (time)" {...form.getInputProps("time")} />
             </SimpleGrid>
             <Group gap={6}>
               {RACE_DISTANCES.slice(0, 4).map((preset) => (

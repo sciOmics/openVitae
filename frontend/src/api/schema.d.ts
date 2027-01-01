@@ -132,6 +132,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Terms
+         * @description Agree to the current disclaimer and terms of use.
+         */
+        post: operations["accept_terms_api_v1_auth_terms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password": {
         parameters: {
             query?: never;
@@ -4908,6 +4928,11 @@ export interface components {
             password: string;
             /** Timezone */
             timezone?: string | null;
+            /**
+             * Accept Terms
+             * @default false
+             */
+            accept_terms: boolean;
         };
         /** JournalEntryIn */
         JournalEntryIn: {
@@ -6876,6 +6901,11 @@ export interface components {
             password: string;
             /** Timezone */
             timezone?: string | null;
+            /**
+             * Accept Terms
+             * @default false
+             */
+            accept_terms: boolean;
         };
         /** SheetPreview */
         SheetPreview: {
@@ -7818,6 +7848,8 @@ export interface components {
             two_factor_enabled: boolean;
             /** Local Network */
             local_network: boolean;
+            /** Terms Accepted */
+            terms_accepted: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -8177,6 +8209,26 @@ export interface operations {
         };
     };
     me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+        };
+    };
+    accept_terms_api_v1_auth_terms_post: {
         parameters: {
             query?: never;
             header?: never;

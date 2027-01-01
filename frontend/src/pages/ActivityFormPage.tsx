@@ -49,6 +49,7 @@ import {
   unitToCelsius,
   unitToMetres,
 } from "../lib/units";
+import { DurationInput } from "../components/DurationInput";
 
 type Units = ReturnType<typeof useUnits>;
 type Terrain = NonNullable<ActivityInput["terrain"]>;
@@ -401,14 +402,8 @@ function ActivityForm({
             {...form.getInputProps("title")}
           />
 
-          <SimpleGrid cols={hasDistance ? 2 : 1}>
-            <TextInput
-              label="Duration"
-              placeholder="mm:ss or h:mm:ss"
-              // The iPhone number keypad with "." has no colon: "52.17" reads as 52:17.
-              inputMode="decimal"
-              {...form.getInputProps("duration")}
-            />
+          <SimpleGrid cols={1}>
+            <DurationInput label="Duration" {...form.getInputProps("duration")} />
             {hasDistance && (
               <NumberInput
                 label={`Distance (${units.distance})`}
@@ -431,12 +426,7 @@ function ActivityForm({
             <>
               <SimpleGrid cols={2}>
                 <NumberInput label="Rounds" min={1} max={100} allowDecimal={false} {...form.getInputProps("rounds")} />
-                <TextInput
-                  label="Round length"
-                  placeholder="m:ss"
-                  inputMode="decimal"
-                  {...form.getInputProps("round_length")}
-                />
+                <DurationInput label="Round length" parts="ms" {...form.getInputProps("round_length")} />
               </SimpleGrid>
               <SimpleGrid cols={2}>
                 <NumberInput

@@ -1,7 +1,7 @@
 import { createActivity, createMilestone } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { openMore } from "./support/ui";
+import { fillDuration, openMore } from "./support/ui";
 
 test("martial arts: mat time per week, a new rank and the training since", async ({ page }) => {
   const sessions: [string, number, number][] = [
@@ -58,9 +58,9 @@ test("a class in detail: rounds, sparring and drilling, then a stripe", async ({
 
   // Logged by hand, with its rounds and how the time was spent.
   await page.goto("/activities/new?type=bjj");
-  await page.getByLabel("Duration").fill("1:30:00");
+  await fillDuration(page, "Duration", "1:30:00");
   await page.getByLabel("Rounds").fill("6");
-  await page.getByLabel("Round length").fill("5");
+  await fillDuration(page, "Round length", "5:00");
   await page.getByLabel("Sparring (min)").fill("30");
   await page.getByLabel("Drilling (min)").fill("40");
   await page.getByRole("button", { name: "Save" }).click();
