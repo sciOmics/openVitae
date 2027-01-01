@@ -1,7 +1,7 @@
 import { createActivity } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { chooseSegment, expectNoModal, openMore, selectOption } from "./support/ui";
+import { chooseSegment, expectNoModal, fillDuration, openMore, selectOption } from "./support/ui";
 
 test("keeping a fuel library", async ({ page }) => {
   await page.goto("/");
@@ -64,7 +64,7 @@ test("fuel taken on a long run: from the library and something else, with carbs 
   const dialog = page.getByRole("dialog", { name: "Add fuel" });
   await selectOption(page, dialog.getByRole("combobox", { name: "What" }), "Trailfuel Gel · Lemon");
   await dialog.getByLabel("Servings").fill("2");
-  await dialog.getByLabel("When").fill("0:40");
+  await fillDuration(dialog, "When, into it", "0:40");
   await dialog.getByRole("button", { name: "Add" }).click();
   await expect(dialog).toBeHidden();
   await expect(card).toContainText("0:40 · 2 × Trailfuel Gel · Lemon · 50 g carbs");
@@ -73,7 +73,8 @@ test("fuel taken on a long run: from the library and something else, with carbs 
   await selectOption(page, dialog.getByRole("combobox", { name: "What" }), "Something else");
   await dialog.getByLabel("Name").fill("Banana");
   await dialog.getByLabel("Carbs").fill("28");
-  await dialog.getByLabel("When").fill("75");
+  // 75 minutes is 1 h 15.
+  await fillDuration(dialog, "When, into it", "75");
   await dialog.getByRole("button", { name: "Add" }).click();
   await expect(card).toContainText("1:15 · Banana · 28 g carbs");
   // 78 g over two hours.

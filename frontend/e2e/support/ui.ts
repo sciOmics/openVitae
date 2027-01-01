@@ -72,3 +72,33 @@ export async function expectToast(page: Page, message: string): Promise<void> {
 export async function expectNoModal(page: Page): Promise<void> {
   await expect(page.locator(".mantine-Modal-overlay")).toHaveCount(0);
 }
+
+/**
+ * Types a time into a time's separate boxes, the group named ``label``: "1:30:00" or "42:00"
+ * where there are seconds, "1:50" (hours and minutes) where there aren't.
+ */
+export async function fillDuration(scope: Page | Locator, label: string, time: string): Promise<void> {
+  const group = scope.getByRole("group", { name: label, exact: true });
+  const box = (name: string) => group.getByLabel(name, { exact: true });
+  const numbers = time.split(":").map(Number);
+  if ((await box("Seconds").count()) === 0) {
+    const [h, m] = numbers.length === 1 ? [0, numbers[0]] : numbers;
+    await box("Hours").fill(h ? String(h) : "");
+    await box("Minutes").fill(String(m));
+    return;
+  }
+  const [h, m, s] = numbers.length === 3 ? numbers : numbers.length === 2 ? [0, ...numbers] : [0, 0, numbers[0]];
+  if ((await box("Hours").count()) > 0) {
+    await box("Hours").fill(h ? String(h) : "");
+    await box("Minutes").fill(String(m));
+  } else {
+    await box("Minutes").fill(String(h * 60 + m));
+  }
+  await box("Seconds").fill(String(s));
+}
+
+/** What a time's boxes hold, as "h:mm:ss" / "m:ss" would read: e.g. ["1", "30", "0"]. */
+export async function durationBoxes(scope: Page | Locator, label: string): Promise<string[]> {
+  const group = scope.getByRole("group", { name: label, exact: true });
+  return group.getByRole("textbox").evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).value));
+}

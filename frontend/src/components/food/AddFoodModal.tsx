@@ -219,6 +219,8 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
         onSuccess: ({ food, found }) => {
           if (food) setPicks((now) => (now.some((p) => p.foodId === food.id) ? now : [...now, pickFood(food)]));
           else if (found) fillFrom(found);
+          // Not known anywhere: the form to add it, with its barcode filled in.
+          else setMode("new");
         },
       });
     },
@@ -358,6 +360,16 @@ export function AddFood({ date, initialMeal, onDone }: { date: string; initialMe
           setFromPhoto(null);
         }}
       />
+      {mode !== "new" && mode !== "quick" && canScan() && (
+        <Button
+          variant="light"
+          leftSection={<IconBarcode size={18} />}
+          loading={lookup.isPending}
+          onClick={() => setScanning(true)}
+        >
+          Scan a barcode
+        </Button>
+      )}
       {error && <Alert color="red">{error.message}</Alert>}
       {picks.length > 0 && (
         <Picked picks={picks} saving={createAll.isPending} onChange={setPicks} onAdd={logPicks} />

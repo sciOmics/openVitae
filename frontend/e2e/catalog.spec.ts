@@ -1,5 +1,5 @@
 import { expect, test } from "./support/fixtures";
-import { expectNoModal, openSettings, openTab, selectOption } from "./support/ui";
+import { expectNoModal, fillDuration, openSettings, openTab, selectOption } from "./support/ui";
 
 test("adding your own activity type and measurement, then using them", async ({ page }) => {
   await page.goto("/");
@@ -28,7 +28,7 @@ test("adding your own activity type and measurement, then using them", async ({ 
   await openTab(page, "Activities");
   await page.getByRole("link", { name: "Log activity" }).click();
   await selectOption(page, page.getByRole("combobox", { name: "Type" }), "Rock climbing");
-  await page.getByLabel("Duration").fill("1:30:00");
+  await fillDuration(page, "Duration", "1:30:00");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Rock climbing").first()).toBeVisible();
 

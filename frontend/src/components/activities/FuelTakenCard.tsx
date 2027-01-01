@@ -17,6 +17,7 @@ import { useState } from "react";
 import type { Activity } from "../../api/client";
 import { useActivityFuel, useAddFuelTaken, useFuel, useRemoveFuelTaken } from "../../api/fuel";
 import { formatMinute, fuelName, parseMinute } from "../../lib/fuel";
+import { DurationInput } from "../DurationInput";
 
 const OTHER = "other";
 
@@ -71,13 +72,12 @@ function AddFuel({ activityId, onDone }: { activityId: string; onDone: () => voi
           value={servings}
           onChange={setServings}
         />
-        <TextInput
-          label="When"
-          description="Minutes in, or h:mm"
-          placeholder="0:45"
+        <DurationInput
+          label="When, into it"
+          parts="hm"
           value={at}
-          onChange={(e) => setAt(e.currentTarget.value)}
-          error={at.trim() && minute === null ? "Like 45 or 1:05" : null}
+          onChange={setAt}
+          error={at.trim() && minute === null ? "Hours and minutes" : null}
         />
       </SimpleGrid>
       <Group>

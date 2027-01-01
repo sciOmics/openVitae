@@ -27,6 +27,7 @@ import {
   roundTo,
   unitToMetres,
 } from "../../lib/units";
+import { DurationInput } from "../DurationInput";
 
 type Values = {
   weekday: string;
@@ -202,7 +203,7 @@ function SlotForm({
           description="Optional, e.g. Easy run or Long run"
           {...form.getInputProps("title")}
         />
-        <SimpleGrid cols={type?.has_distance ? 2 : 1}>
+        <SimpleGrid cols={1}>
           {type?.has_distance && (
             <NumberInput
               label={`Distance (${units.distance})`}
@@ -212,7 +213,7 @@ function SlotForm({
               {...form.getInputProps("distance")}
             />
           )}
-          <TextInput label="Duration" placeholder="h:mm:ss" inputMode="decimal" {...form.getInputProps("duration")} />
+          <DurationInput label="Duration" {...form.getInputProps("duration")} />
         </SimpleGrid>
         <Textarea label="Notes" autosize minRows={1} {...form.getInputProps("notes")} />
         <Button type="submit" loading={create.isPending || update.isPending}>

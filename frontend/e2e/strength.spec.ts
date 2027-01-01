@@ -1,13 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./support/fixtures";
-import {
-  chooseSegment,
-  expectNoModal,
-  expectToast,
-  openSettings,
-  openTab,
-  selectOption,
-} from "./support/ui";
+import { chooseSegment, expectNoModal, expectToast, fillDuration, openSettings, openTab, selectOption } from "./support/ui";
 
 /** Adds a line for an exercise from the library, found by searching for its name. */
 async function addExercise(page: Page, name: string): Promise<void> {
@@ -54,7 +47,7 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   await line(page, 2).getByLabel("Reps").fill("12");
   await line(page, 2).getByLabel("Level").fill("#8");
   await addExercise(page, "Plank");
-  await line(page, 3).getByLabel("Time").fill("0:45");
+  await fillDuration(line(page, 3), "Time", "0:45");
 
   // An exercise that isn't in the library yet, created from the picker.
   await page.getByRole("button", { name: "Add exercise" }).click();

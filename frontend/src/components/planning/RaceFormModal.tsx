@@ -26,6 +26,7 @@ import {
   roundTo,
   unitToMetres,
 } from "../../lib/units";
+import { DurationInput } from "../DurationInput";
 
 type Values = {
   name: string;
@@ -172,9 +173,9 @@ function RaceForm({ race, onDone }: { race: Race | null; onDone: () => void }) {
         </SimpleGrid>
         <TextInput label="Location" {...form.getInputProps("location")} />
         <TextInput label="Website" placeholder="https://" inputMode="url" {...form.getInputProps("url")} />
-        <SimpleGrid cols={finished ? 2 : 1}>
-          <TextInput label="Goal time" placeholder="h:mm:ss" inputMode="decimal" {...form.getInputProps("goal")} />
-          {finished && <TextInput label="Finish time" placeholder="h:mm:ss" inputMode="decimal" {...form.getInputProps("result")} />}
+        <SimpleGrid cols={1}>
+          <DurationInput label="Goal time" {...form.getInputProps("goal")} />
+          {finished && <DurationInput label="Finish time" {...form.getInputProps("result")} />}
         </SimpleGrid>
         {finished && (
           <Select

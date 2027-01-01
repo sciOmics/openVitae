@@ -49,6 +49,7 @@ import {
   unitToMetres,
 } from "../../lib/units";
 import { PlannedStatusBadge } from "./PlannedStatusBadge";
+import { DurationInput } from "../DurationInput";
 
 type TimeOfDay = PlannedInput["time_of_day"];
 
@@ -248,7 +249,7 @@ function PlannedForm({
           description="Optional, e.g. Tempo or Long run"
           {...form.getInputProps("title")}
         />
-        <SimpleGrid cols={type?.has_distance ? 2 : 1}>
+        <SimpleGrid cols={1}>
           {type?.has_distance && (
             <NumberInput
               label={`Distance (${units.distance})`}
@@ -258,13 +259,7 @@ function PlannedForm({
               {...form.getInputProps("distance")}
             />
           )}
-          <TextInput
-            label="Duration"
-            placeholder="h:mm:ss"
-            // The iPhone number keypad with "." has no colon: "1.05.00" reads as 1:05:00.
-            inputMode="decimal"
-            {...form.getInputProps("duration")}
-          />
+          <DurationInput label="Duration" {...form.getInputProps("duration")} />
         </SimpleGrid>
         <TagsInput
           label="Tags"

@@ -1,7 +1,7 @@
 import { addMeasurements, createActivity, createGear } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { expectNoModal, expectToast } from "./support/ui";
+import { expectNoModal, expectToast, fillDuration } from "./support/ui";
 
 test("Home shows the latest body numbers and shoes near the end of their life", async ({ page }) => {
   await addMeasurements(page.request, [
@@ -75,7 +75,7 @@ test("the quick-log row: a weigh-in, food, a journal note and a run, each withou
   await row.getByRole("button", { name: "Activity" }).click();
   const activity = page.getByRole("dialog", { name: "Activity" });
   await expect(activity.getByRole("combobox", { name: "Type" })).toHaveValue("Run");
-  await activity.getByLabel("Duration").fill("30:00");
+  await fillDuration(activity, "Duration", "30:00");
   await activity.getByLabel("Distance (km)").fill("5.2");
   await activity.getByRole("button", { name: "5", exact: true }).click();
   await activity.getByRole("button", { name: "Log activity" }).click();
