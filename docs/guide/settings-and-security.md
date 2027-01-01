@@ -112,4 +112,4 @@ Export everything, import an export or a spreadsheet, and bring in readings or a
 
 ## About
 
-**About**, the last section, shows which version of openVitae the server runs, its licence (the GNU Affero General Public License: openVitae is free software) and a link to its source code.
+**About**, the last section, shows which version of openVitae the server runs, its licence (the GNU Affero General Public License: openVitae is free software), a link to its source code, and the disclaimer and terms of use you agreed to.
