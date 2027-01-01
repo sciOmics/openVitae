@@ -10,7 +10,7 @@ Activities are everything you do: runs, rides, swims, classes, hikes and strengt
 
 For something quick, the **Activity** button on Home takes the type, duration, distance and effort of something you did today. **Log activity** on Activities takes the type, a title, the date and start time, and whatever you know. That can be the duration, distance and climb, average and maximum heart rate, cadence, calories, the weather, where it was and on what terrain, your shoes or bike, and notes.
 
-Type a duration as 52:17 or 1:05:30, or as a number of minutes (45). A phone's number keypad has no colon, so a dot works too: 52.17 is 52:17 and 1.05.30 is 1:05:30. After a dot, minutes and seconds take two digits, so 48.5 isn't accepted (it could mean 48:05 or 48:30). In a timed set, such as a plank, a plain number is seconds: 60 is a minute.
+A duration has a box each for hours, minutes and seconds, so a phone's number keypad is all you need. Leave a box empty for none, and minutes past 59 carry on into hours: 90 minutes is 1:30:00. Round lengths, and times in a template's timed sets, have minute and second boxes; fuel times, hours and minutes. In a workout's timed set, such as a plank, there's room for one box: a plain number is seconds (60 is a minute), and 1.30 is 1:30.
 
 Give each activity an **effort** from 1 (very easy) to 10 (all out). Training load is effort times minutes, so activities without one don't count toward it; see [Load and recovery](insights.md#load-and-recovery).
 

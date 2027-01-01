@@ -8,7 +8,6 @@ import {
   SimpleGrid,
   Stack,
   Text,
-  TextInput,
 } from "@mantine/core";
 import { useState } from "react";
 import type { Race } from "../../api/client";
@@ -16,6 +15,7 @@ import { useFuel } from "../../api/fuel";
 import { useUpdateRace } from "../../api/planning";
 import { formatMinute, fuelName } from "../../lib/fuel";
 import { parseRaceTime, planFueling, type PlanProduct } from "../../lib/fuelPlan";
+import { DurationInput } from "../DurationInput";
 
 function clock(seconds: number): string {
   const minutes = Math.round(seconds / 60);
@@ -100,13 +100,12 @@ function Planner({ race, onDone }: { race: Race; onDone: () => void }) {
         />
       )}
       <SimpleGrid cols={2} spacing="xs">
-        <TextInput
+        <DurationInput
           label="Expected time"
-          description="h:mm"
-          placeholder="4:30"
+          parts="hm"
           value={time}
-          onChange={(e) => setTime(e.currentTarget.value)}
-          error={time.trim() && seconds === null ? "Like 4:30" : null}
+          onChange={setTime}
+          error={time.trim() && seconds === null ? "Hours and minutes" : null}
         />
         <NumberInput label="Carbs an hour" suffix=" g" min={20} max={150} step={5} value={rate} onChange={setRate} />
         <NumberInput label="First at" suffix=" min" min={0} max={180} step={5} value={first} onChange={setFirst} />

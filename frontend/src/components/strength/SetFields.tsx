@@ -1,5 +1,6 @@
 import { Group, NumberInput, TextInput } from "@mantine/core";
 import type { SetShape, SetValues } from "../../lib/sets";
+import { DurationInput } from "../DurationInput";
 
 /** The inputs one set needs: its count (reps, time or distance) and its load, if any. */
 export function SetFields({
@@ -36,15 +37,12 @@ export function SetFields({
         />
       )}
       {shape.counts === "time" && (
-        <TextInput
+        <DurationInput
           label={`Time${side}`}
-          placeholder="m:ss"
+          parts="ms"
           value={values.duration}
-          onChange={(event) => set({ duration: event.currentTarget.value })}
-          // The iPhone number keypad with "." has no colon: "1.30" reads as 1:30.
-          inputMode="decimal"
+          onChange={(duration) => set({ duration })}
           error={error}
-          w={88}
         />
       )}
       {shape.counts === "distance" && (

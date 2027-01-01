@@ -1,6 +1,6 @@
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { openMore, selectOption } from "./support/ui";
+import { durationBoxes, openMore, selectOption } from "./support/ui";
 
 const H = { "X-Requested-With": "openvitae-e2e" };
 
@@ -18,7 +18,7 @@ test("races: a fueling plan from the fuel library, with a caffeine limit", async
   await openMore(page, "Races");
   await page.getByRole("button", { name: "Fueling plan" }).click();
   const dialog = page.getByRole("dialog", { name: "Fueling for Spring Half" });
-  await expect(dialog.getByLabel("Expected time")).toHaveValue("1:50"); // the goal time
+  expect(await durationBoxes(dialog, "Expected time")).toEqual(["1", "50"]); // the goal time
   const products = dialog.getByRole("combobox", { name: "Products" });
   await selectOption(page, products, "Trailfuel Gel · Lemon · 25 g");
   await selectOption(page, products, "Trailfuel Gel · Cola · 25 g");

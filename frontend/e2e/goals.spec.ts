@@ -1,7 +1,7 @@
 import { addMeasurements, createActivity } from "./support/api";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { chooseSegment, expectNoModal, openMore, selectOption } from "./support/ui";
+import { chooseSegment, expectNoModal, fillDuration, openMore, selectOption } from "./support/ui";
 
 test("goals of each kind with their progress, and milestones with the training since", async ({
   page,
@@ -55,7 +55,7 @@ test("goals of each kind with their progress, and milestones with the training s
   await page.getByRole("button", { name: "Add goal" }).click();
   await chooseSegment(form, "Kind", "Run");
   await form.getByRole("button", { name: "10K", exact: true }).click();
-  await form.getByLabel("In (time)").fill("50:00");
+  await fillDuration(form, "In (time)", "50:00");
   await form.getByLabel("Counting from").fill(localDate(-30));
   await form.getByLabel("By").fill(localDate(40));
   await form.getByRole("button", { name: "Save" }).click();

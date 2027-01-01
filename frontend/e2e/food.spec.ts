@@ -2,7 +2,7 @@ import { addFoodEntry, addMeasurements, createFood } from "./support/api";
 import { filmBarcode } from "./support/camera";
 import { localDate } from "./support/dates";
 import { expect, test } from "./support/fixtures";
-import { expectToast, openMore } from "./support/ui";
+import { expectToast, openMore, openTab } from "./support/ui";
 
 test("food: targets, a new food, the same again from recent, a quick entry, then less of it", async ({
   page,
@@ -190,13 +190,21 @@ test("food: the app's own barcode reader finds a food from its packet", async ({
   await add.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("region", { name: "Snacks" })).toContainText("Granola bar");
 
-  // Again, with the reader already set up.
+  // Again, with the reader already set up, from the button at the top of Add food.
   await page.getByRole("button", { name: "Add to breakfast" }).click();
-  await add.getByText("New", { exact: true }).click();
-  await add.getByRole("button", { name: "Scan" }).click();
+  await add.getByRole("button", { name: "Scan a barcode" }).click();
   await expect(add.getByText("1 bar: 180 kcal")).toBeVisible();
   await add.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("region", { name: "Breakfast" })).toContainText("Granola bar");
+
+  // And from Home's quick-log row.
+  await openTab(page, "Home");
+  await page.getByRole("group", { name: "Log quickly" }).getByRole("button", { name: "Food" }).click();
+  const quick = page.getByRole("dialog", { name: "Add food" });
+  await quick.getByRole("button", { name: "Scan a barcode" }).click();
+  await expect(quick.getByText("1 bar: 180 kcal")).toBeVisible({ timeout: 15_000 });
+  await quick.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(quick).toBeHidden();
 });
 
 test("food: a photo of lunch, moved to dinner, then deleted", async ({ page }) => {
