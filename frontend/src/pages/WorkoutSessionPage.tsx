@@ -13,10 +13,11 @@ import {
   Title,
 } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
-import { IconPlus } from "@tabler/icons-react";
+import { IconPlayerPause, IconPlayerPlay, IconPlus } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
+import { useProfile } from "../api/profile";
 import { useReplaceSets, useSaveWorkout } from "../api/strength";
 import { RpePicker } from "../components/activities/RpePicker";
 import { CancelWorkoutSheet } from "../components/strength/CancelWorkoutSheet";
@@ -25,10 +26,11 @@ import { ExercisePicker } from "../components/strength/ExercisePicker";
 import { FollowAlong } from "../components/strength/FollowAlong";
 import { RestTimer } from "../components/strength/RestTimer";
 import { useUnits } from "../hooks/useUnits";
-import { restEndsAt } from "../lib/rest";
+import { restEndsAt, restSeconds } from "../lib/rest";
 import { hasCount } from "../lib/sets";
 import { formatDuration } from "../lib/units";
 import {
+  activeSeconds,
   blankSet,
   clearDraft,
   clearSavedDraft,
@@ -37,6 +39,7 @@ import {
   saveDraft,
   setRuns,
   setsPayload,
+  togglePause,
   workoutPayload,
   type DraftSet,
   type WorkoutDraft,
@@ -48,17 +51,19 @@ function saveErrorMessage(error: Error): string {
   return "Couldn't reach the server. Your workout is kept on this device; try again when you have a connection.";
 }
 
-/** How long the workout has gone on, ticking on its own so the sets don't redraw every second. */
-function Elapsed({ startedAt, finishedAt }: { startedAt: string; finishedAt?: string }) {
+/** How long the workout has gone on, less any pauses, ticking on its own so the sets don't
+ * redraw every second. */
+function Elapsed({ draft }: { draft: WorkoutDraft }) {
   const [now, setNow] = useState(() => Date.now());
+  const stopped = Boolean(draft.finishedAt || draft.pausedAt);
   useEffect(() => {
-    if (finishedAt) return;
+    if (stopped) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [finishedAt]);
-  // Stopped at the first Finish, while that save waits for a connection.
-  const end = finishedAt ? new Date(finishedAt).getTime() : now;
-  return <>{formatDuration(Math.max((end - new Date(startedAt).getTime()) / 1000, 0))}</>;
+  }, [stopped]);
+  // Stopped at the first Finish, while that save waits for a connection, and while paused.
+  const end = draft.finishedAt ? new Date(draft.finishedAt) : draft.pausedAt ? new Date(draft.pausedAt) : new Date(now);
+  return <>{formatDuration(Math.floor(activeSeconds(draft, end)))}</>;
 }
 
 export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
@@ -68,7 +73,10 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
   const replaceSets = useReplaceSets();
   const [draft, setDraft] = useState(() => loadDraft(mode));
   const [missing, setMissing] = useState<Set<string>>(new Set());
+  const profile = useProfile();
   const [restUntil, setRestUntil] = useState<number | null>(null);
+  // While paused: the seconds of rest that were left, to carry on with.
+  const [restLeft, setRestLeft] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState<"finish" | "discard" | null>(null);
   const mounted = useRef(true);
@@ -162,7 +170,9 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
       return next;
     });
     setAt(index, { ...set, done: !set.done });
-    if (!set.done && mode === "new") setRestUntil(restEndsAt());
+    if (!set.done && mode === "new" && !draft!.pausedAt) {
+      setRestUntil(restEndsAt(restSeconds(set.exercise, profile.data?.rest_s ?? 90)));
+    }
   }
 
   /** Followed along: mark a set done, keeping how long a timed one actually took. */
@@ -177,7 +187,7 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
 
   /** Another set like ``index``, after it. */
   function duplicate(index: number) {
-    const copy = { ...draft!.sets[index], key: crypto.randomUUID(), done: false, hint: null, previous: null, rir: null };
+    const copy = { ...draft!.sets[index], key: crypto.randomUUID(), done: false, hint: null, previous: null, rir: null, rpe: null, feel: null };
     setSets([...draft!.sets.slice(0, index + 1), copy, ...draft!.sets.slice(index + 1)]);
   }
 
@@ -210,6 +220,19 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
     }
   }
 
+  /** Pause the workout's clock and any rest, or carry on where they were. */
+  function pause() {
+    if (draft!.pausedAt) {
+      if (restLeft !== null) setRestUntil(Date.now() + restLeft * 1000);
+      setRestLeft(null);
+    } else if (restUntil !== null) {
+      const left = Math.ceil((restUntil - Date.now()) / 1000);
+      setRestLeft(left > 0 ? left : null);
+      setRestUntil(null);
+    }
+    update(togglePause(draft!));
+  }
+
   function discard() {
     clearDraft(mode);
     navigate(mode === "new" ? "/workouts" : `/activities/${draft!.id}`);
@@ -224,23 +247,36 @@ export function WorkoutSessionPage({ mode }: { mode: WorkoutDraft["mode"] }) {
         <Stack gap={4}>
           <Group justify="space-between" wrap="nowrap" align="flex-start">
             <Title order={2}>{mode === "new" ? draft.title : `Edit sets: ${draft.title}`}</Title>
-            <Button
-              variant="subtle"
-              color="gray"
-              size="compact-md"
-              mt={4}
-              style={{ flexShrink: 0 }}
-              aria-label={mode === "new" ? "Cancel workout" : "Discard changes"}
-              onClick={() => setConfirming("discard")}
-            >
-              Cancel
-            </Button>
+            <Group gap={4} wrap="nowrap" mt={4} style={{ flexShrink: 0 }}>
+              {mode === "new" && (
+                <Button
+                  variant="subtle"
+                  color="gray"
+                  size="compact-md"
+                  leftSection={draft.pausedAt ? <IconPlayerPlay size={16} /> : <IconPlayerPause size={16} />}
+                  aria-label={draft.pausedAt ? "Resume workout" : "Pause workout"}
+                  onClick={pause}
+                >
+                  {draft.pausedAt ? "Resume" : "Pause"}
+                </Button>
+              )}
+              <Button
+                variant="subtle"
+                color="gray"
+                size="compact-md"
+                aria-label={mode === "new" ? "Cancel workout" : "Discard changes"}
+                onClick={() => setConfirming("discard")}
+              >
+                Cancel
+              </Button>
+            </Group>
           </Group>
           {mode === "new" && (
             <Text size="sm" c="dimmed">
               Started{" "}
               {new Date(draft.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{" "}
-              · <Elapsed startedAt={draft.startedAt} finishedAt={draft.finishedAt} />
+              · <Elapsed draft={draft} />
+              {draft.pausedAt && " · Paused"}
             </Text>
           )}
           {draft.sets.length > 0 && view === "list" && (

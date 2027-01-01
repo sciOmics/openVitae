@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from openvitae.api.common import TimeZoneName, changed_fields
 from openvitae.api.deps import CurrentUser, DbSession
+from openvitae.api.strength_fields import EffortScale, RestSeconds
 from openvitae.models import Profile, User
 
 router = APIRouter(prefix="/profile", tags=["profile"])
@@ -78,6 +79,10 @@ class ProfileOut(BaseModel):
     discipline_colors: bool
     hidden_features: list[Feature]
     hidden_metrics: list[str]
+    # Workouts: how sets' effort is rated unless an exercise says otherwise, and the rest after
+    # a set in seconds (0 for no rest timer).
+    effort_scale: EffortScale
+    rest_s: int
 
 
 class ProfileUpdate(BaseModel):
@@ -101,6 +106,8 @@ class ProfileUpdate(BaseModel):
     discipline_colors: bool | None = None
     hidden_features: list[Feature] | None = None
     hidden_metrics: Annotated[list[MetricKey], Field(max_length=200)] | None = None
+    effort_scale: EffortScale | None = None
+    rest_s: RestSeconds | None = None
 
 
 def new_profile(user: User, timezone: str | None = None, *, starter: bool = False) -> Profile:
@@ -157,6 +164,8 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         discipline_colors=profile.discipline_colors,
         hidden_features=hidden_of(profile),
         hidden_metrics=profile.hidden_metrics or [],
+        effort_scale=profile.effort_scale,
+        rest_s=profile.rest_s,
     )
 
 

@@ -1,29 +1,17 @@
-/** Rest between sets: the length the user prefers (remembered on this device) and end times. */
+/** Rest between sets: how long, and when it ends. */
 
-const STORAGE_KEY = "openvitae.rest-seconds";
-const DEFAULT_REST_SECONDS = 90;
 const MIN_REST_SECONDS = 15;
 
-export function preferredRest(): number {
-  try {
-    return Number(localStorage.getItem(STORAGE_KEY)) || DEFAULT_REST_SECONDS;
-  } catch {
-    return DEFAULT_REST_SECONDS;
-  }
+/** The rest after a set of an exercise, in seconds: its own, else the account's (0 is none). */
+export function restSeconds(exercise: { rest_s?: number | null }, usual: number): number {
+  return exercise.rest_s ?? usual;
 }
 
-/** Nudge the remembered rest length, e.g. +15 or -15 seconds. */
-export function adjustPreferredRest(by: number): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, String(Math.max(MIN_REST_SECONDS, preferredRest() + by)));
-  } catch {
-    // not remembered; the timer still works for this session
-  }
-}
-
-/** The time, in milliseconds, ``seconds`` from now (at least the minimum rest). */
-export function restEndsAt(seconds: number = preferredRest()): number {
-  return Date.now() + Math.max(MIN_REST_SECONDS, seconds) * 1000;
+/** The time, in milliseconds, ``seconds`` from now (at least the minimum rest), or null for
+ * no rest at all. */
+export function restEndsAt(seconds: number, now: number = Date.now()): number | null {
+  if (seconds <= 0) return null;
+  return now + Math.max(MIN_REST_SECONDS, seconds) * 1000;
 }
 
 /**
@@ -33,4 +21,16 @@ export function restEndsAt(seconds: number = preferredRest()): number {
 export function nudgedEnd(until: number, by: number, now: number = Date.now()): number {
   if (by > 0) return Math.max(until, now) + by * 1000;
   return Math.max(until + by * 1000, now);
+}
+
+/** Rest lengths to pick from, in seconds; 0 is none. */
+export const REST_CHOICES = [0, 30, 45, 60, 90, 120, 150, 180, 240, 300];
+
+/** "Off", "45 s", "1 min 30 s", "3 min". */
+export function restLabel(seconds: number): string {
+  if (seconds <= 0) return "Off";
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (!minutes) return `${rest} s`;
+  return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
 }

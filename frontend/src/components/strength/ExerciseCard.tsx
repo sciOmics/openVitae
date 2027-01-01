@@ -2,7 +2,8 @@ import { ActionIcon, Box, Button, Card, Group, Menu, NumberInput, Stack, Text, T
 import { IconDots, IconPlus, IconTrash, IconTrendingUp } from "@tabler/icons-react";
 import { useState } from "react";
 import { formatDayLabel } from "../../lib/dates";
-import { EFFORTS, effortLabel, effortWords, nextStep } from "../../lib/effort";
+import { useProfile } from "../../api/profile";
+import { effortChoices, effortScale, effortText, nextStep, rated, sameEffort, type EffortScale, type SetEffort } from "../../lib/effort";
 import type { SetValues } from "../../lib/sets";
 import { runNote, weightStep, type DraftSet, type SetRun } from "../../lib/workoutDraft";
 import { Tick } from "../motion/Tick";
@@ -72,8 +73,12 @@ export function ExerciseCard({
   const note = runNote(run.sets);
   // What to aim for, from how hard last time's sets were.
   const last = run.sets.flatMap((s) =>
-    s.previous?.kind === "last" ? [{ rir: s.previous.rir ?? null, weight: s.previous.weight ?? null }] : [],
+    s.previous?.kind === "last"
+      ? [{ rir: s.previous.rir, rpe: s.previous.rpe, feel: s.previous.feel, weight: s.previous.weight ?? null }]
+      : [],
   );
+  // How its sets are rated: its own way, else the account's.
+  const scale = effortScale(run.exercise, useProfile().data?.effort_scale ?? "rir");
   const suggestion = nextStep(last, run.exercise, unit, step);
   // Going up is suggested and some set left is still below it: the button does it.
   const goUp =
@@ -176,11 +181,12 @@ export function ExerciseCard({
             loadLabel={hasLoad ? loadLabel(run) : null}
             countLabel={countLabel(run)}
             missing={missing.has(set.key)}
+            scale={scale}
             rating={set.done && rating === set.key}
             onRate={() => setRating(rating === set.key ? null : set.key)}
             onChange={(next) => {
               onChange([[run.start + i, next]]);
-              if (next.rir !== set.rir) setRating(null);
+              if (!sameEffort(next, set)) setRating(null);
             }}
             onToggleDone={() => toggleDone(set, run.start + i)}
             onDelete={() => onDeleteSet(run.start + i)}
@@ -203,6 +209,7 @@ function SetLine({
   loadLabel,
   countLabel,
   missing,
+  scale,
   rating,
   onRate,
   onChange,
@@ -217,6 +224,8 @@ function SetLine({
   countLabel: string;
   missing: boolean;
   /** Whether the "how hard?" choices are open. */
+  /** How this exercise's sets are rated. */
+  scale: EffortScale;
   rating: boolean;
   onRate: () => void;
   onChange: (set: DraftSet) => void;
@@ -314,37 +323,46 @@ function SetLine({
             {counts === "reps" ? "Reps" : counts === "time" ? "A time" : "A distance"} first
           </Text>
         )}
-        {set.done && rating && (
+        {set.done && rating && scale !== "none" && (
           <Group gap={4} wrap="wrap" pl={32} pb={4} role="group" aria-label={`How hard was ${what}?`}>
-            {EFFORTS.map((effort) => (
-              <Button
-                key={effort.rir}
-                size="compact-xs"
-                variant={set.rir === effort.rir ? "filled" : "default"}
-                aria-pressed={set.rir === effort.rir}
-                title={capitalised(effortWords(effort.rir))}
-                // Tapping the chosen one again takes the rating off.
-                onClick={() => onChange({ ...set, rir: set.rir === effort.rir ? null : effort.rir })}
-              >
-                {effort.label}
-              </Button>
-            ))}
+            {scale === "rpe" && (
+              <Text size="xs" c="dimmed" mr={2}>
+                RPE
+              </Text>
+            )}
+            {effortChoices(scale).map((choice) => {
+              const chosen = sameEffort(set, choice.effort);
+              return (
+                <Button
+                  key={choice.label}
+                  size="compact-xs"
+                  variant={chosen ? "filled" : "default"}
+                  aria-pressed={chosen}
+                  title={capitalised(choice.words)}
+                  // Tapping the chosen one again takes the rating off.
+                  onClick={() => onChange({ ...set, ...rating_(chosen ? {} : choice.effort) })}
+                >
+                  {choice.label}
+                </Button>
+              );
+            })}
           </Group>
         )}
-        {set.done && !rating && (
+        {/* A rating already made still shows, even if the exercise is no longer rated. */}
+        {set.done && !rating && (scale !== "none" || rated(set)) && (
           <Box pl={32} pb={2}>
             <UnstyledButton
-              onClick={onRate}
+              onClick={scale !== "none" ? onRate : undefined}
               fz="xs"
-              c={set.rir != null ? undefined : "dimmed"}
+              c={rated(set) ? undefined : "dimmed"}
               aria-label={
-                set.rir != null
+                rated(set)
                   ? // Not "reps", which a field's label already is.
-                    `How hard ${what} was: ${effortLabel(set.rir)}; tap to change`
+                    `How hard ${what} was: ${effortText(set)}; tap to change`
                   : `Rate how hard ${what} was`
               }
             >
-              {set.rir != null ? effortLabel(set.rir) : "How hard?"}
+              {effortText(set) ?? "How hard?"}
             </UnstyledButton>
           </Box>
         )}
@@ -354,3 +372,8 @@ function SetLine({
 }
 
 const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A rating as a set's three fields, the others cleared. */
+function rating_(effort: SetEffort): Required<SetEffort> {
+  return { rir: effort.rir ?? null, rpe: effort.rpe ?? null, feel: effort.feel ?? null };
+}

@@ -46,12 +46,13 @@ tools before answering; never guess numbers. Today is {today}. Dates are local d
 (YYYY-MM-DD). Tool values are SI (metres, seconds, kilograms) unless a field says otherwise;
 answer in the person's units: distances in {distance}, body weight in {weight}. Load is effort
 (RPE, 1 to 10) times minutes, estimated from heart rate for sessions without one. A strength
-set's rir is how hard it was, as reps left in the tank (0 is failure, 4 is four or more): with
-every set at 3 or more, the weight can go up; at 0, it should stay. You can only
-read the log, not change it. If the data you need isn't shared with you, say so. Keep answers
-short and practical, in plain text: short paragraphs or simple lists starting with "- ", no
-tables, headings or other formatting. You are not a doctor: for pain, injury or anything
-worrying, suggest seeing a professional."""
+set's effort is rated one way at most: rir as reps left in the tank (0 is to failure, 4 is four
+or more), rpe out of 10 (10 is to failure), or feel (easy, moderate, hard). With every set
+easy (3 or more left, RPE 7 or less), the weight can go up; at failure or hard, it should
+stay. You can only read the log, not change it. If the data you need isn't shared with you,
+say so. Keep answers short and practical, in plain text: short paragraphs or simple lists
+starting with "- ", no tables, headings or other formatting. You are not a doctor: for pain,
+injury or anything worrying, suggest seeing a professional."""
 
 
 def instructions(db: Session, user: User) -> str:

@@ -26,7 +26,7 @@ import { BackLink } from "../components/BackLink";
 import { ExerciseFormModal } from "../components/strength/ExerciseFormModal";
 import { useUnits } from "../hooks/useUnits";
 import { formatDayLabel } from "../lib/dates";
-import { effortLabel } from "../lib/effort";
+import { effortText } from "../lib/effort";
 import { progressMetric, progressUnit, type ProgressMetric } from "../lib/progress";
 import { formatDuration, kgToUnit, roundTo, type MassUnit } from "../lib/units";
 
@@ -38,6 +38,14 @@ const ProgressChart = lazy(() =>
 function weight(kg: number, unit: MassUnit, each: boolean): string {
   return `${roundTo(kgToUnit(kg, unit), 1)} ${unit}${each ? " each" : ""}`;
 }
+
+
+/** A session's hardest set's rating, however it was made. */
+const hardestOf = (session: { hardest_rir: number | null; hardest_rpe: number | null; hardest_feel: "easy" | "moderate" | "hard" | null }) => ({
+  rir: session.hardest_rir,
+  rpe: session.hardest_rpe,
+  feel: session.hardest_feel,
+});
 
 /** "60 lb each × 8", "12 reps", "0:45": a session's best set in words. */
 function bestSet(session: SessionSummary, metric: ProgressMetric, unit: MassUnit, each: boolean): string {
@@ -189,7 +197,7 @@ export function ExerciseProgressPage() {
                             session.title && formatDayLabel(session.date),
                             `${session.sets} ${session.sets === 1 ? "set" : "sets"}`,
                             session.levels.length > 0 && session.levels.join(", "),
-                            session.hardest_rir !== null && `hardest: ${effortLabel(session.hardest_rir)}`,
+                            effortText(hardestOf(session)) && `hardest: ${effortText(hardestOf(session))}`,
                           ]
                             .filter(Boolean)
                             .join(" · ")}

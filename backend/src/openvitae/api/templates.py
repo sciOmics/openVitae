@@ -16,6 +16,7 @@ from openvitae.api.common import get_owned
 from openvitae.api.deps import CurrentUser, DbSession, UserCatalog
 from openvitae.api.exercises import ExerciseOut
 from openvitae.api.strength_fields import (
+    Feel,
     Implements,
     Level,
     LoadKg,
@@ -110,8 +111,10 @@ class PrefillSet(BaseModel):
     # exercise's most recent set elsewhere, or nothing yet.
     source: Literal["last_time", "template", "history", "empty"]
     last_done_on: dt.date | None
-    # How hard that set was, as reps left in the tank, when it was rated (a logged set only).
+    # How hard that set was, when it was rated (a logged set only), one way at most.
     rir: int | None
+    rpe: float | None = None
+    feel: Feel | None = None
 
 
 class Prefill(BaseModel):
@@ -287,6 +290,10 @@ def _latest_set(
     return (row[0], row[1]) if row else None
 
 
+def _effort(done: StrengthSet) -> dict:
+    return {"rir": done.rir, "rpe": done.rpe, "feel": done.feel}
+
+
 @router.get("/{template_id}/prefill")
 def prefill(template_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Prefill:
     """Starting values for each line: what you did on that line last time, else the template's
@@ -297,18 +304,18 @@ def prefill(template_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Prefill
         exercise = item.exercise
         values = {name: None for name in SET_VALUES}
         last_done_on = None
-        rir = None
+        effort = {"rir": None, "rpe": None, "feel": None}
         if found := _latest_set(db, user, StrengthSet.template_item_id == item.id):
             source = "last_time"
             values = {name: getattr(found[0], name) for name in SET_VALUES}
-            last_done_on, rir = found[1], found[0].rir
+            last_done_on, effort = found[1], _effort(found[0])
         elif any(getattr(item, name) is not None for name in SET_VALUES):
             source = "template"
             values = {name: getattr(item, name) for name in SET_VALUES}
         elif found := _latest_set(db, user, StrengthSet.exercise_id == item.exercise_id):
             source = "history"
             values = {name: getattr(found[0], name) for name in SET_VALUES}
-            last_done_on, rir = found[1], found[0].rir
+            last_done_on, effort = found[1], _effort(found[0])
         else:
             source = "empty"
         values["implements"] = values["implements"] or item.implements or exercise.implements
@@ -321,7 +328,7 @@ def prefill(template_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Prefill
                 notes=item.notes,
                 source=source,
                 last_done_on=last_done_on,
-                rir=rir,
+                **effort,
                 **values,
             )
         )

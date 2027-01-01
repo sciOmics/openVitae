@@ -111,6 +111,10 @@ export function createExercise(
   return call<Schemas["ExerciseOut"]>(request, "POST", "/api/v1/exercises", exercise);
 }
 
+export function updateExercise(request: APIRequestContext, id: string, changes: Schemas["ExerciseUpdate"]) {
+  return call<Schemas["ExerciseOut"]>(request, "PATCH", `/api/v1/exercises/${id}`, changes);
+}
+
 export function createTemplate(request: APIRequestContext, template: Schemas["TemplateIn"]) {
   return call<Schemas["TemplateOut"]>(request, "POST", "/api/v1/templates", template);
 }

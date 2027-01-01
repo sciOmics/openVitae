@@ -12764,6 +12764,36 @@
             "type": "boolean",
             "title": "Archived",
             "default": false
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "rir",
+                  "rpe",
+                  "feel",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
+          },
+          "rest_s": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 900.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest S"
           }
         },
         "type": "object",
@@ -12926,6 +12956,34 @@
           "archived": {
             "type": "boolean",
             "title": "Archived"
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "rir",
+                  "rpe",
+                  "feel",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
+          },
+          "rest_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest S"
           }
         },
         "type": "object",
@@ -12942,7 +13000,9 @@
           "muscles",
           "secondary_muscles",
           "notes",
-          "archived"
+          "archived",
+          "effort",
+          "rest_s"
         ],
         "title": "ExerciseOut"
       },
@@ -13236,6 +13296,36 @@
               }
             ],
             "title": "Archived"
+          },
+          "effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "rir",
+                  "rpe",
+                  "feel",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
+          },
+          "rest_s": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 900.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest S"
           }
         },
         "type": "object",
@@ -19822,6 +19912,33 @@
               }
             ],
             "title": "Rir"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "feel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "easy",
+                  "moderate",
+                  "hard"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feel"
           }
         },
         "type": "object",
@@ -20021,6 +20138,20 @@
             },
             "type": "array",
             "title": "Hidden Metrics"
+          },
+          "effort_scale": {
+            "type": "string",
+            "enum": [
+              "rir",
+              "rpe",
+              "feel",
+              "none"
+            ],
+            "title": "Effort Scale"
+          },
+          "rest_s": {
+            "type": "integer",
+            "title": "Rest S"
           }
         },
         "type": "object",
@@ -20044,7 +20175,9 @@
           "theme",
           "discipline_colors",
           "hidden_features",
-          "hidden_metrics"
+          "hidden_metrics",
+          "effort_scale",
+          "rest_s"
         ],
         "title": "ProfileOut"
       },
@@ -20338,6 +20471,36 @@
               }
             ],
             "title": "Hidden Metrics"
+          },
+          "effort_scale": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "rir",
+                  "rpe",
+                  "feel",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort Scale"
+          },
+          "rest_s": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 900.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rest S"
           }
         },
         "type": "object",
@@ -22637,6 +22800,33 @@
               }
             ],
             "title": "Hardest Rir"
+          },
+          "hardest_rpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardest Rpe"
+          },
+          "hardest_feel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "easy",
+                  "moderate",
+                  "hard"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hardest Feel"
           }
         },
         "type": "object",
@@ -22655,7 +22845,9 @@
           "max_duration_s",
           "max_distance_m",
           "levels",
-          "hardest_rir"
+          "hardest_rir",
+          "hardest_rpe",
+          "hardest_feel"
         ],
         "title": "SessionSummary",
         "description": "What one workout did with the exercise. Loads are per implement, in kilograms."
@@ -22797,13 +22989,44 @@
                 "type": "integer",
                 "maximum": 4.0,
                 "minimum": 0.0,
-                "description": "Reps left in the tank: 0 is failure, 4 is four or more"
+                "description": "Reps left in the tank: 0 is to failure, 4 is four or more"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Rir"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "type": "number",
+                "multipleOf": 0.5,
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "description": "Rate of perceived exertion, 1 to 10"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "feel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "easy",
+                  "moderate",
+                  "hard"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feel"
           }
         },
         "type": "object",
@@ -22949,13 +23172,44 @@
                 "type": "integer",
                 "maximum": 4.0,
                 "minimum": 0.0,
-                "description": "Reps left in the tank: 0 is failure, 4 is four or more"
+                "description": "Reps left in the tank: 0 is to failure, 4 is four or more"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Rir"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "type": "number",
+                "multipleOf": 0.5,
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "description": "Rate of perceived exertion, 1 to 10"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "feel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "easy",
+                  "moderate",
+                  "hard"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feel"
           },
           "id": {
             "type": "string",
@@ -22985,6 +23239,8 @@
           "per_side",
           "notes",
           "rir",
+          "rpe",
+          "feel",
           "id",
           "position",
           "exercise_name"

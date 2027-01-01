@@ -38,6 +38,10 @@ class Exercise(UUIDPrimaryKey, Timestamps, Base):
     )
     notes: Mapped[str | None] = mapped_column(Text)
     archived: Mapped[bool] = mapped_column(default=False)
+    # How its sets' effort is rated (rir | rpe | feel | none), and the rest after a set in
+    # seconds (0 for none); None for both follows the profile.
+    effort: Mapped[str | None] = mapped_column(String(4))
+    rest_s: Mapped[int | None]
 
 
 class WorkoutTemplate(UUIDPrimaryKey, Timestamps, Base):
@@ -108,7 +112,10 @@ class StrengthSet(UUIDPrimaryKey, Base):
     level: Mapped[str | None] = mapped_column(String(20))
     per_side: Mapped[bool] = mapped_column(default=False)
     notes: Mapped[str | None] = mapped_column(String(200))
-    # How hard it was, as reps left in the tank: 0 is failure, 4 is four or more (easy).
+    # How hard it was, rated one way at most: reps left in the tank (0 is to failure, 4 is four
+    # or more), RPE out of 10, or easy | moderate | hard.
     rir: Mapped[int | None]
+    rpe: Mapped[float | None]
+    feel: Mapped[str | None] = mapped_column(String(8))
 
     exercise: Mapped[Exercise] = relationship()

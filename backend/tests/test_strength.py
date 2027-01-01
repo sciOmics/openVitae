@@ -277,7 +277,18 @@ def test_deleting_an_activity_deletes_its_sets(owner_client: TestClient):
 
 
 @pytest.mark.parametrize(
-    "field", [{"reps": -1}, {"load_kg": 5000}, {"level": ""}, {"rir": -1}, {"rir": 5}]
+    "field",
+    [
+        {"reps": -1},
+        {"load_kg": 5000},
+        {"level": ""},
+        {"rir": -1},
+        {"rir": 5},
+        {"rpe": 11},
+        {"rpe": 7.3},
+        {"feel": "brutal"},
+        {"rir": 1, "rpe": 9},
+    ],
 )
 def test_implausible_set_values_are_rejected(owner_client: TestClient, field):
     bench_id = exercises(owner_client)["Bench press"]["id"]
@@ -306,6 +317,54 @@ def test_how_hard_each_set_was_is_kept_and_comes_back_next_time(owner_client: Te
     hang_id = template["items"][2]["exercise"]["id"]
     hang = owner_client.get(f"/api/v1/exercises/{hang_id}/progress").json()
     assert hang["sessions"][-1]["hardest_rir"] is None
+
+
+def test_effort_by_rpe_or_feel_is_kept_and_the_hardest_found(owner_client: TestClient):
+    template = make_template(owner_client, "Upper A", UPPER_A)
+    rated = sets_from(template, **{"0": {"rpe": 8.5}, "1": {"feel": "hard"}, "2": {"rir": 3}})
+    workout = log_workout(owner_client, template, rated)
+    assert [(s["rir"], s["rpe"], s["feel"]) for s in workout["sets"]] == [
+        (None, 8.5, None),
+        (None, None, "hard"),
+        (3, None, None),
+    ]
+    prefill = owner_client.get(f"/api/v1/templates/{template['id']}/prefill").json()["sets"]
+    assert [(s["rpe"], s["feel"]) for s in prefill] == [(8.5, None), (None, "hard"), (None, None)]
+
+    # Two sets of one exercise, rated differently: hard is harder than RPE 7.
+    row_id = template["items"][1]["exercise"]["id"]
+    log_workout(
+        owner_client,
+        None,
+        [
+            {"exercise_id": row_id, "reps": 8, "rpe": 7},
+            {"exercise_id": row_id, "reps": 8, "feel": "hard"},
+        ],
+        date="2026-10-07",
+    )
+    last = owner_client.get(f"/api/v1/exercises/{row_id}/progress").json()["sessions"][-1]
+    assert (last["hardest_rir"], last["hardest_rpe"], last["hardest_feel"]) == (None, None, "hard")
+
+
+def test_an_exercise_chooses_its_effort_scale_and_rest(owner_client: TestClient):
+    carry = owner_client.post(
+        "/api/v1/exercises",
+        json={"name": "Suitcase carry", "counts": "distance", "effort": "feel", "rest_s": 0},
+    ).json()
+    assert (carry["effort"], carry["rest_s"]) == ("feel", 0)
+    # Cleared, it follows the profile again.
+    cleared = owner_client.patch(
+        f"/api/v1/exercises/{carry['id']}", json={"effort": None, "rest_s": None}
+    ).json()
+    assert (cleared["effort"], cleared["rest_s"]) == (None, None)
+    bad = owner_client.patch(f"/api/v1/exercises/{carry['id']}", json={"effort": "vibes"})
+    assert bad.status_code == 422
+
+    profile = owner_client.get("/api/v1/profile").json()
+    assert (profile["effort_scale"], profile["rest_s"]) == ("rir", 90)
+    changed = owner_client.patch("/api/v1/profile", json={"effort_scale": "none", "rest_s": 0})
+    assert (changed.json()["effort_scale"], changed.json()["rest_s"]) == ("none", 0)
+    assert owner_client.patch("/api/v1/profile", json={"rest_s": 5000}).status_code == 422
 
 
 def test_leg_sets_and_a_templates_last_effort_for_the_clash_check(owner_client: TestClient):

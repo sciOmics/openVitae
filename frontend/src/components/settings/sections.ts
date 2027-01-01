@@ -5,6 +5,7 @@ import {
   IconDatabase,
   IconEye,
   IconInfoCircle,
+  IconBarbell,
   IconBell,
   IconMessageChatbot,
   IconPalette,
@@ -38,6 +39,12 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Appearance",
     description: "Light or dark, theme, colours",
     icon: IconPalette,
+  },
+  {
+    key: "workouts",
+    label: "Workouts",
+    description: "Rating sets, and rest between them",
+    icon: IconBarbell,
   },
   { key: "screens", label: "Screens", description: "Show or hide parts of the app and measurements", icon: IconEye },
   {
