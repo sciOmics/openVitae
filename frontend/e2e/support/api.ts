@@ -176,3 +176,7 @@ export function logWorkout(request: APIRequestContext, workout: Schemas["Workout
 export function createGear(request: APIRequestContext, gear: Schemas["GearIn"]) {
   return call<Schemas["GearOut"]>(request, "POST", "/api/v1/gear", gear);
 }
+
+export function createTechnique(request: APIRequestContext, technique: Partial<Schemas["TechniqueIn"]> & { name: string }) {
+  return call<Schemas["TechniqueOut"]>(request, "POST", "/api/v1/techniques", technique);
+}

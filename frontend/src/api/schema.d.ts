@@ -1770,7 +1770,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Technique
-         * @description What sat under it moves up to its parent. Sessions keep what they covered, by name.
+         * @description What sat under it moves up to its parent. Sessions keep what they covered, and systems
+         *     their steps, by name.
          */
         delete: operations["delete_technique_api_v1_techniques__technique_id__delete"];
         options?: never;
@@ -1862,6 +1863,89 @@ export interface paths {
          * @description Sessions logged from it keep what they covered.
          */
         delete: operations["delete_plan_api_v1_session_plans__plan_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/technique-systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Systems */
+        get: operations["list_systems_api_v1_technique_systems_get"];
+        put?: never;
+        /** Create System */
+        post: operations["create_system_api_v1_technique_systems_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/technique-systems/{system_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read System */
+        get: operations["read_system_api_v1_technique_systems__system_id__get"];
+        /**
+         * Replace System
+         * @description Save the whole system. Steps sent with their id keep their history.
+         */
+        put: operations["replace_system_api_v1_technique_systems__system_id__put"];
+        post?: never;
+        /**
+         * Delete System
+         * @description Sessions that drilled it keep what they covered.
+         */
+        delete: operations["delete_system_api_v1_technique_systems__system_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bag-workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Bag Workouts */
+        get: operations["list_bag_workouts_api_v1_bag_workouts_get"];
+        put?: never;
+        /** Create Bag Workout */
+        post: operations["create_bag_workout_api_v1_bag_workouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bag-workouts/{workout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bag Workout */
+        get: operations["read_bag_workout_api_v1_bag_workouts__workout_id__get"];
+        /** Replace Bag Workout */
+        put: operations["replace_bag_workout_api_v1_bag_workouts__workout_id__put"];
+        post?: never;
+        /**
+         * Delete Bag Workout
+         * @description Sessions logged from it are kept.
+         */
+        delete: operations["delete_bag_workout_api_v1_bag_workouts__workout_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3248,6 +3332,86 @@ export interface components {
             setup_required: boolean;
             user: components["schemas"]["UserOut"] | null;
         };
+        /** BagWorkoutIn */
+        BagWorkoutIn: {
+            /** Name */
+            name: string;
+            /**
+             * Discipline
+             * @default muay_thai
+             */
+            discipline: string;
+            /**
+             * Round S
+             * @description Length of a round
+             * @default 180
+             */
+            round_s: number;
+            /**
+             * Rest S
+             * @description Rest between rounds
+             * @default 60
+             */
+            rest_s: number;
+            /**
+             * Warning S
+             * @description A warning this long before a round ends; 0 for none
+             * @default 10
+             */
+            warning_s: number;
+            /**
+             * Pace
+             * @default medium
+             * @enum {string}
+             */
+            pace: "slow" | "medium" | "fast";
+            /**
+             * Callout Order
+             * @default random
+             * @enum {string}
+             */
+            callout_order: "random" | "in_order";
+            /**
+             * Rounds
+             * @description The callouts for each round; a round with none is timed only
+             */
+            rounds: string[][];
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+        };
+        /** BagWorkoutOut */
+        BagWorkoutOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Discipline */
+            discipline: string;
+            /** Round S */
+            round_s: number;
+            /** Rest S */
+            rest_s: number;
+            /** Warning S */
+            warning_s: number;
+            /** Pace */
+            pace: string;
+            /** Callout Order */
+            callout_order: string;
+            /** Rounds */
+            rounds: string[][];
+            /** Notes */
+            notes: string | null;
+            /** Archived */
+            archived: boolean;
+        };
         /** BarcodeResult */
         BarcodeResult: {
             food: components["schemas"]["FoodOut"] | null;
@@ -3637,6 +3801,11 @@ export interface components {
             /** Plan Item Id */
             plan_item_id?: string | null;
             /**
+             * System Step Id
+             * @description Drilled in a system
+             */
+            system_step_id?: string | null;
+            /**
              * Title
              * @description Needed when it isn't from the library
              */
@@ -3662,6 +3831,8 @@ export interface components {
             technique_id: string | null;
             /** Plan Item Id */
             plan_item_id: string | null;
+            /** System Step Id */
+            system_step_id: string | null;
             /** Title */
             title: string;
             /** Notes */
@@ -7414,6 +7585,103 @@ export interface components {
             activity_id?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** SystemIn */
+        SystemIn: {
+            /** Name */
+            name: string;
+            /**
+             * Discipline
+             * @default bjj
+             */
+            discipline: string;
+            /**
+             * Start Id
+             * @description The position it starts from
+             */
+            start_id?: string | null;
+            /**
+             * Start Title
+             * @description Or where it starts, written in
+             */
+            start_title?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Links */
+            links?: string[];
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /** Steps */
+            steps?: components["schemas"]["SystemStepIn"][];
+        };
+        /** SystemOut */
+        SystemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Discipline */
+            discipline: string;
+            /** Start Id */
+            start_id: string | null;
+            /** Start Title */
+            start_title: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Links */
+            links: string[];
+            /** Archived */
+            archived: boolean;
+            /** Steps */
+            steps: components["schemas"]["SystemStepOut"][];
+            /** Times Drilled */
+            times_drilled: number;
+            /** Last Drilled */
+            last_drilled: string | null;
+        };
+        /** SystemStepIn */
+        SystemStepIn: {
+            /**
+             * Id
+             * @description Keep a step's id to keep its history
+             */
+            id?: string | null;
+            /** Technique Id */
+            technique_id?: string | null;
+            /**
+             * Title
+             * @description Needed when it isn't from the library
+             */
+            title?: string | null;
+            /**
+             * Reaction
+             * @description What the partner does that leads to this step
+             */
+            reaction?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** SystemStepOut */
+        SystemStepOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Technique Id */
+            technique_id: string | null;
+            /** Title */
+            title: string | null;
+            /** Reaction */
+            reaction: string | null;
+            /** Notes */
+            notes: string | null;
         };
         /** TableCounts */
         TableCounts: {
@@ -12365,6 +12633,302 @@ export interface operations {
             header?: never;
             path: {
                 plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_systems_api_v1_technique_systems_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"][];
+                };
+            };
+        };
+    };
+    create_system_api_v1_technique_systems_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_system_api_v1_technique_systems__system_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_system_api_v1_technique_systems__system_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_system_api_v1_technique_systems__system_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bag_workouts_api_v1_bag_workouts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagWorkoutOut"][];
+                };
+            };
+        };
+    };
+    create_bag_workout_api_v1_bag_workouts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BagWorkoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagWorkoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bag_workout_api_v1_bag_workouts__workout_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagWorkoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_bag_workout_api_v1_bag_workouts__workout_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BagWorkoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagWorkoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bag_workout_api_v1_bag_workouts__workout_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
             };
             cookie?: never;
         };

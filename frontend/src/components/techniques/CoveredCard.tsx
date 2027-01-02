@@ -3,11 +3,19 @@ import { IconEdit, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { Activity, Block, Covered, Technique } from "../../api/client";
-import { useCovered, useSetCovered, useTechniques } from "../../api/techniques";
+import { useCovered, useSetCovered, useTechniques, useTechniqueSystems } from "../../api/techniques";
 import { BLOCKS, blockLabel, flatten, pathOf } from "../../lib/techniques";
 import { NotesText } from "./TechniqueBits";
 
-type Row = { key: string; block: Block; techniqueId: string | null; title: string; notes: string; planItemId: string | null };
+type Row = {
+  key: string;
+  block: Block;
+  techniqueId: string | null;
+  title: string;
+  notes: string;
+  planItemId: string | null;
+  systemStepId: string | null;
+};
 
 function rowsFrom(covered: Covered[]): Row[] {
   return covered.map((c) => ({
@@ -18,6 +26,7 @@ function rowsFrom(covered: Covered[]): Row[] {
     title: c.technique_id ? "" : c.title,
     notes: c.notes ?? "",
     planItemId: c.plan_item_id,
+    systemStepId: c.system_step_id,
   }));
 }
 
@@ -89,6 +98,7 @@ function CoveredForm({
   onDone: () => void;
 }) {
   const save = useSetCovered();
+  const systems = (useTechniqueSystems().data ?? []).filter((s) => !s.archived && s.steps.length > 0);
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(covered));
   const [problem, setProblem] = useState<string | null>(null);
   const byId = useMemo(() => new Map(techniques.map((t) => [t.id, t])), [techniques]);
@@ -102,7 +112,27 @@ function CoveredForm({
   );
   const change = (key: string, fields: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...fields } : r)));
   const add = () =>
-    setRows((all) => [...all, { key: crypto.randomUUID(), block: "technique", techniqueId: null, title: "", notes: "", planItemId: null }]);
+    setRows((all) => [
+      ...all,
+      { key: crypto.randomUUID(), block: "technique", techniqueId: null, title: "", notes: "", planItemId: null, systemStepId: null },
+    ]);
+  // A system drilled: each of its steps, linked to it so it counts toward the system.
+  const addSystem = (id: string | null) => {
+    const system = systems.find((s) => s.id === id);
+    if (!system) return;
+    setRows((all) => [
+      ...all.filter((r) => r.techniqueId || r.title.trim() || r.notes.trim()),
+      ...system.steps.map((step) => ({
+        key: crypto.randomUUID(),
+        block: "drill" as Block,
+        techniqueId: step.technique_id,
+        title: step.technique_id ? "" : (step.title ?? ""),
+        notes: "",
+        planItemId: null,
+        systemStepId: step.id,
+      })),
+    ]);
+  };
 
   function submit() {
     const kept = rows.filter((r) => r.techniqueId || r.title.trim() || r.notes.trim());
@@ -115,6 +145,7 @@ function CoveredForm({
           block: r.block,
           technique_id: r.techniqueId,
           plan_item_id: r.planItemId,
+          system_step_id: r.systemStepId,
           title: r.techniqueId ? null : r.title.trim(),
           notes: r.notes.trim() || null,
         })),
@@ -156,6 +187,17 @@ function CoveredForm({
       <Button variant="light" leftSection={<IconPlus size={16} />} onClick={add}>
         Add a technique
       </Button>
+      {systems.length > 0 && (
+        <Select
+          label="Drilled a system?"
+          description="Adds each of its techniques, and counts toward the system"
+          placeholder="Add a system"
+          data={systems.map((s) => ({ value: s.id, label: s.name }))}
+          value={null}
+          onChange={addSystem}
+          searchable
+        />
+      )}
       {(problem || save.error) && <Alert color="red">{problem ?? save.error?.message}</Alert>}
       <Button onClick={submit} loading={save.isPending}>
         Save

@@ -5702,7 +5702,7 @@
           "techniques"
         ],
         "summary": "Delete Technique",
-        "description": "What sat under it moves up to its parent. Sessions keep what they covered, by name.",
+        "description": "What sat under it moves up to its parent. Sessions keep what they covered, and systems\ntheir steps, by name.",
         "operationId": "delete_technique_api_v1_techniques__technique_id__delete",
         "parameters": [
           {
@@ -6057,6 +6057,393 @@
               "type": "string",
               "format": "uuid",
               "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/technique-systems": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "List Systems",
+        "operationId": "list_systems_api_v1_technique_systems_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SystemOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Systems Api V1 Technique Systems Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Create System",
+        "operationId": "create_system_api_v1_technique_systems_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/technique-systems/{system_id}": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Read System",
+        "operationId": "read_system_api_v1_technique_systems__system_id__get",
+        "parameters": [
+          {
+            "name": "system_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "System Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Replace System",
+        "description": "Save the whole system. Steps sent with their id keep their history.",
+        "operationId": "replace_system_api_v1_technique_systems__system_id__put",
+        "parameters": [
+          {
+            "name": "system_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "System Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Delete System",
+        "description": "Sessions that drilled it keep what they covered.",
+        "operationId": "delete_system_api_v1_technique_systems__system_id__delete",
+        "parameters": [
+          {
+            "name": "system_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "System Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bag-workouts": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "List Bag Workouts",
+        "operationId": "list_bag_workouts_api_v1_bag_workouts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BagWorkoutOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Bag Workouts Api V1 Bag Workouts Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Create Bag Workout",
+        "operationId": "create_bag_workout_api_v1_bag_workouts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BagWorkoutIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BagWorkoutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bag-workouts/{workout_id}": {
+      "get": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Read Bag Workout",
+        "operationId": "read_bag_workout_api_v1_bag_workouts__workout_id__get",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BagWorkoutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Replace Bag Workout",
+        "operationId": "replace_bag_workout_api_v1_bag_workouts__workout_id__put",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BagWorkoutIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BagWorkoutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "techniques"
+        ],
+        "summary": "Delete Bag Workout",
+        "description": "Sessions logged from it are kept.",
+        "operationId": "delete_bag_workout_api_v1_bag_workouts__workout_id__delete",
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Workout Id"
             }
           }
         ],
@@ -10443,6 +10830,180 @@
         ],
         "title": "AuthStatus"
       },
+      "BagWorkoutIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "default": "muay_thai"
+          },
+          "round_s": {
+            "type": "integer",
+            "maximum": 1800.0,
+            "minimum": 10.0,
+            "title": "Round S",
+            "description": "Length of a round",
+            "default": 180
+          },
+          "rest_s": {
+            "type": "integer",
+            "maximum": 600.0,
+            "minimum": 0.0,
+            "title": "Rest S",
+            "description": "Rest between rounds",
+            "default": 60
+          },
+          "warning_s": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Warning S",
+            "description": "A warning this long before a round ends; 0 for none",
+            "default": 10
+          },
+          "pace": {
+            "type": "string",
+            "enum": [
+              "slow",
+              "medium",
+              "fast"
+            ],
+            "title": "Pace",
+            "default": "medium"
+          },
+          "callout_order": {
+            "type": "string",
+            "enum": [
+              "random",
+              "in_order"
+            ],
+            "title": "Callout Order",
+            "default": "random"
+          },
+          "rounds": {
+            "items": {
+              "items": {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              "type": "array",
+              "maxItems": 40
+            },
+            "type": "array",
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Rounds",
+            "description": "The callouts for each round; a round with none is timed only"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "rounds"
+        ],
+        "title": "BagWorkoutIn"
+      },
+      "BagWorkoutOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline"
+          },
+          "round_s": {
+            "type": "integer",
+            "title": "Round S"
+          },
+          "rest_s": {
+            "type": "integer",
+            "title": "Rest S"
+          },
+          "warning_s": {
+            "type": "integer",
+            "title": "Warning S"
+          },
+          "pace": {
+            "type": "string",
+            "title": "Pace"
+          },
+          "callout_order": {
+            "type": "string",
+            "title": "Callout Order"
+          },
+          "rounds": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rounds"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "discipline",
+          "round_s",
+          "rest_s",
+          "warning_s",
+          "pace",
+          "callout_order",
+          "rounds",
+          "notes",
+          "archived"
+        ],
+        "title": "BagWorkoutOut"
+      },
       "BarcodeResult": {
         "properties": {
           "food": {
@@ -11477,6 +12038,19 @@
             ],
             "title": "Plan Item Id"
           },
+          "system_step_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Step Id",
+            "description": "Drilled in a system"
+          },
           "title": {
             "anyOf": [
               {
@@ -11554,6 +12128,18 @@
             ],
             "title": "Plan Item Id"
           },
+          "system_step_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Step Id"
+          },
           "title": {
             "type": "string",
             "title": "Title"
@@ -11577,6 +12163,7 @@
           "block",
           "technique_id",
           "plan_item_id",
+          "system_step_id",
           "title",
           "notes"
         ],
@@ -25055,6 +25642,321 @@
         },
         "type": "object",
         "title": "SymptomUpdate"
+      },
+      "SystemIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline",
+            "default": "bjj"
+          },
+          "start_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Id",
+            "description": "The position it starts from"
+          },
+          "start_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Title",
+            "description": "Or where it starts, written in"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "pattern": "^https?://\\S+$"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Links"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SystemStepIn"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Steps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "SystemIn"
+      },
+      "SystemOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "discipline": {
+            "type": "string",
+            "title": "Discipline"
+          },
+          "start_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Id"
+          },
+          "start_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Title"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SystemStepOut"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "times_drilled": {
+            "type": "integer",
+            "title": "Times Drilled"
+          },
+          "last_drilled": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Drilled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "discipline",
+          "start_id",
+          "start_title",
+          "notes",
+          "links",
+          "archived",
+          "steps",
+          "times_drilled",
+          "last_drilled"
+        ],
+        "title": "SystemOut"
+      },
+      "SystemStepIn": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Keep a step's id to keep its history"
+          },
+          "technique_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technique Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Needed when it isn't from the library"
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaction",
+            "description": "What the partner does that leads to this step"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "SystemStepIn"
+      },
+      "SystemStepOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "technique_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technique Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reaction"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "technique_id",
+          "title",
+          "reaction",
+          "notes"
+        ],
+        "title": "SystemStepOut"
       },
       "TableCounts": {
         "properties": {

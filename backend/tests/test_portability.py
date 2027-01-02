@@ -98,9 +98,33 @@ def seed_everything(client: TestClient) -> None:
     bjj = client.post(
         "/api/v1/activities", json={"type": "bjj", "date": "2026-09-15", "extra": {}}
     ).json()
+    system = client.post(
+        "/api/v1/technique-systems",
+        json={
+            "name": "Mount attacks",
+            "start_id": mount["id"],
+            "steps": [
+                {"technique_id": armbar["id"]},
+                {"title": "Triangle", "reaction": "They pull the arm out"},
+            ],
+        },
+    ).json()
+    client.post(
+        "/api/v1/bag-workouts",
+        json={
+            "name": "Three rounds",
+            "round_s": 120,
+            "rest_s": 30,
+            "pace": "fast",
+            "rounds": [["jab", "cross, hook"], ["teep"], []],
+        },
+    )
     client.put(
         f"/api/v1/activities/{bjj['id']}/techniques",
-        json=[{"technique_id": armbar["id"], "plan_item_id": plan["items"][0]["id"]}],
+        json=[
+            {"technique_id": armbar["id"], "plan_item_id": plan["items"][0]["id"]},
+            {"title": "Triangle", "block": "drill", "system_step_id": system["steps"][1]["id"]},
+        ],
     )
     client.post(
         "/api/v1/measurements",
@@ -264,6 +288,16 @@ def test_moving_to_a_fresh_server(owner_client: TestClient, fresh_client: TestCl
     assert library["Armbar"]["practiced"] == 1
     (restored_plan,) = fresh_client.get("/api/v1/session-plans").json()
     assert restored_plan["times_used"] == 1
+    (restored_system,) = fresh_client.get("/api/v1/technique-systems").json()
+    assert restored_system["start_id"] == library["Mount top"]["id"]
+    assert [(s["title"], s["reaction"]) for s in restored_system["steps"]] == [
+        (None, None),
+        ("Triangle", "They pull the arm out"),
+    ]
+    assert restored_system["times_drilled"] == 1
+    (bag,) = fresh_client.get("/api/v1/bag-workouts").json()
+    assert (bag["round_s"], bag["rest_s"], bag["pace"]) == (120, 30, "fast")
+    assert bag["rounds"] == [["jab", "cross, hook"], ["teep"], []]
     fuel = {f["name"]: f for f in fresh_client.get("/api/v1/fuel").json()}
     assert fuel["Energy gel"]["carbs_g"] == 25
     assert fresh_client.get("/api/v1/symptoms").json()[0]["body_area"] == "Left knee"

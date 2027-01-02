@@ -13,7 +13,15 @@ from openvitae.api.activities import ActivityTypeKey, Notes
 from openvitae.api.common import changed_fields, get_owned
 from openvitae.api.deps import CurrentUser, DbSession
 from openvitae.catalog import activity_types
-from openvitae.models import Activity, ActivityTechnique, SessionPlan, SessionPlanItem, Technique
+from openvitae.models import (
+    Activity,
+    ActivityTechnique,
+    SessionPlan,
+    SessionPlanItem,
+    Technique,
+    TechniqueSystem,
+    TechniqueSystemStep,
+)
 from openvitae.models import User as UserModel
 
 router = APIRouter(tags=["techniques"])
@@ -111,6 +119,7 @@ class CoveredIn(BaseModel):
     block: Block = "technique"
     technique_id: uuid.UUID | None = None
     plan_item_id: uuid.UUID | None = None
+    system_step_id: uuid.UUID | None = Field(default=None, description="Drilled in a system")
     title: Name | None = Field(default=None, description="Needed when it isn't from the library")
     notes: Notes | None = None
 
@@ -129,6 +138,7 @@ class CoveredOut(BaseModel):
     block: Block
     technique_id: uuid.UUID | None
     plan_item_id: uuid.UUID | None
+    system_step_id: uuid.UUID | None
     title: str
     notes: str | None
 
@@ -263,8 +273,17 @@ def update_technique(
 
 @router.delete("/techniques/{technique_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_technique(technique_id: uuid.UUID, user: CurrentUser, db: DbSession) -> None:
-    """What sat under it moves up to its parent. Sessions keep what they covered, by name."""
+    """What sat under it moves up to its parent. Sessions keep what they covered, and systems
+    their steps, by name."""
     technique = get_owned(db, Technique, technique_id, user)
+    for step in db.scalars(
+        select(TechniqueSystemStep).where(TechniqueSystemStep.technique_id == technique.id)
+    ):
+        step.title = technique.name
+    for system in db.scalars(
+        select(TechniqueSystem).where(TechniqueSystem.start_id == technique.id)
+    ):
+        system.start_title = technique.name
     children = db.scalars(
         select(Technique).where(Technique.parent_id == technique.id).order_by(Technique.position)
     )
@@ -366,6 +385,16 @@ def replace_covered(
     )
     if item_ids - owned_items:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown plan block")
+    step_ids = {c.system_step_id for c in body if c.system_step_id}
+    owned_steps = set(
+        db.scalars(
+            select(TechniqueSystemStep.id)
+            .join(TechniqueSystem, TechniqueSystem.id == TechniqueSystemStep.system_id)
+            .where(TechniqueSystem.user_id == user.id, TechniqueSystemStep.id.in_(step_ids))
+        )
+    )
+    if step_ids - owned_steps:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown system step")
 
     for row in db.scalars(
         select(ActivityTechnique).where(ActivityTechnique.activity_id == activity_id)
@@ -383,6 +412,7 @@ def replace_covered(
             block=covered.block,
             technique_id=covered.technique_id,
             plan_item_id=covered.plan_item_id,
+            system_step_id=covered.system_step_id,
             title=title,
             notes=(covered.notes or "").strip() or None,
         )
