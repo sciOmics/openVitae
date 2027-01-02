@@ -35,6 +35,17 @@ const PHOTO_FORMS: Record<string, object> = {
   fill_in_supplement: { name: "Magnesium glycinate", dose: 2, unit: "capsules" },
 };
 
+/** The workout the stand-in model drafts: two exercises from the starter library, one not in it. */
+const WORKOUT_FORM = {
+  name: "Upper, dumbbells",
+  summary: "Presses and hangs.",
+  exercises: [
+    { exercise: "Dumbbell bench press", sets: 3, reps: 10, weight: 20, note: "Pause at the bottom" },
+    { exercise: "Dead hang", sets: 2, seconds: 40 },
+    { exercise: "Moon press", sets: 3, reps: 8 },
+  ],
+};
+
 // A photo to send: one grey pixel.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
@@ -75,7 +86,9 @@ async function fakeModel(
           ? NOTE_FORM
           : forced === "propose_plan"
             ? plan
-            : (forced && PHOTO_FORMS[forced]) || null;
+            : forced === "propose_workout"
+              ? WORKOUT_FORM
+              : (forced && PHOTO_FORMS[forced]) || null;
       const message = form
         ? {
             role: "assistant",
@@ -253,6 +266,53 @@ test("coach: a draft of the next weeks, picked from, then planned", async ({ pag
     const asked = model.requests.find((r) => typeof r.tool_choice === "object")!;
     expect(asked.messages[0].content).toContain("Recent training, a week at a time");
     expect(asked.messages[1].content).toBe("Two runs and a strength session this week");
+  } finally {
+    model.server.close();
+  }
+});
+
+test("coach: a workout drafted, kept as a template, and another started now", async ({ page }) => {
+  const model = await fakeModel();
+  try {
+    await setUpCoach(page.request, {
+      provider: "openai",
+      base_url: model.url,
+      model: "fake-model",
+      shared: ["training"],
+      ask: [],
+      weekly_review: false,
+    });
+    await page.goto("/workouts");
+    await page.getByRole("button", { name: "Ask the coach" }).click();
+    const dialog = page.getByRole("dialog", { name: "A workout from the coach" });
+    await dialog.getByLabel("What kind of workout?").fill("Upper body with dumbbells");
+    await dialog.getByRole("button", { name: "Draft it" }).click();
+
+    await expect(dialog.getByText("Presses and hangs.")).toBeVisible();
+    const exercises = dialog.getByRole("list", { name: "Exercises" });
+    await expect(exercises.getByRole("listitem").nth(0)).toContainText("Dumbbell bench press · 3 sets of 10 × 20 kg each");
+    await expect(exercises.getByRole("listitem").nth(0)).toContainText("Pause at the bottom");
+    await expect(exercises.getByRole("listitem").nth(1)).toContainText("Dead hang · 2 sets of 0:40");
+    await expect(dialog.getByText("Left out Moon press: it isn't in your exercise library.")).toBeVisible();
+    await dialog.getByLabel("Name").fill("Coach upper");
+    await dialog.getByRole("button", { name: "Save as template" }).click();
+    await expectToast(page, "Coach upper saved");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Coach upper", { exact: true })).toBeVisible();
+
+    // Another, started at once without keeping it.
+    await page.getByRole("button", { name: "Ask the coach" }).click();
+    await dialog.getByLabel("What kind of workout?").fill("The same again");
+    await dialog.getByRole("button", { name: "Draft it" }).click();
+    await dialog.getByRole("button", { name: "Start now" }).click();
+    await expect(page).toHaveURL(/\/workouts\/session$/);
+    await expect(page.getByRole("heading", { name: "Upper, dumbbells" })).toBeVisible();
+    await expect(page.getByText("Pause at the bottom")).toBeVisible();
+
+    // The model saw the library, and only the request as the question.
+    const asked = model.requests.find((r) => typeof r.tool_choice === "object")!;
+    expect(asked.messages[0].content).toContain("Exercise library (name: counted in; load):");
+    expect(asked.messages[1].content).toBe("Upper body with dumbbells");
   } finally {
     model.server.close();
   }

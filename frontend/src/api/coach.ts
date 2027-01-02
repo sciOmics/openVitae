@@ -106,6 +106,14 @@ export function useDraftPlan() {
   });
 }
 
+/** The coach drafts one workout from the exercise library: nothing is saved. */
+export function useDraftWorkout() {
+  return useMutation({
+    mutationFn: (body: { request: string }) =>
+      unwrap(api.POST("/api/v1/coach/draft-workout", { body })),
+  });
+}
+
 /** Send a photo to be read by the coach's model; nothing is saved, and the photo isn't kept. */
 async function sendPhoto<T>(path: string, photo: Blob, note?: string): Promise<T> {
   const form = new FormData();

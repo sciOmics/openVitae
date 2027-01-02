@@ -2531,6 +2531,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/coach/draft-workout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Workout
+         * @description Draft one workout with the coach, from the exercise library, to start or save as a
+         *     template: nothing is saved. Needs training shared with the coach, as the library and the
+         *     recent weeks' strength sets go to its model.
+         */
+        post: operations["draft_workout_api_v1_coach_draft_workout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coach/read-label": {
         parameters: {
             query?: never;
@@ -3765,6 +3787,29 @@ export interface components {
              * @default 2
              */
             weeks: number;
+        };
+        /**
+         * DraftedLine
+         * @description One set of the drafted workout, as a template line.
+         */
+        DraftedLine: {
+            exercise: components["schemas"]["ExerciseOut"];
+            /** Reps */
+            reps: number | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Distance M */
+            distance_m: number | null;
+            /** Load Kg */
+            load_kg: number | null;
+            /** Load Unit */
+            load_unit: ("kg" | "lb") | null;
+            /** Implements */
+            implements: number | null;
+            /** Level */
+            level: string | null;
+            /** Notes */
+            notes: string | null;
         };
         /** DraftedWorkout */
         DraftedWorkout: {
@@ -8002,6 +8047,27 @@ export interface components {
             moderate_s: number;
             /** Hard S */
             hard_s: number;
+        };
+        /** WorkoutDraft */
+        WorkoutDraft: {
+            /** Name */
+            name: string;
+            /**
+             * Activity Type
+             * @enum {string}
+             */
+            activity_type: "strength" | "mobility" | "rehab" | "yoga";
+            /** Summary */
+            summary: string | null;
+            /** Items */
+            items: components["schemas"]["DraftedLine"][];
+            /** Notes */
+            notes: string[];
+        };
+        /** WorkoutDraftIn */
+        WorkoutDraftIn: {
+            /** Request */
+            request: string;
         };
         /**
          * WorkoutIn
@@ -13774,6 +13840,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_workout_api_v1_coach_draft_workout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkoutDraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutDraft"];
                 };
             };
             /** @description Validation Error */

@@ -76,6 +76,8 @@ export type ProposedSet = components["schemas"]["ProposedSet"];
 export type ProposedActivity = components["schemas"]["ProposedActivity"];
 export type PlanDraft = components["schemas"]["PlanDraft"];
 export type DraftedWorkout = components["schemas"]["DraftedWorkout"];
+/** A workout the coach drafted, to start or save as a template. */
+export type CoachWorkout = components["schemas"]["WorkoutDraft"];
 export type Food = components["schemas"]["FoodOut"];
 export type FoodInput = components["schemas"]["FoodIn"];
 export type FoodEntry = components["schemas"]["EntryOut"];
