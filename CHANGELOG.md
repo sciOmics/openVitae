@@ -23,7 +23,7 @@ The first release is being prepared. What it holds so far:
 ### Connections
 
 - Garmin Connect: activities, daily numbers (sleep, HRV, resting heart rate, Body Battery and more, each of which can be left out), shoes, strength sets, training status and race predictions.
-- A coach with the language model you choose (local or hosted), which only sees what you allow and asks first if you say so: questions, notes and photos into records, plan drafts and a weekly review.
+- A coach with the language model you choose (local or hosted), which only sees what you allow and asks first if you say so: questions, notes and photos into records, plan drafts, workouts drafted from your exercise library (started at once or kept as a template) and a weekly review.
 - Notifications through the app itself, ntfy or Apprise; access tokens for scripts and assistants over MCP.
 
 ### Running it

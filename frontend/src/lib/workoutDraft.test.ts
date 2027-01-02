@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Exercise, PrefillSet, WorkoutTemplate } from "../api/client";
-import { draftFromPrefill, runNote, setRuns, togglePause, workoutPayload } from "./workoutDraft";
+import { draftFromCoach, draftFromPrefill, runNote, setRuns, togglePause, workoutPayload } from "./workoutDraft";
 
 const bench: Exercise = {
   id: "ex-bench",
@@ -59,6 +59,31 @@ const prefill: PrefillSet[] = [
 ];
 
 describe("workout drafts", () => {
+  it("starts a workout the coach drafted, with its targets and no template", () => {
+    const line = { duration_s: null, distance_m: null, level: null };
+    const draft = draftFromCoach(
+      {
+        name: "Coach's upper",
+        activity_type: "strength",
+        summary: null,
+        notes: [],
+        items: [
+          { ...line, exercise: bench, reps: 10, load_kg: 22.68, load_unit: "lb", implements: 2, notes: "Pause low" },
+          { ...line, exercise: hang, reps: null, duration_s: 40, load_kg: null, load_unit: null, implements: null, notes: null },
+        ],
+      },
+      "kg",
+    );
+    expect(draft.title).toBe("Coach's upper");
+    expect(draft.templateId).toBeNull();
+    expect(draft.sets.map((s) => s.templateItemId)).toEqual([null, null]);
+    expect(draft.sets[0].values.weight).toBe(50);
+    expect(draft.sets[0].hint).toBe("Target: 10 × 50 lb each");
+    expect(draft.sets[0].note).toBe("Pause low");
+    expect(draft.sets[1].implements).toBe(1);
+    expect(workoutPayload({ ...draft, sets: draft.sets.map((s) => ({ ...s, done: true })) }).template_id).toBeNull();
+  });
+
   it("pre-fills from last time and shows where the numbers came from", () => {
     const draft = draftFromPrefill(template, prefill, "lb", new Date(2026, 9, 9, 7, 30));
     expect(draft.sets[0].values.weight).toBe(45);

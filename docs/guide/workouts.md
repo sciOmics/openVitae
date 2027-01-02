@@ -25,6 +25,13 @@ A line can also have a **note**: how to set up, a cue to remember, or a link to 
 
 The **rotation group** lets templates take turns. Put "Upper" and "Lower" in the same group, and a weekly plan's slot for that group suggests the one you did least recently. To have it suggested everywhere, turn on **Suggest the next workout** in Settings → Workouts: the template is then marked **Up next** on Workouts, and a **Start** button on Home starts it. It's off until you turn it on.
 
+### A workout from the coach
+
+With the [coach](coach.md) set up, **Ask the coach** at the top of Workouts drafts a workout from what you ask for: "45 minutes of upper body with dumbbells", say, or "a stretching routine for tight hips". It picks exercises from your library, with sets, reps or times, and weights based on what you've lifted lately. Anything it suggests that isn't in your library is left out and listed. Rename it if you like, then:
+
+- **Start now** to do it once, without keeping it as a template.
+- **Save as template** to keep it, and edit it like any other.
+
 ## Logging a workout
 
 <img src="images/workouts.png" width="300" alt="The Workouts screen with a template marked Up next">

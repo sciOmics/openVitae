@@ -34,7 +34,7 @@ from openvitae.coach import (
 from openvitae.config import Settings
 from openvitae.crypto import encrypt
 from openvitae.models import CoachMessage, CoachSettings, User
-from openvitae.services import plan_draft
+from openvitae.services import plan_draft, workout_draft
 from openvitae.services.catalog import load_user_catalog
 from openvitae.services.note_log import (
     TOOL,
@@ -53,6 +53,7 @@ from openvitae.services.photo_read import (
     as_supplement,
 )
 from openvitae.services.plan_draft import PlanDraft, drafter_instructions, to_draft
+from openvitae.services.workout_draft import WorkoutDraft
 
 router = APIRouter(prefix="/coach", tags=["coach"])
 
@@ -575,6 +576,61 @@ async def draft_plan(
     except CoachFailed as error:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Not drafted: {error}") from None
     return await anyio.to_thread.run_sync(_draft, request, user.id, form, first, last)
+
+
+class WorkoutDraftIn(BaseModel):
+    # What to do, e.g. "45 minutes, upper body, dumbbells only".
+    request: Annotated[str, Field(min_length=1, max_length=2000)]
+
+
+def _workout_context(
+    request: Request, user_id: uuid.UUID
+) -> tuple[CoachSettings | None, str, dict[str, Any]]:
+    with request.app.state.session_factory() as db:
+        user = db.get(User, user_id)
+        bind_user_catalog(*load_user_catalog(db, user_id))
+        entry = db.get(CoachSettings, user_id)
+        if entry is not None:
+            db.expunge(entry)
+        system, schema = workout_draft.drafter_instructions(db, user)
+        return entry, system, schema
+
+
+def _workout(request: Request, user_id: uuid.UUID, form: dict[str, Any]) -> WorkoutDraft:
+    with request.app.state.session_factory() as db:
+        bind_user_catalog(*load_user_catalog(db, user_id))
+        return workout_draft.to_draft(db, db.get(User, user_id), form)
+
+
+@router.post("/draft-workout")
+async def draft_workout(
+    body: WorkoutDraftIn, request: Request, user: CurrentUser, settings: AppSettings
+) -> WorkoutDraft:
+    """Draft one workout with the coach, from the exercise library, to start or save as a
+    template: nothing is saved. Needs training shared with the coach, as the library and the
+    recent weeks' strength sets go to its model."""
+    entry, system, schema = await anyio.to_thread.run_sync(_workout_context, request, user.id)
+    if entry is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Set up the coach in Settings first")
+    # Asking for a draft is the OK for training, when it's a kind to ask about.
+    if "training" not in set(entry.shared) | set(entry.ask or []):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Let the coach see training (Settings) for it to draft a workout",
+        )
+    try:
+        form = await fill_in(
+            model_of(entry, settings),
+            request.app.state.coach_post,
+            system,
+            body.request.strip(),
+            workout_draft.TOOL,
+            workout_draft.TOOL_DESCRIPTION,
+            schema,
+        )
+    except CoachFailed as error:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Not drafted: {error}") from None
+    return await anyio.to_thread.run_sync(_workout, request, user.id, form)
 
 
 # --- Photos -----------------------------------------------------------------------------------

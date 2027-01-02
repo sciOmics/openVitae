@@ -8222,6 +8222,48 @@
         }
       }
     },
+    "/api/v1/coach/draft-workout": {
+      "post": {
+        "tags": [
+          "coach"
+        ],
+        "summary": "Draft Workout",
+        "description": "Draft one workout with the coach, from the exercise library, to start or save as a\ntemplate: nothing is saved. Needs training shared with the coach, as the library and the\nrecent weeks' strength sets go to its model.",
+        "operationId": "draft_workout_api_v1_coach_draft_workout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutDraft"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/coach/read-label": {
       "post": {
         "tags": [
@@ -11900,6 +11942,119 @@
           "request"
         ],
         "title": "DraftIn"
+      },
+      "DraftedLine": {
+        "properties": {
+          "exercise": {
+            "$ref": "#/components/schemas/ExerciseOut"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "load_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Kg"
+          },
+          "load_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "kg",
+                  "lb"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Unit"
+          },
+          "implements": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implements"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "exercise",
+          "reps",
+          "duration_s",
+          "distance_m",
+          "load_kg",
+          "load_unit",
+          "implements",
+          "level",
+          "notes"
+        ],
+        "title": "DraftedLine",
+        "description": "One set of the drafted workout, as a template line."
       },
       "DraftedWorkout": {
         "properties": {
@@ -26968,6 +27123,73 @@
         ],
         "title": "WeekZones",
         "description": "Running time in heart-rate zones: easy (zones 1 and 2), moderate (3), hard (4 and 5)."
+      },
+      "WorkoutDraft": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "activity_type": {
+            "type": "string",
+            "enum": [
+              "strength",
+              "mobility",
+              "rehab",
+              "yoga"
+            ],
+            "title": "Activity Type"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DraftedLine"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "activity_type",
+          "summary",
+          "items",
+          "notes"
+        ],
+        "title": "WorkoutDraft"
+      },
+      "WorkoutDraftIn": {
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Request"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "WorkoutDraftIn"
       },
       "WorkoutIn": {
         "properties": {

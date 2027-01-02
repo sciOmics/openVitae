@@ -13,14 +13,17 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconBarbell, IconPencil, IconPlayerPlay, IconPlus } from "@tabler/icons-react";
+import { IconBarbell, IconPencil, IconPlayerPlay, IconPlus, IconSparkles } from "@tabler/icons-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { WorkoutTemplate } from "../api/client";
+import { useCoachSettings } from "../api/coach";
 import { useTemplates, useUpNext } from "../api/strength";
 import { useStartWorkout } from "../hooks/useStartWorkout";
 import { formatDayLabel } from "../lib/dates";
 import { CancelWorkoutSheet } from "../components/strength/CancelWorkoutSheet";
+import { DraftWorkoutModal } from "../components/strength/DraftWorkoutModal";
+import { useFeatures } from "../lib/features";
 import { clearDraft, emptyDraft, loadDraft, saveDraft } from "../lib/workoutDraft";
 
 function TemplateCard({
@@ -84,6 +87,9 @@ export function WorkoutsPage() {
   const navigate = useNavigate();
   const [inProgress, setInProgress] = useState(() => loadDraft("new"));
   const [cancelling, setCancelling] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const coach = useCoachSettings();
+  const { on } = useFeatures();
   const { start, starting } = useStartWorkout();
 
   function startEmpty() {
@@ -100,15 +106,23 @@ export function WorkoutsPage() {
       <Stack>
         <Group justify="space-between">
           <Title order={2}>Workouts</Title>
-          <Button
-            component={Link}
-            to="/workouts/templates/new"
-            variant="default"
-            leftSection={<IconPlus size={18} />}
-          >
-            New template
-          </Button>
+          <Group gap="xs">
+            {coach.data?.configured && on("coach") && (
+              <Button variant="default" leftSection={<IconSparkles size={18} />} onClick={() => setDrafting(true)}>
+                Ask the coach
+              </Button>
+            )}
+            <Button
+              component={Link}
+              to="/workouts/templates/new"
+              variant="default"
+              leftSection={<IconPlus size={18} />}
+            >
+              New template
+            </Button>
+          </Group>
         </Group>
+        <DraftWorkoutModal opened={drafting} canStart={!inProgress} onClose={() => setDrafting(false)} />
 
         {inProgress && (
           <Alert icon={<IconBarbell />} title="Workout in progress">

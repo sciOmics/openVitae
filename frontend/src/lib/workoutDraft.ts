@@ -3,7 +3,7 @@
  * app or a dead zone at the gym can't lose it, and it is saved to the server in one request
  * with an id generated here, so retrying that request can't create a duplicate.
  */
-import type { Exercise, LoggedSet, PrefillSet, SetInput, Workout, WorkoutTemplate } from "../api/client";
+import type { CoachWorkout, Exercise, LoggedSet, PrefillSet, SetInput, Workout, WorkoutTemplate } from "../api/client";
 import { formatDayLabel } from "./dates";
 import { compactSet, describeSet, setUnit, valuesFromApi, valuesToApi, type SetValues } from "./sets";
 import type { Feel } from "./effort";
@@ -161,7 +161,7 @@ function hintFor(prefill: PrefillSet): string | null {
 
 /** Start a workout from a template, pre-filled with what was done last time. */
 export function draftFromPrefill(
-  template: WorkoutTemplate,
+  template: Pick<WorkoutTemplate, "id" | "name" | "activity_type">,
   prefill: PrefillSet[],
   profileUnit: MassUnit,
   now: Date = new Date(),
@@ -191,6 +191,23 @@ export function draftFromPrefill(
       };
     }),
   };
+}
+
+/** Start a workout the coach drafted, without saving it as a template first. */
+export function draftFromCoach(workout: CoachWorkout, profileUnit: MassUnit, now: Date = new Date()): WorkoutDraft {
+  const prefill: PrefillSet[] = workout.items.map((item) => ({
+    ...item,
+    template_item_id: "",
+    implements: item.implements ?? item.exercise.implements,
+    per_side: item.exercise.per_side,
+    source: "template",
+    last_done_on: null,
+    rir: null,
+    rpe: null,
+    feel: null,
+  }));
+  const started = draftFromPrefill({ id: "", name: workout.name, activity_type: workout.activity_type }, prefill, profileUnit, now);
+  return { ...started, templateId: null, sets: started.sets.map((s) => ({ ...s, templateItemId: null })) };
 }
 
 /**
