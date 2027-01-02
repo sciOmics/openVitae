@@ -179,6 +179,12 @@ def test_rotation_suggests_the_least_recent_template(owner_client: TestClient):
     assert solo["up_next"] is False
 
 
+def test_suggesting_the_next_workout_is_off_until_turned_on(owner_client: TestClient):
+    assert owner_client.get("/api/v1/profile").json()["suggest_next"] is False
+    changed = owner_client.patch("/api/v1/profile", json={"suggest_next": True})
+    assert changed.json()["suggest_next"] is True
+
+
 def test_prefill_uses_last_time_then_targets_then_history(owner_client: TestClient):
     template = make_template(owner_client, "Upper A", UPPER_A)
     first = owner_client.get(f"/api/v1/templates/{template['id']}/prefill").json()["sets"]

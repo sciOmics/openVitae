@@ -20179,6 +20179,10 @@
           "rest_s": {
             "type": "integer",
             "title": "Rest S"
+          },
+          "suggest_next": {
+            "type": "boolean",
+            "title": "Suggest Next"
           }
         },
         "type": "object",
@@ -20204,7 +20208,8 @@
           "hidden_features",
           "hidden_metrics",
           "effort_scale",
-          "rest_s"
+          "rest_s",
+          "suggest_next"
         ],
         "title": "ProfileOut"
       },
@@ -20528,6 +20533,17 @@
               }
             ],
             "title": "Rest S"
+          },
+          "suggest_next": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggest Next"
           }
         },
         "type": "object",

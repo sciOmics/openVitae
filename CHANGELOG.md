@@ -16,7 +16,7 @@ The first release is being prepared. What it holds so far:
 
 ### Planning and insights
 
-- A plan with a weekly schedule and template rotation, races with fuel plans and a week-by-week build-up, goals and milestones.
+- A plan with a weekly schedule and template rotation (the next template suggested on Workouts and Home only if you turn that on), races with fuel plans and a week-by-week build-up, goals and milestones.
 - Ready to train? on Home: go, easy or rest, from recovery and load, with a suggestion to move a hard session. Heavy legs before a key run are flagged in the plan.
 - Training load and its ratio, recovery against your normal range, running (race predictions, distance, zones, efficiency), strength trends, records, a weekly report and charts of anything against anything.
 

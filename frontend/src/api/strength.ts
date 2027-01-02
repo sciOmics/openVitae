@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useProfile } from "./profile";
 import {
   api,
   unwrap,
@@ -73,6 +74,15 @@ export function useTemplates() {
     queryKey: templatesKey,
     queryFn: () => unwrap(api.GET("/api/v1/templates")),
   });
+}
+
+/** Whether the next workout is suggested (Settings → Workouts), and if so which: the least
+ * recently done template of a rotation group. */
+export function useUpNext() {
+  const templates = useTemplates();
+  const profile = useProfile();
+  const on = profile.data?.suggest_next ?? false;
+  return { on, template: on ? templates.data?.find((t) => t.up_next && !t.archived) : undefined };
 }
 
 export function useSaveTemplate() {

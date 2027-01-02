@@ -6091,6 +6091,8 @@ export interface components {
             effort_scale: "rir" | "rpe" | "feel" | "none";
             /** Rest S */
             rest_s: number;
+            /** Suggest Next */
+            suggest_next: boolean;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -6138,6 +6140,8 @@ export interface components {
             effort_scale?: ("rir" | "rpe" | "feel" | "none") | null;
             /** Rest S */
             rest_s?: number | null;
+            /** Suggest Next */
+            suggest_next?: boolean | null;
         };
         /** ProposedActivity */
         ProposedActivity: {

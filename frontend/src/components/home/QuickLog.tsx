@@ -18,7 +18,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useActivities, useActivityTypes, useCreateActivity } from "../../api/activities";
 import { useLogMeasurements, useMeasurementSummary } from "../../api/measurements";
-import { useTemplates } from "../../api/strength";
+import { useUpNext } from "../../api/strength";
 import { useStartWorkout } from "../../hooks/useStartWorkout";
 import { useUnits } from "../../hooks/useUnits";
 import { groupedTypeOptions } from "../../lib/activityTypes";
@@ -182,11 +182,10 @@ function QuickActivity({ onDone }: { onDone: () => void }) {
   const units = useUnits();
   const types = useActivityTypes();
   const activities = useActivities();
-  const templates = useTemplates();
   const { start, starting } = useStartWorkout();
   const create = useCreateActivity();
   const [inProgress] = useState(() => loadDraft("new"));
-  const upNext = templates.data?.find((t) => t.up_next && !t.archived);
+  const upNext = useUpNext().template;
   // The kinds logged most lately, for one tap.
   const usual = [...new Set((activities.data ?? []).slice(0, 30).map((a) => a.type))].slice(0, 4);
   const form = useForm({

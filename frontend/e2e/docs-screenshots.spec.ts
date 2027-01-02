@@ -12,7 +12,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { request, type Page } from "@playwright/test";
-import { createTemplate, listExercises, setUpCoach } from "./support/api";
+import { createTemplate, listExercises, setUpCoach, updateProfile } from "./support/api";
 import { localDate, TIME_ZONE } from "./support/dates";
 import { expect, test } from "./support/fixtures";
 
@@ -126,6 +126,7 @@ test("the user guide's screenshots", async ({ page, baseURL }) => {
     reps,
     ...(load ? { load_kg: load, load_unit: "kg" as const } : {}),
   });
+  await updateProfile(page.request, { suggest_next: true }); // the guide shows Up next
   await createTemplate(page.request, {
     name: "Upper",
     activity_type: "strength",
