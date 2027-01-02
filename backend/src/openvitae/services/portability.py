@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from openvitae import __version__
 from openvitae.api.activities import ActivityIn
+from openvitae.api.bag_workouts import BagWorkoutIn
 from openvitae.api.catalog import ActivityTypeIn, MetricIn
 from openvitae.api.charts import ChartIn
 from openvitae.api.common import local_to_utc, utc_to_local_time
@@ -56,6 +57,7 @@ from openvitae.ids import uuid7
 from openvitae.models import (
     Activity,
     ActivityTechnique,
+    BagWorkout,
     CustomActivityType,
     CustomMetric,
     Exercise,
@@ -1119,6 +1121,34 @@ def _session_item_load(ctx: Context, row: dict[str, Any]) -> str:
     )
 
 
+BAG_FIELDS = [
+    "name",
+    "discipline",
+    "round_s",
+    "rest_s",
+    "warning_s",
+    "pace",
+    "callout_order",
+    "rounds",
+    "notes",
+    "archived",
+]
+
+
+def _bag_rows(db: Session, user: User):
+    workouts = db.scalars(
+        select(BagWorkout).where(BagWorkout.user_id == user.id).order_by(BagWorkout.name)
+    )
+    for workout in workouts:
+        yield {"id": workout.id, **{f: getattr(workout, f) for f in BAG_FIELDS}}
+
+
+def _bag_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(BagWorkoutIn, row)
+    return _upsert(ctx, BagWorkout, row_id, body.model_dump(include=set(BAG_FIELDS)))
+
+
 SYSTEM_FIELDS = ["name", "discipline", "start_title", "notes", "links", "archived"]
 
 
@@ -1651,6 +1681,7 @@ TABLES = [
         _system_step_rows,
         _system_step_load,
     ),
+    Table("bag_workouts.csv", ["id", *BAG_FIELDS], _bag_rows, _bag_load),
     Table(
         "activity_techniques.csv",
         COVERED_COLUMNS,
@@ -1680,6 +1711,7 @@ JSON_COLUMNS = {
     "secondary_muscles",
     "spec",
     "fuel_plan",
+    "rounds",
 }
 
 

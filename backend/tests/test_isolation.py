@@ -112,6 +112,7 @@ BODIES: dict[tuple[str, str], Any] = {
     },
     ("PUT", "/api/v1/session-plans/{plan_id}"): {"name": "Mine", "items": []},
     ("PUT", "/api/v1/technique-systems/{system_id}"): {"name": "Mine", "steps": []},
+    ("PUT", "/api/v1/bag-workouts/{workout_id}"): {"name": "Mine", "rounds": [["jab"]]},
     ("PUT", "/api/v1/templates/{template_id}"): {"name": "Mine", "kind": "strength", "items": []},
     ("PUT", "/api/v1/workouts/{activity_id}/sets"): [],
     ("PUT", "/api/v1/activities/{activity_id}/techniques"): [],
@@ -189,11 +190,13 @@ def test_nobody_reaches_anyone_elses_records(two_people):
     meal = sam.post("/api/v1/saved-meals", json=BODIES[("PUT", "/api/v1/saved-meals/{meal_id}")])
     plan = sam.post("/api/v1/session-plans", json={"name": "Sam's", "items": []})
     system = sam.post("/api/v1/technique-systems", json={"name": "Sam's", "steps": []})
+    bag = sam.post("/api/v1/bag-workouts", json={"name": "Sam's", "rounds": [["teep"]]})
     own = {
         "/api/v1/recipes/{recipe_id}": recipe.json()["id"],
         "/api/v1/saved-meals/{meal_id}": meal.json()["id"],
         "/api/v1/session-plans/{plan_id}": plan.json()["id"],
         "/api/v1/technique-systems/{system_id}": system.json()["id"],
+        "/api/v1/bag-workouts/{workout_id}": bag.json()["id"],
         "/api/v1/templates/{template_id}": template["id"],
         "/api/v1/workouts/{activity_id}/sets": sam_activity,
         "/api/v1/activities/{activity_id}/techniques": sam_activity,

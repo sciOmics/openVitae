@@ -14,7 +14,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconBook2, IconClipboardList, IconPlus } from "@tabler/icons-react";
+import { IconBook2, IconClipboardList, IconPlus, IconStopwatch } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useActivityTypes } from "../api/activities";
@@ -266,6 +266,9 @@ export function MartialArtsPage() {
             </Button>
             <Button component={Link} to="/martial-arts/techniques?tab=plans" variant="default" size="xs" leftSection={<IconClipboardList size={14} />}>
               Class plans
+            </Button>
+            <Button component={Link} to="/martial-arts/techniques?tab=bag" variant="default" size="xs" leftSection={<IconStopwatch size={14} />}>
+              Bag workouts
             </Button>
           </Group>
         </Group>

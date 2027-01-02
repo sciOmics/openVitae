@@ -1,6 +1,6 @@
-# Techniques, class plans and systems
+# Techniques, class plans, systems and bag workouts
 
-For martial arts such as BJJ, openVitae keeps a library of what you know and are learning, plans for classes or sessions with friends, systems that chain techniques together, and what each session covered. Mat time and ranks are under [Insights](insights.md#martial-arts).
+For martial arts such as BJJ and Muay Thai, openVitae keeps a library of what you know and are learning, plans for classes or sessions with friends, systems that chain techniques together, timed bag workouts, and what each session covered. Mat time and ranks are under [Insights](insights.md#martial-arts).
 
 ## The library
 
@@ -41,6 +41,22 @@ The **Systems** tab holds chains of techniques to drill. For example, from close
 - **In a class plan,** **Add a system** in the plan editor adds each step as a drill block, with what leads to it as the block's note.
 
 A system is one straight chain for now. Deleting a technique keeps its name in the systems that used it.
+
+## Bag workouts
+
+The **Bag workouts** tab (also a button on **Martial arts**) holds timed rounds for the bag or pads, with the phone calling out what to throw.
+
+- **Rounds:** how many, how long each is, and the rest between them (0 for none), such as 5 × 3:00 with 1:00 rest. A **warning** (a double beep and "10 seconds") comes before each round ends; choose 5, 10, 15 or 30 seconds, or none.
+- **Callouts:** what's called out during a round, such as "Jab", "Jab, cross, hook" or "Teep". Pick them from the list, which has common strikes and the techniques in your library for that discipline, or type your own and press Enter. Use the same callouts every round, or turn that off to give each round its own. A round with none is timed only.
+- **Pace:** slow (about every 6 seconds), medium (about 4) or fast (about 2 to 3). Each gap varies a little, so the timing isn't something to count.
+- **Order:** random, never the same callout twice in a row, so you react; or in order, round and round the list, to learn a sequence.
+
+**Start** gives 10 seconds to get ready, then a bell starts each round and another ends it. The screen shows the round, the time left and the callout, and the phone says each callout in its own voice, which works offline. During rest it shows what's called in the next round.
+
+- **Pause** stops the clock, and **Resume** carries on. **Skip rest** starts the next round at once, and **Start now** skips the get-ready time.
+- The speaker button turns all sound off; the speech button keeps the bells but stops speaking callouts, which then only show on screen.
+- **Keep the screen open.** The app keeps it awake while the timer runs, but a locked phone pauses web apps, so the timer would stop too.
+- At the end, or after **End workout**, log it as a session: the day, rounds done, minutes, effort and notes. It's saved as a session of the workout's discipline, with its rounds and round length.
 
 ## A session's details
 

@@ -214,3 +214,51 @@ def test_a_system_chains_techniques_and_counts_its_drills(owner_client: TestClie
 
     assert c.delete(f"{SYSTEMS}/{system['id']}").status_code == 204
     assert [s["name"] for s in c.get(SYSTEMS).json()] == ["Written in"]
+
+
+BAG = "/api/v1/bag-workouts"
+
+
+def test_a_bag_workout_keeps_its_rounds_and_callouts(owner_client: TestClient):
+    c = owner_client
+    made = c.post(
+        BAG,
+        json={
+            "name": "Boxing basics",
+            "discipline": "muay_thai",
+            "round_s": 180,
+            "rest_s": 60,
+            "rounds": [["jab", " cross, hook ", "  "], ["teep", "roundhouse"], []],
+        },
+    )
+    assert made.status_code == 201, made.text
+    workout = made.json()
+    # Blank callouts go and the rest are trimmed; a round with none is timed only.
+    assert workout["rounds"] == [["jab", "cross, hook"], ["teep", "roundhouse"], []]
+    assert (workout["pace"], workout["callout_order"], workout["warning_s"]) == (
+        "medium",
+        "random",
+        10,
+    )
+
+    changed = c.put(
+        f"{BAG}/{workout['id']}",
+        json={**workout, "pace": "fast", "callout_order": "in_order", "rounds": [["jab"]]},
+    ).json()
+    assert (changed["pace"], changed["callout_order"], changed["rounds"]) == (
+        "fast",
+        "in_order",
+        [["jab"]],
+    )
+    assert [w["name"] for w in c.get(BAG).json()] == ["Boxing basics"]
+
+    for bad in (
+        {"name": "No rounds", "rounds": []},
+        {"name": "Too short", "round_s": 5, "rounds": [[]]},
+        {"name": "Odd pace", "pace": "blistering", "rounds": [[]]},
+        {"name": "Long", "rounds": [["x" * 81]]},
+    ):
+        assert c.post(BAG, json=bad).status_code == 422, bad
+
+    assert c.delete(f"{BAG}/{workout['id']}").status_code == 204
+    assert c.get(BAG).json() == []

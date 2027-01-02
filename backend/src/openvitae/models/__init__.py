@@ -27,6 +27,7 @@ from openvitae.models.supplement import Supplement, SupplementIntake
 from openvitae.models.symptom import Symptom
 from openvitae.models.technique import (
     ActivityTechnique,
+    BagWorkout,
     SessionPlan,
     SessionPlanItem,
     Technique,
@@ -44,6 +45,7 @@ __all__ = [
     "ActivityStream",
     "ActivityTechnique",
     "AuthSession",
+    "BagWorkout",
     "Base",
     "BestEffort",
     "CoachMessage",

@@ -1,6 +1,6 @@
 import { expect, test } from "./support/fixtures";
 import { createTechnique } from "./support/api";
-import { expectNoModal, selectOption } from "./support/ui";
+import { chooseSegment, expectNoModal, fillDuration, selectOption } from "./support/ui";
 
 test("pasting notes into the library, then a class plan run on the mat", async ({ page }) => {
   await page.goto("/martial-arts/techniques");
@@ -115,4 +115,53 @@ test("a system chains techniques, is drilled, and goes into a class plan", async
     "If they pull the elbow free",
   );
   await expect(page.getByRole("region", { name: "Block 4" }).getByLabel("Title")).toHaveValue("Omoplata");
+});
+
+test("a bag workout times its rounds, calls out techniques, pauses and logs the session", async ({ page }) => {
+  // The browser's clock is faked, so the rounds don't have to pass in real time.
+  await page.clock.install({ time: new Date("2026-11-03T18:00:00") });
+  await page.goto("/martial-arts/techniques?tab=bag");
+  await page.getByRole("link", { name: "New bag workout" }).click();
+  await page.getByLabel("Name").fill("Two quick rounds");
+  await page.getByLabel("Rounds", { exact: true }).fill("2");
+  await fillDuration(page, "Each round", "0:20");
+  await fillDuration(page, "Rest between", "0:10");
+  const callouts = page.getByRole("combobox", { name: "Every round" });
+  for (const strike of ["Jab", "Teep"]) {
+    await callouts.fill(strike);
+    await callouts.press("Enter");
+  }
+  await chooseSegment(page, "Pace", "Fast");
+  await page.getByRole("button", { name: "Save bag workout" }).click();
+
+  await expect(page.getByRole("heading", { name: "Two quick rounds" })).toBeVisible();
+  await expect(page.getByText("2 rounds × 0:20, 0:10 rest")).toBeVisible();
+  await page.getByRole("button", { name: "Start" }).click();
+  const timer = page.getByRole("timer", { name: "Two quick rounds" });
+  await expect(timer.getByText("Get ready")).toBeVisible();
+  await expect(timer.getByText("Next: Jab · Teep")).toBeVisible();
+
+  await page.clock.runFor(15_000);
+  await expect(timer.getByText("Round 1 of 2")).toBeVisible();
+  await expect(timer.getByTestId("callout")).toHaveText(/^(Jab|Teep)$/);
+
+  // Paused time isn't counted: the round is still on after more than its length.
+  await timer.getByRole("button", { name: "Pause" }).click();
+  await expect(timer.getByText("Round 1 of 2 · Paused")).toBeVisible();
+  await page.clock.runFor(60_000);
+  await timer.getByRole("button", { name: "Resume" }).click();
+  await expect(timer.getByText("Round 1 of 2", { exact: true })).toBeVisible();
+
+  await page.clock.runFor(16_000);
+  await expect(timer.getByText("Rest", { exact: true })).toBeVisible();
+  await timer.getByRole("button", { name: "Skip rest" }).click();
+  await page.clock.runFor(1_000);
+  await expect(timer.getByText("Round 2 of 2")).toBeVisible();
+  await timer.getByRole("button", { name: "End workout" }).click();
+
+  await expect(page.getByRole("heading", { name: "Ended early" })).toBeVisible();
+  await expect(page.getByLabel("Rounds")).toHaveValue("1");
+  await page.getByRole("button", { name: "Log the session" }).click();
+  await expect(page.getByRole("heading", { name: "Two quick rounds" })).toBeVisible();
+  await expect(page.getByText("1 × 0:20")).toBeVisible();
 });

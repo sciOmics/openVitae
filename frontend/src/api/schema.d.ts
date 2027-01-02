@@ -1911,6 +1911,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bag-workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Bag Workouts */
+        get: operations["list_bag_workouts_api_v1_bag_workouts_get"];
+        put?: never;
+        /** Create Bag Workout */
+        post: operations["create_bag_workout_api_v1_bag_workouts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bag-workouts/{workout_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bag Workout */
+        get: operations["read_bag_workout_api_v1_bag_workouts__workout_id__get"];
+        /** Replace Bag Workout */
+        put: operations["replace_bag_workout_api_v1_bag_workouts__workout_id__put"];
+        post?: never;
+        /**
+         * Delete Bag Workout
+         * @description Sessions logged from it are kept.
+         */
+        delete: operations["delete_bag_workout_api_v1_bag_workouts__workout_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/races": {
         parameters: {
             query?: never;
@@ -3291,6 +3331,86 @@ export interface components {
             /** Setup Required */
             setup_required: boolean;
             user: components["schemas"]["UserOut"] | null;
+        };
+        /** BagWorkoutIn */
+        BagWorkoutIn: {
+            /** Name */
+            name: string;
+            /**
+             * Discipline
+             * @default muay_thai
+             */
+            discipline: string;
+            /**
+             * Round S
+             * @description Length of a round
+             * @default 180
+             */
+            round_s: number;
+            /**
+             * Rest S
+             * @description Rest between rounds
+             * @default 60
+             */
+            rest_s: number;
+            /**
+             * Warning S
+             * @description A warning this long before a round ends; 0 for none
+             * @default 10
+             */
+            warning_s: number;
+            /**
+             * Pace
+             * @default medium
+             * @enum {string}
+             */
+            pace: "slow" | "medium" | "fast";
+            /**
+             * Callout Order
+             * @default random
+             * @enum {string}
+             */
+            callout_order: "random" | "in_order";
+            /**
+             * Rounds
+             * @description The callouts for each round; a round with none is timed only
+             */
+            rounds: string[][];
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+        };
+        /** BagWorkoutOut */
+        BagWorkoutOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Discipline */
+            discipline: string;
+            /** Round S */
+            round_s: number;
+            /** Rest S */
+            rest_s: number;
+            /** Warning S */
+            warning_s: number;
+            /** Pace */
+            pace: string;
+            /** Callout Order */
+            callout_order: string;
+            /** Rounds */
+            rounds: string[][];
+            /** Notes */
+            notes: string | null;
+            /** Archived */
+            archived: boolean;
         };
         /** BarcodeResult */
         BarcodeResult: {
@@ -12661,6 +12781,154 @@ export interface operations {
             header?: never;
             path: {
                 system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bag_workouts_api_v1_bag_workouts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagWorkoutOut"][];
+                };
+            };
+        };
+    };
+    create_bag_workout_api_v1_bag_workouts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BagWorkoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagWorkoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bag_workout_api_v1_bag_workouts__workout_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagWorkoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_bag_workout_api_v1_bag_workouts__workout_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BagWorkoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BagWorkoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bag_workout_api_v1_bag_workouts__workout_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
             };
             cookie?: never;
         };
