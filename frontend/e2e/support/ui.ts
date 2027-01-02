@@ -100,5 +100,7 @@ export async function fillDuration(scope: Page | Locator, label: string, time: s
 /** What a time's boxes hold, as "h:mm:ss" / "m:ss" would read: e.g. ["1", "30", "0"]. */
 export async function durationBoxes(scope: Page | Locator, label: string): Promise<string[]> {
   const group = scope.getByRole("group", { name: label, exact: true });
+  // evaluateAll doesn't wait: wait for the boxes to be there first.
+  await expect(group.getByRole("textbox").first()).toBeVisible();
   return group.getByRole("textbox").evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).value));
 }

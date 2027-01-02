@@ -35,6 +35,10 @@ Under each answer, **Looked at** lists what the coach looked up, and **Show what
 
 **Draft** on the [plan](plans-races-and-goals.md#training-plans) asks the coach for the next few weeks of workouts, from what you ask for ("four runs a week, a long run on Sundays, two strength sessions") and your last six weeks of training. You pick which to add. It needs training and plans set to Always or Ask.
 
+### Drafting a workout
+
+**Ask the coach** on [Workouts](workouts.md#a-workout-from-the-coach) drafts one workout from what you ask for ("45 minutes of upper body with dumbbells", "a stretching routine for tight hips"). It uses only exercises from your library, with weights based on your last six weeks of strength sets. You can rename it, then **Start now** or **Save as template**. It needs training set to Always or Ask.
+
 ### Photos
 
 With a model that takes images, the camera buttons in [Food](food.md#from-a-photo) (**Read a label**, **Estimate from a photo**) and [Supplements](body-and-supplements.md#ticking-them-off) (**Read the label**) send it that one photo, made smaller first, and nothing else. The photo isn't kept, and the result is filled in for you to check.
