@@ -23,7 +23,7 @@ Add your own exercises here too. An exercise you no longer use can be archived, 
 
 A line can also have a **note**: how to set up, a cue to remember, or a link to a video. Choose **Add a note** in the line's menu. It's shown under the exercise's name while you do it, in the list and when you follow along, with links you can tap. A note on any of an exercise's sets shows once for all of them, so one on the first set is enough; **Duplicate** copies it anyway. Notes stay with the template and aren't saved into your logged sets.
 
-The **rotation group** lets templates take turns. Put "Upper" and "Lower" in the same group, and the one you did least recently is marked **Up next**. The big **Start** button on Home always starts it.
+The **rotation group** lets templates take turns. Put "Upper" and "Lower" in the same group, and a weekly plan's slot for that group suggests the one you did least recently. To have it suggested everywhere, turn on **Suggest the next workout** in Settings → Workouts: the template is then marked **Up next** on Workouts, and a **Start** button on Home starts it. It's off until you turn it on.
 
 ## Logging a workout
 

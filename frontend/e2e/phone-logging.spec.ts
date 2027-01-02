@@ -1,4 +1,4 @@
-import { createTemplate, listExercises } from "./support/api";
+import { createTemplate, listExercises, updateProfile } from "./support/api";
 import { expect, test } from "./support/fixtures";
 import { expectToast } from "./support/ui";
 
@@ -12,7 +12,12 @@ test("Home's Start button starts the next workout, and then resumes it", async (
     items: [{ exercise_id: library.get("Push-up")!, reps: 15 }],
   });
 
+  // Only once suggesting the next workout is turned on.
   await page.goto("/");
+  await expect(page.getByRole("heading", { name: /^Hello/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start Upper A" })).toHaveCount(0);
+  await updateProfile(page.request, { suggest_next: true });
+  await page.reload();
   await page.getByRole("button", { name: "Start Upper A" }).click();
   await expect(page).toHaveURL(/\/workouts\/session$/);
   await expect(page.getByRole("heading", { name: "Upper A" })).toBeVisible();

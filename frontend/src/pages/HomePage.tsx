@@ -16,7 +16,7 @@ import { Link, Navigate } from "react-router";
 import { useActivities, useActivityTypes } from "../api/activities";
 import type { User } from "../api/client";
 import { useProfile } from "../api/profile";
-import { useTemplates } from "../api/strength";
+import { useUpNext } from "../api/strength";
 import { ActivityRow } from "../components/activities/ActivityRow";
 import { BodyTodayCard } from "../components/body/BodyTodayCard";
 import { GearAlert } from "../components/gear/GearAlert";
@@ -37,8 +37,7 @@ export function HomePage({ user }: { user: User }) {
   const types = useActivityTypes();
   const typeByKey = new Map(types.data?.map((t) => [t.key, t]));
   const recent = activities.data?.slice(0, 5) ?? [];
-  const templates = useTemplates();
-  const upNext = templates.data?.find((t) => t.up_next && !t.archived);
+  const upNext = useUpNext().template;
   const [inProgress] = useState(() => loadDraft("new"));
   const { start, starting } = useStartWorkout();
   const profile = useProfile();

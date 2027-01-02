@@ -34,6 +34,12 @@ test("templates in a rotation, a logged workout and corrected sets", async ({ pa
   await chooseSegment(page, "Lifting weights", "lb");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectToast(page, "Profile saved");
+  // Suggesting the next workout is off until turned on.
+  await openSettings(page, "Workouts");
+  const suggest = page.getByRole("switch", { name: "Suggest the next workout" });
+  await expect(suggest).not.toBeChecked();
+  await suggest.click();
+  await expect(suggest).toBeChecked();
 
   await openTab(page, "Workouts");
   await page.getByRole("link", { name: "New template" }).click();

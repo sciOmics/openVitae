@@ -17,7 +17,7 @@ import { IconBarbell, IconPencil, IconPlayerPlay, IconPlus } from "@tabler/icons
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { WorkoutTemplate } from "../api/client";
-import { useTemplates } from "../api/strength";
+import { useTemplates, useUpNext } from "../api/strength";
 import { useStartWorkout } from "../hooks/useStartWorkout";
 import { formatDayLabel } from "../lib/dates";
 import { CancelWorkoutSheet } from "../components/strength/CancelWorkoutSheet";
@@ -25,11 +25,13 @@ import { clearDraft, emptyDraft, loadDraft, saveDraft } from "../lib/workoutDraf
 
 function TemplateCard({
   template,
+  upNext,
   busy,
   disabled,
   onStart,
 }: {
   template: WorkoutTemplate;
+  upNext: boolean;
   busy: boolean;
   disabled: boolean;
   onStart: () => void;
@@ -43,7 +45,7 @@ function TemplateCard({
             <Text fw={600} truncate>
               {template.name}
             </Text>
-            {template.up_next && <Badge variant="light">Up next</Badge>}
+            {upNext && <Badge variant="light">Up next</Badge>}
           </Group>
           <Text size="sm" c="dimmed">
             {sets} {sets === 1 ? "set" : "sets"}
@@ -78,6 +80,7 @@ function TemplateCard({
 
 export function WorkoutsPage() {
   const templates = useTemplates();
+  const suggest = useUpNext().on;
   const navigate = useNavigate();
   const [inProgress, setInProgress] = useState(() => loadDraft("new"));
   const [cancelling, setCancelling] = useState(false);
@@ -89,8 +92,8 @@ export function WorkoutsPage() {
   }
 
   const active = (templates.data ?? []).filter((t) => !t.archived);
-  // Suggested templates first, then alphabetical.
-  const ordered = [...active].sort((a, b) => Number(b.up_next) - Number(a.up_next));
+  // Suggested templates first (when the next workout is suggested), then alphabetical.
+  const ordered = suggest ? [...active].sort((a, b) => Number(b.up_next) - Number(a.up_next)) : active;
 
   return (
     <Container size="sm" p={0}>
@@ -157,6 +160,7 @@ export function WorkoutsPage() {
           <TemplateCard
             key={template.id}
             template={template}
+            upNext={suggest && template.up_next}
             busy={starting === template.id}
             disabled={Boolean(inProgress) || starting !== null}
             onStart={() => start(template)}

@@ -23,6 +23,7 @@ How workouts go, unless you change it for an exercise:
 
 - **How hard each set was:** reps left (the default), RPE, easy/moderate/hard, or none. With reps left, holds and carries are rated easy, moderate or hard.
 - **Rest after a set:** the rest timer's length, from 30 seconds to 5 minutes, or **Off**.
+- **Suggest the next workout:** templates in the same rotation group take turns, and the one done least recently is marked **Up next** and offered on Home. Off until you turn it on.
 
 Each exercise has the same two choices when you edit it (Workouts → Exercise library), with **My setting** following these.
 
