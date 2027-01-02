@@ -54,3 +54,6 @@ class Profile(Timestamps, Base):
     # none), and the rest after a set in seconds (0 for no rest timer).
     effort_scale: Mapped[str] = mapped_column(String(4), default="rir", server_default="rir")
     rest_s: Mapped[int] = mapped_column(default=90, server_default="90")
+    # Whether templates in a rotation group take turns on their own: the one done least recently
+    # is marked up next and Home offers to start it. Off unless turned on.
+    suggest_next: Mapped[bool] = mapped_column(default=False, server_default=false())

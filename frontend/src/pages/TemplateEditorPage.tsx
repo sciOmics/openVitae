@@ -30,7 +30,7 @@ import {
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import type { Exercise, TemplateInput, WorkoutTemplate } from "../api/client";
-import { useDeleteTemplate, useSaveTemplate, useTemplates } from "../api/strength";
+import { useDeleteTemplate, useSaveTemplate, useTemplates, useUpNext } from "../api/strength";
 import { ExercisePicker } from "../components/strength/ExercisePicker";
 import { SetFields } from "../components/strength/SetFields";
 import { useUnits } from "../hooks/useUnits";
@@ -102,6 +102,7 @@ function TemplateEditor({
   profileUnit: MassUnit;
 }) {
   const navigate = useNavigate();
+  const suggest = useUpNext().on;
   const save = useSaveTemplate();
   const remove = useDeleteTemplate();
   const [name, setName] = useState(template?.name ?? "");
@@ -211,8 +212,9 @@ function TemplateEditor({
           />
         </SimpleGrid>
         <Text size="xs" c="dimmed" mt={-8}>
-          Templates in the same rotation group take turns: the one done least recently is
-          suggested next.
+          {suggest
+            ? "Templates in the same rotation group take turns: the one done least recently is suggested next."
+            : "Templates in the same rotation group can take turns in your weekly plan, or be suggested next if you turn that on in Settings → Workouts."}
         </Text>
 
         <Title order={4} mt="sm">

@@ -1,4 +1,4 @@
-import { Alert, Card, Select, Skeleton, Stack, Text } from "@mantine/core";
+import { Alert, Card, Select, Skeleton, Stack, Switch, Text } from "@mantine/core";
 import type { Profile } from "../../api/client";
 import { useProfile, useUpdateProfile } from "../../api/profile";
 import { EFFORT_SCALES, type EffortScale } from "../../lib/effort";
@@ -6,13 +6,14 @@ import { REST_CHOICES, restLabel } from "../../lib/rest";
 import { CardTitle } from "./CardTitle";
 
 /** How workouts go unless an exercise says otherwise: how sets are rated, and the rest after
- * each. Saved as soon as it's changed. */
+ * each; and whether the next workout is suggested. Saved as soon as it's changed. */
 export function WorkoutsCard() {
   const profile = useProfile();
   const save = useUpdateProfile();
   if (!profile.data) return <Skeleton h={160} />;
-  const { effort_scale, rest_s } = profile.data;
-  const change = (body: Partial<Pick<Profile, "effort_scale" | "rest_s">>) => save.mutate(body);
+  const { effort_scale, rest_s, suggest_next } = profile.data;
+  const change = (body: Partial<Pick<Profile, "effort_scale" | "rest_s" | "suggest_next">>) =>
+    save.mutate(body);
 
   return (
     <Card withBorder>
@@ -20,7 +21,7 @@ export function WorkoutsCard() {
         <div>
           <CardTitle>Workouts</CardTitle>
           <Text size="sm" c="dimmed">
-            For every exercise, unless you change it for one (Workouts → Exercise library).
+            Effort and rest are for every exercise, unless you change them for one (Workouts → Exercise library).
           </Text>
         </div>
         {save.error && <Alert color="red">{save.error.message}</Alert>}
@@ -44,6 +45,12 @@ export function WorkoutsCard() {
           value={String(rest_s)}
           allowDeselect={false}
           onChange={(value) => value !== null && change({ rest_s: Number(value) })}
+        />
+        <Switch
+          label="Suggest the next workout"
+          description="Templates in the same rotation group take turns: the one done least recently is marked Up next, and Home offers to start it"
+          checked={suggest_next}
+          onChange={(event) => change({ suggest_next: event.currentTarget.checked })}
         />
       </Stack>
     </Card>

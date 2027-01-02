@@ -83,6 +83,9 @@ class ProfileOut(BaseModel):
     # a set in seconds (0 for no rest timer).
     effort_scale: EffortScale
     rest_s: int
+    # Whether a rotation group's least recently done template is suggested (marked up next and
+    # offered on Home).
+    suggest_next: bool
 
 
 class ProfileUpdate(BaseModel):
@@ -108,6 +111,7 @@ class ProfileUpdate(BaseModel):
     hidden_metrics: Annotated[list[MetricKey], Field(max_length=200)] | None = None
     effort_scale: EffortScale | None = None
     rest_s: RestSeconds | None = None
+    suggest_next: bool | None = None
 
 
 def new_profile(user: User, timezone: str | None = None, *, starter: bool = False) -> Profile:
@@ -166,6 +170,7 @@ def _out(user: User, profile: Profile) -> ProfileOut:
         hidden_metrics=profile.hidden_metrics or [],
         effort_scale=profile.effort_scale,
         rest_s=profile.rest_s,
+        suggest_next=profile.suggest_next,
     )
 
 
