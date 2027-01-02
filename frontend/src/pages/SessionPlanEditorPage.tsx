@@ -22,7 +22,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useActivityTypes } from "../api/activities";
 import type { Block, SessionPlan, SessionPlanInput, Technique } from "../api/client";
-import { useDeleteSessionPlan, useSaveSessionPlan, useSessionPlans, useTechniques } from "../api/techniques";
+import { useDeleteSessionPlan, useSaveSessionPlan, useSessionPlans, useTechniques, useTechniqueSystems } from "../api/techniques";
 import { BackLink } from "../components/BackLink";
 
 import { martialArtsOptions } from "../lib/activityTypes";
@@ -63,6 +63,7 @@ function Editor({ plan, techniques }: { plan: SessionPlan | undefined; technique
   const types = useActivityTypes();
   const save = useSaveSessionPlan();
   const remove = useDeleteSessionPlan();
+  const systems = (useTechniqueSystems().data ?? []).filter((s) => !s.archived && s.steps.length > 0);
   const [name, setName] = useState(plan?.name ?? "");
   const [discipline, setDiscipline] = useState(plan?.discipline ?? "bjj");
   const [notes, setNotes] = useState(plan?.notes ?? "");
@@ -116,6 +117,23 @@ function Editor({ plan, techniques }: { plan: SessionPlan | undefined; technique
     if (parsed.links.length) setLinks((l) => [...readLinks(l), ...parsed.links].join("\n"));
     if (!name && parsed.blocks.length) setName(parsed.blocks.map((b) => b.title).join(" and ").slice(0, 100));
     setPaste(null);
+  }
+
+  // A system in the plan: each step a drill block, with what leads to it as the note.
+  function addSystem(id: string | null) {
+    const system = systems.find((s) => s.id === id);
+    if (!system) return;
+    const added = system.steps.map((step, index) =>
+      newLine({
+        block: "drill",
+        techniqueId: step.technique_id,
+        title: step.technique_id ? "" : (step.title ?? ""),
+        notes: [index === 0 ? system.name : step.reaction ? `If ${step.reaction.charAt(0).toLowerCase()}${step.reaction.slice(1)}` : "", step.notes ?? ""]
+          .filter(Boolean)
+          .join("\n"),
+      }),
+    );
+    setLines((all) => [...all.filter((l) => l.techniqueId || l.title.trim() || l.notes.trim()), ...added]);
   }
 
   function submit() {
@@ -239,9 +257,22 @@ function Editor({ plan, techniques }: { plan: SessionPlan | undefined; technique
           );
         })}
         <Group justify="space-between">
-          <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setLines((all) => [...all, newLine()])}>
-            Add block
-          </Button>
+          <Group gap="xs">
+            <Button variant="light" leftSection={<IconPlus size={16} />} onClick={() => setLines((all) => [...all, newLine()])}>
+              Add block
+            </Button>
+            {systems.length > 0 && (
+              <Select
+                aria-label="Add a system"
+                placeholder="Add a system"
+                data={systems.map((s) => ({ value: s.id, label: s.name }))}
+                value={null}
+                onChange={addSystem}
+                searchable
+                w={170}
+              />
+            )}
+          </Group>
           {total > 0 && (
             <Text size="sm" c="dimmed">
               {total} min in all

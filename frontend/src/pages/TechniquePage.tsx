@@ -2,7 +2,7 @@ import { Alert, Anchor, Badge, Button, Card, Center, Container, Divider, Group, 
 import { IconEdit, IconPlus } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { useTechnique, useTechniques } from "../api/techniques";
+import { useTechnique, useTechniques, useTechniqueSystems } from "../api/techniques";
 import { BackLink } from "../components/BackLink";
 import { LevelBadge, LinkList, NotesText } from "../components/techniques/TechniqueBits";
 import { TechniqueFormModal } from "../components/techniques/TechniqueFormModal";
@@ -16,6 +16,7 @@ export function TechniquePage() {
   const navigate = useNavigate();
   const detail = useTechnique(techniqueId);
   const library = useTechniques();
+  const systems = useTechniqueSystems();
   const [form, setForm] = useState<{ opened: boolean; editing: boolean }>({ opened: false, editing: true });
   const techniques = useMemo(() => library.data ?? [], [library.data]);
   const byId = useMemo(() => new Map(techniques.map((t) => [t.id, t])), [techniques]);
@@ -30,6 +31,12 @@ export function TechniquePage() {
     parent = parent.parent_id ? byId.get(parent.parent_id) : undefined;
   }
   const below = technique ? (childrenOf(techniques).get(technique.id) ?? []).filter((t) => !t.archived) : [];
+  // The systems it starts or is a step of.
+  const inSystems = technique
+    ? (systems.data ?? []).filter(
+        (s) => !s.archived && (s.start_id === technique.id || s.steps.some((step) => step.technique_id === technique.id)),
+      )
+    : [];
 
   return (
     <Container size="sm" p={0}>
@@ -128,6 +135,22 @@ export function TechniquePage() {
                 ))
               )}
             </Card>
+
+            {inSystems.length > 0 && (
+              <Card withBorder padding="sm" component="section" aria-label="In systems">
+                <Text fw={600} mb={4}>
+                  In systems
+                </Text>
+                {inSystems.map((system, index) => (
+                  <div key={system.id}>
+                    {index > 0 && <Divider />}
+                    <Anchor component={Link} to={`/martial-arts/systems/${system.id}`} size="sm" display="block" py={6}>
+                      {system.name}
+                    </Anchor>
+                  </div>
+                ))}
+              </Card>
+            )}
 
             <Card withBorder padding="sm" component="section" aria-label="Sessions">
               <Text fw={600} mb={4}>

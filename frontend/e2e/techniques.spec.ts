@@ -1,5 +1,6 @@
 import { expect, test } from "./support/fixtures";
-import { expectNoModal } from "./support/ui";
+import { createTechnique } from "./support/api";
+import { expectNoModal, selectOption } from "./support/ui";
 
 test("pasting notes into the library, then a class plan run on the mat", async ({ page }) => {
   await page.goto("/martial-arts/techniques");
@@ -59,4 +60,59 @@ test("pasting notes into the library, then a class plan run on the mat", async (
   await covered.getByRole("link", { name: "Collar Tie" }).click();
   await expect(page.getByText("Practiced in 1 session")).toBeVisible();
   await expect(page.getByRole("region", { name: "Sessions" }).getByText("Collar Tie and Snap Down Drill")).toBeVisible();
+});
+
+test("a system chains techniques, is drilled, and goes into a class plan", async ({ page }) => {
+  const guard = await createTechnique(page.request, { name: "Closed guard", kind: "position" });
+  await createTechnique(page.request, { name: "Armbar", parent_id: guard.id, notes: "Climb the legs high" });
+  await createTechnique(page.request, { name: "Triangle", parent_id: guard.id });
+
+  await page.goto("/martial-arts/techniques?tab=systems");
+  await expect(page.getByText(/Chain techniques into a system/)).toBeVisible();
+  await page.getByRole("link", { name: "New system" }).click();
+  await page.getByLabel("Name").fill("Closed guard attack chain");
+  await selectOption(page, page.getByRole("combobox", { name: "Starts from" }), "Closed guard");
+  const first = page.getByRole("region", { name: "Step 1" });
+  await expect(first.getByLabel("What leads here")).toHaveCount(0);
+  await selectOption(page, first.getByRole("combobox", { name: "Technique" }), "Armbar (Closed guard)");
+  const second = page.getByRole("region", { name: "Step 2" });
+  await second.getByLabel("What leads here").fill("They pull the elbow free");
+  await selectOption(page, second.getByRole("combobox", { name: "Technique" }), "Triangle (Closed guard)");
+  await page.getByRole("button", { name: "Add step" }).click();
+  const third = page.getByRole("region", { name: "Step 3" });
+  await third.getByLabel("What leads here").fill("They posture up");
+  await third.getByLabel("Title").fill("Omoplata");
+  await page.getByRole("button", { name: "Save system" }).click();
+
+  // The chain, with what leads to each step and the library's notes.
+  await expect(page.getByRole("heading", { name: "Closed guard attack chain" })).toBeVisible();
+  await expect(page.getByText("From closed guard · 3 techniques · not drilled yet")).toBeVisible();
+  const chain = page.getByRole("list", { name: "The chain" });
+  await expect(chain.getByText("they pull the elbow free")).toBeVisible();
+  await expect(chain.getByText("they posture up")).toBeVisible();
+  await expect(chain.getByText("Climb the legs high")).toBeVisible();
+
+  await page.getByRole("button", { name: "Log a drill" }).click();
+  const log = page.getByRole("dialog", { name: "Log a drill" });
+  await log.getByLabel("Minutes").fill("20");
+  await log.getByRole("button", { name: "Save" }).click();
+  const covered = page.getByRole("region", { name: "Techniques" });
+  await expect(covered.getByRole("link", { name: "Armbar" })).toBeVisible();
+  await expect(covered.getByText("Omoplata")).toBeVisible();
+
+  // It counts toward the system, and the technique shows where it's used.
+  await covered.getByRole("link", { name: "Armbar" }).click();
+  await page.getByRole("region", { name: "In systems" }).getByRole("link", { name: "Closed guard attack chain" }).click();
+  await expect(page.getByText(/^From closed guard · 3 techniques · drilled 1×/)).toBeVisible();
+
+  // A class plan takes it as drill blocks, with what leads to each as the note.
+  await page.goto("/martial-arts/plans/new");
+  await page.getByLabel("Name").fill("Guard class");
+  await selectOption(page, page.getByRole("combobox", { name: "Add a system" }), "Closed guard attack chain");
+  const blocks = page.getByRole("region", { name: /^Block \d+$/ });
+  await expect(blocks).toHaveCount(4);
+  await expect(page.getByRole("region", { name: "Block 3" }).getByLabel("Notes for this session")).toHaveValue(
+    "If they pull the elbow free",
+  );
+  await expect(page.getByRole("region", { name: "Block 4" }).getByLabel("Title")).toHaveValue("Omoplata");
 });

@@ -6,12 +6,14 @@ import {
   type OutlineEntry,
   type SessionPlanInput,
   type TechniqueInput,
+  type TechniqueSystemInput,
   type TechniqueUpdate,
 } from "./client";
 
 const techniquesKey = ["techniques"] as const;
 const plansKey = ["session-plans"] as const;
 const coveredKey = ["covered"] as const;
+const systemsKey = ["technique-systems"] as const;
 
 function useRefresh(...keys: readonly (readonly string[])[]) {
   const queryClient = useQueryClient();
@@ -56,7 +58,7 @@ export function useUpdateTechnique() {
 }
 
 export function useDeleteTechnique() {
-  const onSuccess = useRefresh(techniquesKey, plansKey, coveredKey);
+  const onSuccess = useRefresh(techniquesKey, plansKey, coveredKey, systemsKey);
   return useMutation({
     mutationFn: (id: string) =>
       unwrap(api.DELETE("/api/v1/techniques/{technique_id}", { params: { path: { technique_id: id } } })),
@@ -88,7 +90,7 @@ export function useCovered(activityId: string | undefined) {
 }
 
 export function useSetCovered() {
-  const onSuccess = useRefresh(coveredKey, techniquesKey, plansKey);
+  const onSuccess = useRefresh(coveredKey, techniquesKey, plansKey, systemsKey);
   return useMutation({
     mutationFn: ({ activityId, body }: { activityId: string; body: CoveredInput[] }) =>
       unwrap(
@@ -133,6 +135,34 @@ export function useDeleteSessionPlan() {
   return useMutation({
     mutationFn: (id: string) =>
       unwrap(api.DELETE("/api/v1/session-plans/{plan_id}", { params: { path: { plan_id: id } } })),
+    onSuccess,
+  });
+}
+
+/** Systems: chains of techniques to drill, archived ones too. */
+export function useTechniqueSystems() {
+  return useQuery({
+    queryKey: systemsKey,
+    queryFn: () => unwrap(api.GET("/api/v1/technique-systems")),
+  });
+}
+
+export function useSaveTechniqueSystem() {
+  const onSuccess = useRefresh(systemsKey);
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: TechniqueSystemInput }) =>
+      id
+        ? unwrap(api.PUT("/api/v1/technique-systems/{system_id}", { params: { path: { system_id: id } }, body }))
+        : unwrap(api.POST("/api/v1/technique-systems", { body })),
+    onSuccess,
+  });
+}
+
+export function useDeleteTechniqueSystem() {
+  const onSuccess = useRefresh(systemsKey);
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE("/api/v1/technique-systems/{system_id}", { params: { path: { system_id: id } } })),
     onSuccess,
   });
 }
