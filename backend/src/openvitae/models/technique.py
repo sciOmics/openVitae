@@ -1,4 +1,4 @@
-"""Martial-arts techniques, class plans made of them, and what each session covered."""
+"""Martial-arts techniques, class plans and systems made of them, and what each session covered."""
 
 import uuid
 
@@ -72,6 +72,48 @@ class SessionPlanItem(UUIDPrimaryKey, Base):
     notes: Mapped[str | None] = mapped_column(Text)
 
 
+class TechniqueSystem(UUIDPrimaryKey, Timestamps, Base):
+    """A chain to drill: from a starting position, techniques in order, each with what the
+    partner does that leads to it ("they pull the elbow free", then a triangle)."""
+
+    __tablename__ = "technique_systems"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    discipline: Mapped[str] = mapped_column(String(32), default="bjj")
+    # Where it starts: a position from the library, or written in.
+    start_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("techniques.id", ondelete="SET NULL"), index=True
+    )
+    start_title: Mapped[str | None] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(Text)
+    links: Mapped[list[str]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
+    archived: Mapped[bool] = mapped_column(default=False)
+
+    steps: Mapped[list["TechniqueSystemStep"]] = relationship(
+        order_by="TechniqueSystemStep.position", cascade="all, delete-orphan"
+    )
+
+
+class TechniqueSystemStep(UUIDPrimaryKey, Base):
+    """One technique in a system, and the reaction that leads to it (none on the first)."""
+
+    __tablename__ = "technique_system_steps"
+
+    system_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("technique_systems.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    technique_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("techniques.id", ondelete="SET NULL"), index=True
+    )
+    title: Mapped[str | None] = mapped_column(String(200))  # when it isn't from the library
+    reaction: Mapped[str | None] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
 class ActivityTechnique(UUIDPrimaryKey, Base):
     """Something a session covered: a technique from the library, or anything written in. The
     title is kept, so the session still reads right if the technique is deleted."""
@@ -88,6 +130,10 @@ class ActivityTechnique(UUIDPrimaryKey, Base):
     )
     plan_item_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("session_plan_items.id", ondelete="SET NULL")
+    )
+    # Drilled as part of a system: which step.
+    system_step_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("technique_system_steps.id", ondelete="SET NULL"), index=True
     )
     title: Mapped[str] = mapped_column(String(200))
     notes: Mapped[str | None] = mapped_column(Text)

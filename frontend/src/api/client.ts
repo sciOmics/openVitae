@@ -173,6 +173,8 @@ export type Block = Covered["block"];
 export type SessionPlan = components["schemas"]["SessionPlanOut"];
 export type SessionPlanInput = components["schemas"]["SessionPlanIn"];
 export type SessionPlanItemInput = components["schemas"]["SessionPlanItemIn"];
+export type TechniqueSystem = components["schemas"]["SystemOut"];
+export type TechniqueSystemInput = components["schemas"]["SystemIn"];
 
 /**
  * Typed client for the openVitae API. Paths, request bodies and responses are checked against

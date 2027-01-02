@@ -9,7 +9,7 @@ openVitae keeps your training, body measurements, food and recovery in one place
 | [Activities](activities.md) | Runs, rides and classes; recordings from a watch; Garmin Connect; gear, fuel, the journal and symptoms |
 | [Body and supplements](body-and-supplements.md) | Weigh-ins and other measurements, the trend line, and supplements with their streaks |
 | [Food](food.md) | Meals, barcodes, labels and meals read from photos, recipes, targets and the energy balance |
-| [Techniques and class plans](martial-arts.md) | A library of positions and techniques with notes and videos, class plans, and what each session covered |
+| [Techniques, class plans and systems](martial-arts.md) | A library of positions and techniques with notes and videos, class plans, systems that chain techniques, and what each session covered |
 | [Plans, races and goals](plans-races-and-goals.md) | Planned workouts, the weekly schedule, races and fueling plans, goals and milestones |
 | [Insights](insights.md) | The weekly report, load and recovery, readiness, running, strength, martial arts, records and charts |
 | [The coach and assistants](coach.md) | Asking a language model about your training, logging from a note, and assistants over MCP |

@@ -47,6 +47,7 @@ from openvitae.api.saved_meals import SavedMealItemIn
 from openvitae.api.session_plans import SessionPlanIn, SessionPlanItemIn
 from openvitae.api.supplements import IntakeIn, SupplementIn
 from openvitae.api.symptoms import SymptomIn
+from openvitae.api.technique_systems import SystemIn, SystemStepIn
 from openvitae.api.techniques import CoveredIn, TechniqueIn
 from openvitae.api.templates import TemplateIn, TemplateItemIn
 from openvitae.api.workouts import SetIn
@@ -82,6 +83,8 @@ from openvitae.models import (
     SupplementIntake,
     Symptom,
     Technique,
+    TechniqueSystem,
+    TechniqueSystemStep,
     TemplateItem,
     TrainingPlan,
     User,
@@ -1116,6 +1119,74 @@ def _session_item_load(ctx: Context, row: dict[str, Any]) -> str:
     )
 
 
+SYSTEM_FIELDS = ["name", "discipline", "start_title", "notes", "links", "archived"]
+
+
+def _system_rows(db: Session, user: User):
+    systems = db.scalars(
+        select(TechniqueSystem)
+        .where(TechniqueSystem.user_id == user.id)
+        .order_by(TechniqueSystem.name)
+    )
+    for system in systems:
+        yield {
+            "id": system.id,
+            "start_id": system.start_id,
+            **{f: getattr(system, f) for f in SYSTEM_FIELDS},
+        }
+
+
+def _system_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SystemIn, {**row, "start_id": None, "steps": []})
+    values = {
+        **body.model_dump(include=set(SYSTEM_FIELDS)),
+        "start_id": _owned(ctx, Technique, _uuid(row.get("start_id"), "start_id"), "start"),
+    }
+    return _upsert(ctx, TechniqueSystem, row_id, values)
+
+
+STEP_VALUES = ["title", "reaction", "notes"]
+
+
+def _system_step_rows(db: Session, user: User):
+    steps = db.scalars(
+        select(TechniqueSystemStep)
+        .join(TechniqueSystem, TechniqueSystem.id == TechniqueSystemStep.system_id)
+        .where(TechniqueSystem.user_id == user.id)
+        .order_by(TechniqueSystemStep.system_id, TechniqueSystemStep.position)
+    )
+    for step in steps:
+        yield {
+            "id": step.id,
+            "system_id": step.system_id,
+            "position": step.position,
+            "technique_id": step.technique_id,
+            **{f: getattr(step, f) for f in STEP_VALUES},
+        }
+
+
+def _system_step_load(ctx: Context, row: dict[str, Any]) -> str:
+    row_id = _uuid(row.get("id"), "id")
+    body = _validated(SystemStepIn, {**row, "id": None})
+    system_id = _owned(ctx, TechniqueSystem, _uuid(row.get("system_id"), "system_id"), "system")
+    if system_id is None:
+        raise RowError("system_id is required")
+    values = {
+        "system_id": system_id,
+        "position": int(row.get("position") or 0),
+        "technique_id": _owned(ctx, Technique, body.technique_id, "technique"),
+        **body.model_dump(include=set(STEP_VALUES)),
+    }
+    return _upsert(
+        ctx,
+        TechniqueSystemStep,
+        row_id,
+        values,
+        owner=lambda step: ctx.db.get(TechniqueSystem, step.system_id).user_id,
+    )
+
+
 COVERED_COLUMNS = [
     "id",
     "activity_id",
@@ -1123,6 +1194,7 @@ COVERED_COLUMNS = [
     "block",
     "technique_id",
     "plan_item_id",
+    "system_step_id",
     "title",
     "notes",
 ]
@@ -1143,6 +1215,7 @@ def _covered_rows(db: Session, user: User):
             "block": row.block,
             "technique_id": row.technique_id,
             "plan_item_id": row.plan_item_id,
+            "system_step_id": row.system_step_id,
             "title": row.title,
             "notes": row.notes,
         }
@@ -1165,12 +1238,22 @@ def _covered_load(ctx: Context, row: dict[str, Any]) -> str:
         .where(SessionPlanItem.id == item_id, SessionPlan.user_id == ctx.user.id)
     ):
         raise RowError(f"unknown plan block {body.plan_item_id}")
+    step_id = (
+        ctx.id_map.get(body.system_step_id, body.system_step_id) if body.system_step_id else None
+    )
+    if step_id is not None and not ctx.db.scalar(
+        select(TechniqueSystemStep.id)
+        .join(TechniqueSystem, TechniqueSystem.id == TechniqueSystemStep.system_id)
+        .where(TechniqueSystemStep.id == step_id, TechniqueSystem.user_id == ctx.user.id)
+    ):
+        raise RowError(f"unknown system step {body.system_step_id}")
     values = {
         "activity_id": activity_id,
         "position": int(row.get("position") or 0),
         "block": body.block,
         "technique_id": technique_id,
         "plan_item_id": item_id,
+        "system_step_id": step_id,
         "title": title,
         "notes": body.notes,
     }
@@ -1557,17 +1640,20 @@ TABLES = [
         _session_item_load,
     ),
     Table(
+        "technique_systems.csv",
+        ["id", "start_id", *SYSTEM_FIELDS],
+        _system_rows,
+        _system_load,
+    ),
+    Table(
+        "technique_system_steps.csv",
+        ["id", "system_id", "position", "technique_id", *STEP_VALUES],
+        _system_step_rows,
+        _system_step_load,
+    ),
+    Table(
         "activity_techniques.csv",
-        [
-            "id",
-            "activity_id",
-            "position",
-            "block",
-            "technique_id",
-            "plan_item_id",
-            "title",
-            "notes",
-        ],
+        COVERED_COLUMNS,
         _covered_rows,
         _covered_load,
     ),

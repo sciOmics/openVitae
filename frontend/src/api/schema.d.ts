@@ -1770,7 +1770,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Technique
-         * @description What sat under it moves up to its parent. Sessions keep what they covered, by name.
+         * @description What sat under it moves up to its parent. Sessions keep what they covered, and systems
+         *     their steps, by name.
          */
         delete: operations["delete_technique_api_v1_techniques__technique_id__delete"];
         options?: never;
@@ -1862,6 +1863,49 @@ export interface paths {
          * @description Sessions logged from it keep what they covered.
          */
         delete: operations["delete_plan_api_v1_session_plans__plan_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/technique-systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Systems */
+        get: operations["list_systems_api_v1_technique_systems_get"];
+        put?: never;
+        /** Create System */
+        post: operations["create_system_api_v1_technique_systems_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/technique-systems/{system_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read System */
+        get: operations["read_system_api_v1_technique_systems__system_id__get"];
+        /**
+         * Replace System
+         * @description Save the whole system. Steps sent with their id keep their history.
+         */
+        put: operations["replace_system_api_v1_technique_systems__system_id__put"];
+        post?: never;
+        /**
+         * Delete System
+         * @description Sessions that drilled it keep what they covered.
+         */
+        delete: operations["delete_system_api_v1_technique_systems__system_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3637,6 +3681,11 @@ export interface components {
             /** Plan Item Id */
             plan_item_id?: string | null;
             /**
+             * System Step Id
+             * @description Drilled in a system
+             */
+            system_step_id?: string | null;
+            /**
              * Title
              * @description Needed when it isn't from the library
              */
@@ -3662,6 +3711,8 @@ export interface components {
             technique_id: string | null;
             /** Plan Item Id */
             plan_item_id: string | null;
+            /** System Step Id */
+            system_step_id: string | null;
             /** Title */
             title: string;
             /** Notes */
@@ -7414,6 +7465,103 @@ export interface components {
             activity_id?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** SystemIn */
+        SystemIn: {
+            /** Name */
+            name: string;
+            /**
+             * Discipline
+             * @default bjj
+             */
+            discipline: string;
+            /**
+             * Start Id
+             * @description The position it starts from
+             */
+            start_id?: string | null;
+            /**
+             * Start Title
+             * @description Or where it starts, written in
+             */
+            start_title?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Links */
+            links?: string[];
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /** Steps */
+            steps?: components["schemas"]["SystemStepIn"][];
+        };
+        /** SystemOut */
+        SystemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Discipline */
+            discipline: string;
+            /** Start Id */
+            start_id: string | null;
+            /** Start Title */
+            start_title: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Links */
+            links: string[];
+            /** Archived */
+            archived: boolean;
+            /** Steps */
+            steps: components["schemas"]["SystemStepOut"][];
+            /** Times Drilled */
+            times_drilled: number;
+            /** Last Drilled */
+            last_drilled: string | null;
+        };
+        /** SystemStepIn */
+        SystemStepIn: {
+            /**
+             * Id
+             * @description Keep a step's id to keep its history
+             */
+            id?: string | null;
+            /** Technique Id */
+            technique_id?: string | null;
+            /**
+             * Title
+             * @description Needed when it isn't from the library
+             */
+            title?: string | null;
+            /**
+             * Reaction
+             * @description What the partner does that leads to this step
+             */
+            reaction?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** SystemStepOut */
+        SystemStepOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Technique Id */
+            technique_id: string | null;
+            /** Title */
+            title: string | null;
+            /** Reaction */
+            reaction: string | null;
+            /** Notes */
+            notes: string | null;
         };
         /** TableCounts */
         TableCounts: {
@@ -12365,6 +12513,154 @@ export interface operations {
             header?: never;
             path: {
                 plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_systems_api_v1_technique_systems_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"][];
+                };
+            };
+        };
+    };
+    create_system_api_v1_technique_systems_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_system_api_v1_technique_systems__system_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_system_api_v1_technique_systems__system_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_system_api_v1_technique_systems__system_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
             };
             cookie?: never;
         };

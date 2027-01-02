@@ -1,6 +1,6 @@
-# Techniques and class plans
+# Techniques, class plans and systems
 
-For martial arts such as BJJ, openVitae keeps a library of what you know and are learning, plans for classes or sessions with friends, and what each session covered. Mat time and ranks are under [Insights](insights.md#martial-arts).
+For martial arts such as BJJ, openVitae keeps a library of what you know and are learning, plans for classes or sessions with friends, systems that chain techniques together, and what each session covered. Mat time and ranks are under [Insights](insights.md#martial-arts).
 
 ## The library
 
@@ -28,6 +28,19 @@ Positions start folded; tap the arrow to open one, or search, which opens what m
 The **Class plans** tab holds plans for a class or a session with friends. A plan is a list of blocks, such as a warm-up, drills, techniques, positional sparring and rolling. Each block is a technique from the library or anything you write in, with minutes and notes for that session. **Paste notes** in the plan editor turns notes into blocks: each heading with a blank line after it starts a block, and the lines under it become the block's notes. A heading that names an entry in your library is linked to it, and links on their own lines go with the plan.
 
 **Start** opens the plan on the mat with a timer. Each block shows its notes, and the library's notes and videos for its technique. Tick blocks off as you go and add a note to any. The session is kept on your phone, so locking it or reloading loses nothing. **Finish** logs it: the day, the minutes (the time since you started), effort and notes. The blocks ticked off are saved as what it covered. **Log it afterwards** does the same for a session you didn't run from the app, with every block counted.
+
+## Systems
+
+The **Systems** tab holds chains of techniques to drill. For example, from closed guard: an armbar; if they pull the elbow free, a triangle; if they posture up and hide the arm, an omoplata.
+
+- **Starts from:** the position the chain starts in, picked from the library or written in.
+- **Steps:** each step is a technique from the library or anything you write in, with notes for that step. Every step after the first has **What leads here**, which is what your partner does after the step before ("They pull the elbow free").
+- **The system's page** shows the chain in order, with what leads to each step, and the library's notes and videos for each technique. A technique's own page lists the systems it's in.
+- **Log a drill** logs a session of drilling the whole chain: the day, minutes, effort and notes. The minutes count as drilling, and each step is saved as covered. The system shows how many times you've drilled it, and when you last did.
+- **Drilled it in a class?** On that session's **Techniques** card, **Edit**, then **Drilled a system?** adds each of its steps, and the session counts toward the system.
+- **In a class plan,** **Add a system** in the plan editor adds each step as a drill block, with what leads to it as the block's note.
+
+A system is one straight chain for now. Deleting a technique keeps its name in the systems that used it.
 
 ## A session's details
 

@@ -22,14 +22,15 @@ import {
 import { IconChevronDown, IconChevronRight, IconClipboardText, IconPlayerPlay, IconPlus, IconSearch } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import type { SessionPlan, Technique } from "../api/client";
-import { useSessionPlans, useTechniques } from "../api/techniques";
+import type { SessionPlan, Technique, TechniqueSystem } from "../api/client";
+import { useSessionPlans, useTechniques, useTechniqueSystems } from "../api/techniques";
 import { BackLink } from "../components/BackLink";
 import { OutlineImportModal } from "../components/techniques/OutlineImportModal";
 import { LevelBadge } from "../components/techniques/TechniqueBits";
 import { TechniqueFormModal } from "../components/techniques/TechniqueFormModal";
 import { formatDayLabel } from "../lib/dates";
 import { childrenOf, kindLabel, LEVELS } from "../lib/techniques";
+import { systemSummary } from "../lib/techniqueSystems";
 
 type Filter = { query: string; level: string; archived: boolean };
 
@@ -259,37 +260,86 @@ function Plans({ plans }: { plans: SessionPlan[] }) {
   );
 }
 
-/** The technique library and class plans. */
+function Systems({ systems, techniques }: { systems: TechniqueSystem[]; techniques: Technique[] }) {
+  const [archived, setArchived] = useState(false);
+  const byId = useMemo(() => new Map(techniques.map((t) => [t.id, t])), [techniques]);
+  const shown = systems.filter((s) => archived || !s.archived);
+  return (
+    <Stack>
+      <Group justify="space-between">
+        <Button leftSection={<IconPlus size={18} />} component={Link} to="/martial-arts/systems/new">
+          New system
+        </Button>
+        {systems.some((s) => s.archived) && (
+          <Switch size="xs" label="Archived" checked={archived} onChange={(e) => setArchived(e.currentTarget.checked)} />
+        )}
+      </Group>
+      {systems.length === 0 && (
+        <Text c="dimmed" ta="center" py="xl">
+          Chain techniques into a system to drill: from closed guard, an armbar; if they pull the
+          elbow free, a triangle; if they posture up, an omoplata. Each step keeps its notes and
+          videos from the library.
+        </Text>
+      )}
+      {shown.map((system) => (
+        <Card key={system.id} withBorder padding="sm" component={Link} to={`/martial-arts/systems/${system.id}`}>
+          <Group gap={6}>
+            <Text fw={600} truncate>
+              {system.name}
+            </Text>
+            {system.archived && (
+              <Badge size="xs" variant="light" color="gray">
+                Archived
+              </Badge>
+            )}
+          </Group>
+          <Text size="xs" c="dimmed">
+            {systemSummary(system, byId)}
+          </Text>
+        </Card>
+      ))}
+    </Stack>
+  );
+}
+
+const TABS = ["library", "plans", "systems"] as const;
+type Tab = (typeof TABS)[number];
+
+/** The technique library, class plans and systems. */
 export function TechniquesPage() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "plans" ? "plans" : "library";
+  const tab: Tab = TABS.find((t) => t === params.get("tab")) ?? "library";
   const techniques = useTechniques();
   const plans = useSessionPlans();
-  const error = techniques.error ?? plans.error;
+  const systems = useTechniqueSystems();
+  const error = techniques.error ?? plans.error ?? systems.error;
   return (
     <Container size="sm" p={0}>
       <Stack>
         <BackLink to="/martial-arts" label="Martial arts" />
         <Title order={2}>Techniques</Title>
-        <Tabs value={tab} onChange={(value) => setParams(value === "plans" ? { tab: "plans" } : {}, { replace: true })}>
+        <Tabs value={tab} onChange={(value) => setParams(value && value !== "library" ? { tab: value } : {}, { replace: true })}>
           <Tabs.List>
             <Tabs.Tab value="library">Library</Tabs.Tab>
             <Tabs.Tab value="plans">Class plans</Tabs.Tab>
+            <Tabs.Tab value="systems">Systems</Tabs.Tab>
           </Tabs.List>
         </Tabs>
         {error && <Alert color="red">{error.message}</Alert>}
-        {!techniques.data || !plans.data ? (
+        {!techniques.data || !plans.data || !systems.data ? (
           <Center py="xl">
             <Loader />
           </Center>
         ) : tab === "library" ? (
           <Library techniques={techniques.data} />
-        ) : (
+        ) : tab === "plans" ? (
           <Plans plans={plans.data} />
+        ) : (
+          <Systems systems={systems.data} techniques={techniques.data} />
         )}
         <Text size="xs" c="dimmed">
-          Sessions logged from a plan, or with techniques added on their page, count toward each
-          technique's “×” and last date.{" "}
+          Sessions logged from a plan or a system, or with techniques added on their page, count
+          toward each technique's “×” and last date.{" "}
           <Anchor component={Link} to="/martial-arts" inherit>
             Mat time and ranks
           </Anchor>{" "}

@@ -46,6 +46,12 @@ const SupplementsPage = lazy(() =>
 const SymptomPage = lazy(() => import("./pages/SymptomPage").then((m) => ({ default: m.SymptomPage })));
 const TechniquesPage = lazy(() => import("./pages/TechniquesPage").then((m) => ({ default: m.TechniquesPage })));
 const TechniquePage = lazy(() => import("./pages/TechniquePage").then((m) => ({ default: m.TechniquePage })));
+const TechniqueSystemPage = lazy(() =>
+  import("./pages/TechniqueSystemPage").then((m) => ({ default: m.TechniqueSystemPage })),
+);
+const TechniqueSystemEditorPage = lazy(() =>
+  import("./pages/TechniqueSystemEditorPage").then((m) => ({ default: m.TechniqueSystemEditorPage })),
+);
 const SessionPlanPage = lazy(() => import("./pages/SessionPlanPage").then((m) => ({ default: m.SessionPlanPage })));
 const SessionPlanEditorPage = lazy(() =>
   import("./pages/SessionPlanEditorPage").then((m) => ({ default: m.SessionPlanEditorPage })),
@@ -172,6 +178,9 @@ export function App() {
         <Route path="martial-arts/plans/new" element={<SessionPlanEditorPage />} />
         <Route path="martial-arts/plans/:planId" element={<SessionPlanPage />} />
         <Route path="martial-arts/plans/:planId/edit" element={<SessionPlanEditorPage />} />
+        <Route path="martial-arts/systems/new" element={<TechniqueSystemEditorPage />} />
+        <Route path="martial-arts/systems/:systemId" element={<TechniqueSystemPage />} />
+        <Route path="martial-arts/systems/:systemId/edit" element={<TechniqueSystemEditorPage />} />
         <Route path="journal" element={<JournalPage />} />
         <Route path="symptoms" element={<Navigate to="/journal" replace />} />
         <Route path="symptoms/:symptomId" element={<SymptomPage />} />

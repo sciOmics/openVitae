@@ -30,6 +30,8 @@ from openvitae.models.technique import (
     SessionPlan,
     SessionPlanItem,
     Technique,
+    TechniqueSystem,
+    TechniqueSystemStep,
 )
 from openvitae.models.user import AccessToken, AccountLink, AuthSession, RecoveryCode, User
 
@@ -79,6 +81,8 @@ __all__ = [
     "SupplementIntake",
     "Symptom",
     "Technique",
+    "TechniqueSystem",
+    "TechniqueSystemStep",
     "TemplateItem",
     "TrainingPlan",
     "User",
