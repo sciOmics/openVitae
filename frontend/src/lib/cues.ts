@@ -55,3 +55,45 @@ export function cue(kind: keyof typeof TONES): void {
     // a cue is a nicety; never let it break the timer
   }
 }
+
+const VOICE_KEY = "openvitae.bag-voice";
+
+/** Whether bag workouts speak their callouts (the bell and tones follow ``soundOn``). */
+export function voiceOn(): boolean {
+  try {
+    return localStorage.getItem(VOICE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function setVoiceOn(on: boolean): void {
+  try {
+    localStorage.setItem(VOICE_KEY, on ? "on" : "off");
+  } catch {
+    // not remembered; the choice still applies until the page is closed
+  }
+}
+
+/** Whether this browser can speak at all. */
+export function canSpeak(): boolean {
+  return typeof window !== "undefined" && "speechSynthesis" in window;
+}
+
+/**
+ * Say ``text`` in the phone's own voice, cutting off anything still being said so callouts
+ * never queue up behind each other. Works offline. iPhones only speak after a tap, so call it
+ * once from one (``speak("")``) before the timer starts.
+ */
+export function speak(text: string): void {
+  if (!canSpeak() || !voiceOn() || !soundOn()) return;
+  try {
+    const voice = window.speechSynthesis;
+    voice.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1.1;
+    voice.speak(utterance);
+  } catch {
+    // speech is a nicety; the callout still shows on screen
+  }
+}

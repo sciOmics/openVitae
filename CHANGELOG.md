@@ -12,7 +12,7 @@ The first release is being prepared. What it holds so far:
 - Strength workouts from templates (with notes on their exercises, such as a cue or a video link), an effort for each set (reps left, RPE, easy/moderate/hard or none, chosen for each exercise) and a suggestion for next time, a rest timer with its length (or none) for each exercise, a pause; routines followed step by step; sets from a watch's recording.
 - Body measurements (choose the ones you track; a new account starts with body weight and what a watch brings in), supplements with barcodes, symptoms and a journal, fuel for long sessions.
 - Food: foods, recipes, saved meals, barcodes (Open Food Facts, scanned from the top of Add food, on Food or Home) and USDA search, the same as yesterday, several foods at once, meal photos, and an energy balance against the weight trend.
-- Martial arts: techniques, class plans, systems (chains of techniques from a position, each step with what leads to it, drilled and counted), rounds, sparring and drilling time, belts with stripes.
+- Martial arts: techniques, class plans, systems (chains of techniques from a position, each step with what leads to it, drilled and counted), bag workouts (timed rounds and rest with techniques called out aloud, at random or in order, at a pace you choose), rounds, sparring and drilling time, belts with stripes.
 
 ### Planning and insights
 

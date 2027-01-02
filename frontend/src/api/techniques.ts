@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
   unwrap,
+  type BagWorkoutInput,
   type CoveredInput,
   type OutlineEntry,
   type SessionPlanInput,
@@ -163,6 +164,35 @@ export function useDeleteTechniqueSystem() {
   return useMutation({
     mutationFn: (id: string) =>
       unwrap(api.DELETE("/api/v1/technique-systems/{system_id}", { params: { path: { system_id: id } } })),
+    onSuccess,
+  });
+}
+
+const bagKey = ["bag-workouts"] as const;
+
+export function useBagWorkouts() {
+  return useQuery({
+    queryKey: bagKey,
+    queryFn: () => unwrap(api.GET("/api/v1/bag-workouts")),
+  });
+}
+
+export function useSaveBagWorkout() {
+  const onSuccess = useRefresh(bagKey);
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: BagWorkoutInput }) =>
+      id
+        ? unwrap(api.PUT("/api/v1/bag-workouts/{workout_id}", { params: { path: { workout_id: id } }, body }))
+        : unwrap(api.POST("/api/v1/bag-workouts", { body })),
+    onSuccess,
+  });
+}
+
+export function useDeleteBagWorkout() {
+  const onSuccess = useRefresh(bagKey);
+  return useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE("/api/v1/bag-workouts/{workout_id}", { params: { path: { workout_id: id } } })),
     onSuccess,
   });
 }

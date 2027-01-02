@@ -22,14 +22,15 @@ import {
 import { IconChevronDown, IconChevronRight, IconClipboardText, IconPlayerPlay, IconPlus, IconSearch } from "@tabler/icons-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import type { SessionPlan, Technique, TechniqueSystem } from "../api/client";
-import { useSessionPlans, useTechniques, useTechniqueSystems } from "../api/techniques";
+import type { BagWorkout, SessionPlan, Technique, TechniqueSystem } from "../api/client";
+import { useBagWorkouts, useSessionPlans, useTechniques, useTechniqueSystems } from "../api/techniques";
 import { BackLink } from "../components/BackLink";
 import { OutlineImportModal } from "../components/techniques/OutlineImportModal";
 import { LevelBadge } from "../components/techniques/TechniqueBits";
 import { TechniqueFormModal } from "../components/techniques/TechniqueFormModal";
 import { formatDayLabel } from "../lib/dates";
 import { childrenOf, kindLabel, LEVELS } from "../lib/techniques";
+import { bagSummary } from "../lib/bagTimer";
 import { systemSummary } from "../lib/techniqueSystems";
 
 type Filter = { query: string; level: string; archived: boolean };
@@ -302,17 +303,58 @@ function Systems({ systems, techniques }: { systems: TechniqueSystem[]; techniqu
   );
 }
 
-const TABS = ["library", "plans", "systems"] as const;
+function BagWorkouts({ workouts }: { workouts: BagWorkout[] }) {
+  const [archived, setArchived] = useState(false);
+  const shown = workouts.filter((w) => archived || !w.archived);
+  return (
+    <Stack>
+      <Group justify="space-between">
+        <Button leftSection={<IconPlus size={18} />} component={Link} to="/martial-arts/bag/new">
+          New bag workout
+        </Button>
+        {workouts.some((w) => w.archived) && (
+          <Switch size="xs" label="Archived" checked={archived} onChange={(e) => setArchived(e.currentTarget.checked)} />
+        )}
+      </Group>
+      {workouts.length === 0 && (
+        <Text c="dimmed" ta="center" py="xl">
+          Rounds on the bag or pads, timed, with rest between. The phone calls out what to throw
+          during each round (jab; cross, hook; teep), so you react instead of counting.
+        </Text>
+      )}
+      {shown.map((workout) => (
+        <Card key={workout.id} withBorder padding="sm" component={Link} to={`/martial-arts/bag/${workout.id}`}>
+          <Group gap={6}>
+            <Text fw={600} truncate>
+              {workout.name}
+            </Text>
+            {workout.archived && (
+              <Badge size="xs" variant="light" color="gray">
+                Archived
+              </Badge>
+            )}
+          </Group>
+          <Text size="xs" c="dimmed">
+            {bagSummary(workout)}
+          </Text>
+        </Card>
+      ))}
+    </Stack>
+  );
+}
+
+const TABS = ["library", "plans", "systems", "bag"] as const;
 type Tab = (typeof TABS)[number];
 
-/** The technique library, class plans and systems. */
+/** The technique library, class plans, systems and bag workouts. */
 export function TechniquesPage() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.find((t) => t === params.get("tab")) ?? "library";
   const techniques = useTechniques();
   const plans = useSessionPlans();
   const systems = useTechniqueSystems();
-  const error = techniques.error ?? plans.error ?? systems.error;
+  const bag = useBagWorkouts();
+  const error = techniques.error ?? plans.error ?? systems.error ?? bag.error;
   return (
     <Container size="sm" p={0}>
       <Stack>
@@ -323,10 +365,11 @@ export function TechniquesPage() {
             <Tabs.Tab value="library">Library</Tabs.Tab>
             <Tabs.Tab value="plans">Class plans</Tabs.Tab>
             <Tabs.Tab value="systems">Systems</Tabs.Tab>
+            <Tabs.Tab value="bag">Bag workouts</Tabs.Tab>
           </Tabs.List>
         </Tabs>
         {error && <Alert color="red">{error.message}</Alert>}
-        {!techniques.data || !plans.data || !systems.data ? (
+        {!techniques.data || !plans.data || !systems.data || !bag.data ? (
           <Center py="xl">
             <Loader />
           </Center>
@@ -334,8 +377,10 @@ export function TechniquesPage() {
           <Library techniques={techniques.data} />
         ) : tab === "plans" ? (
           <Plans plans={plans.data} />
-        ) : (
+        ) : tab === "systems" ? (
           <Systems systems={systems.data} techniques={techniques.data} />
+        ) : (
+          <BagWorkouts workouts={bag.data} />
         )}
         <Text size="xs" c="dimmed">
           Sessions logged from a plan or a system, or with techniques added on their page, count

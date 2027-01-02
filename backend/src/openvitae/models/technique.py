@@ -1,4 +1,5 @@
-"""Martial-arts techniques, class plans and systems made of them, and what each session covered."""
+"""Martial-arts techniques, class plans and systems made of them, bag workouts, and what each
+session covered."""
 
 import uuid
 
@@ -137,3 +138,28 @@ class ActivityTechnique(UUIDPrimaryKey, Base):
     )
     title: Mapped[str] = mapped_column(String(200))
     notes: Mapped[str | None] = mapped_column(Text)
+
+
+class BagWorkout(UUIDPrimaryKey, Timestamps, Base):
+    """A timed bag or pad workout: rounds of a set length with rest between, and for each round
+    the techniques or combinations called out during it ("jab", "cross, hook", "teep")."""
+
+    __tablename__ = "bag_workouts"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    discipline: Mapped[str] = mapped_column(String(32), default="muay_thai")
+    round_s: Mapped[int] = mapped_column(default=180)
+    rest_s: Mapped[int] = mapped_column(default=60)
+    # A warning this long before each round ends ("10 seconds").
+    warning_s: Mapped[int] = mapped_column(default=10)
+    # How often a callout comes: slow, medium or fast, each with some variation.
+    pace: Mapped[str] = mapped_column(String(10), default="medium")
+    # random (so you react) or in_order (so you learn a sequence).
+    callout_order: Mapped[str] = mapped_column(String(10), default="random")
+    # One list of callouts per round; the number of rounds is its length.
+    rounds: Mapped[list[list[str]]] = mapped_column(JSON, default=list, server_default=text("'[]'"))
+    notes: Mapped[str | None] = mapped_column(Text)
+    archived: Mapped[bool] = mapped_column(default=False)

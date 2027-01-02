@@ -49,6 +49,10 @@ const TechniquePage = lazy(() => import("./pages/TechniquePage").then((m) => ({ 
 const TechniqueSystemPage = lazy(() =>
   import("./pages/TechniqueSystemPage").then((m) => ({ default: m.TechniqueSystemPage })),
 );
+const BagWorkoutPage = lazy(() => import("./pages/BagWorkoutPage").then((m) => ({ default: m.BagWorkoutPage })));
+const BagWorkoutEditorPage = lazy(() =>
+  import("./pages/BagWorkoutEditorPage").then((m) => ({ default: m.BagWorkoutEditorPage })),
+);
 const TechniqueSystemEditorPage = lazy(() =>
   import("./pages/TechniqueSystemEditorPage").then((m) => ({ default: m.TechniqueSystemEditorPage })),
 );
@@ -181,6 +185,9 @@ export function App() {
         <Route path="martial-arts/systems/new" element={<TechniqueSystemEditorPage />} />
         <Route path="martial-arts/systems/:systemId" element={<TechniqueSystemPage />} />
         <Route path="martial-arts/systems/:systemId/edit" element={<TechniqueSystemEditorPage />} />
+        <Route path="martial-arts/bag/new" element={<BagWorkoutEditorPage />} />
+        <Route path="martial-arts/bag/:workoutId" element={<BagWorkoutPage />} />
+        <Route path="martial-arts/bag/:workoutId/edit" element={<BagWorkoutEditorPage />} />
         <Route path="journal" element={<JournalPage />} />
         <Route path="symptoms" element={<Navigate to="/journal" replace />} />
         <Route path="symptoms/:symptomId" element={<SymptomPage />} />

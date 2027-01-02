@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from openvitae.api import (
     activities,
     auth,
+    bag_workouts,
     catalog,
     charts,
     coach,
@@ -69,6 +70,7 @@ for module in (
     techniques,
     session_plans,
     technique_systems,
+    bag_workouts,
     planning,
     race_block,
     goals,
